@@ -26,7 +26,6 @@ import {
 	createMemo,
 	createSignal,
 	omit,
-	onSettled,
 	type Ref,
 	untrack,
 } from "solid-js";
@@ -199,40 +198,45 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 		{ preventDefault: false },
 	);
 
-	onSettled(() => {
-		if (!ref()) {
-			return;
-		}
-
-		layerStack.addLayer({
-			node: ref()!,
-			isPointerBlocking: isPointerBlocking(),
-			dismiss: props.onDismiss,
-		});
-
-		const unregisterFromParentLayer = parentContext?.registerNestedLayer(
-			ref()!,
-		);
-
-		layerStack.assignPointerEventToLayers();
-
-		layerStack.disableBodyPointerEvents(ref()!);
-
-		return () => {
-			if (!ref()) {
+	// Register the layer whenever the element becomes available. This must react
+	// to `ref()` instead of running once on settle: when the content mounts late
+	// (e.g. Drawer opens after a state-machine step) the ref write has not landed
+	// yet at settle time, so a one-shot registration would be skipped for good and
+	// the layer would ignore Escape and outside interactions.
+	createEffect(
+		() => ref(),
+		(element) => {
+			if (!element) {
 				return;
 			}
 
-			layerStack.removeLayer(ref()!);
+			untrack(() => {
+				layerStack.addLayer({
+					node: element,
+					isPointerBlocking: isPointerBlocking(),
+					dismiss: props.onDismiss,
+				});
 
-			unregisterFromParentLayer?.();
+				layerStack.assignPointerEventToLayers();
 
-			// Re-assign pointer event to remaining layers.
-			layerStack.assignPointerEventToLayers();
+				layerStack.disableBodyPointerEvents(element);
+			});
 
-			layerStack.restoreBodyPointerEvents(ref()!);
-		};
-	});
+			const unregisterFromParentLayer =
+				parentContext?.registerNestedLayer(element);
+
+			return () => {
+				layerStack.removeLayer(element);
+
+				unregisterFromParentLayer?.();
+
+				// Re-assign pointer event to remaining layers.
+				layerStack.assignPointerEventToLayers();
+
+				layerStack.restoreBodyPointerEvents(element);
+			};
+		},
+	);
 
 	createEffect(
 		() => ({ ref: ref(), disabled: isPointerBlocking() }),

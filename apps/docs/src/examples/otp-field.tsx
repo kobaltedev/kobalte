@@ -56,7 +56,7 @@ export function ControlledExample() {
 				<OTPField.Input />
 				<For each={makeSlots(6)}>{(i) => <OtpSlot index={i} />}</For>
 			</OTPField>
-			<p class="not-prose text-sm mt-4">Value: {value()}</p>
+			<p class={style["otp-field__status"]}>Value: {value()}</p>
 		</>
 	);
 }
@@ -75,7 +75,7 @@ export function OnCompleteExample() {
 				<OTPField.Input />
 				<For each={makeSlots(6)}>{(i) => <OtpSlot index={i} />}</For>
 			</OTPField>
-			<p class="not-prose text-sm mt-4">{status()}</p>
+			<p class={style["otp-field__status"]}>{status()}</p>
 		</>
 	);
 }
@@ -127,7 +127,7 @@ export function ValidationExample() {
 	const isInvalid = () => value().length > 0 && value().length < 6;
 
 	return (
-		<div class="flex flex-col gap-2">
+		<div class={style["otp-field__validation"]}>
 			<OTPField
 				maxLength={6}
 				value={value()}
@@ -135,17 +135,17 @@ export function ValidationExample() {
 				validationState={isInvalid() ? "invalid" : "valid"}
 				class={style["otp-field"]}
 			>
-				<OTPField.Label class="text-sm font-medium text-slate-700 dark:text-slate-300">
+				<OTPField.Label class={style["otp-field__label"]}>
 					Verification code
 				</OTPField.Label>
-				<div class="flex items-center gap-2 mt-1">
+				<div class={style["otp-field__input-row"]}>
 					<OTPField.Input />
 					<For each={makeSlots(6)}>{(i) => <OtpSlot index={i} />}</For>
 				</div>
-				<OTPField.Description class="text-sm text-slate-500 mt-1">
+				<OTPField.Description class={style["otp-field__description"]}>
 					Enter the 6-digit code sent to your device.
 				</OTPField.Description>
-				<OTPField.ErrorMessage class="text-sm text-red-600 mt-1">
+				<OTPField.ErrorMessage class={style["otp-field__error-message"]}>
 					Please enter all 6 digits.
 				</OTPField.ErrorMessage>
 			</OTPField>
@@ -164,16 +164,12 @@ export function HTMLFormExample() {
 	};
 
 	return (
-		<form
-			ref={formRef}
-			onSubmit={onSubmit}
-			class="flex flex-col items-center space-y-6"
-		>
+		<form ref={formRef} onSubmit={onSubmit} class={style["otp-field__form"]}>
 			<OTPField maxLength={6} class={style["otp-field"]}>
 				<OTPField.Input name="otp" />
 				<For each={makeSlots(6)}>{(i) => <OtpSlot index={i} />}</For>
 			</OTPField>
-			<div class="flex space-x-2">
+			<div class={style["otp-field__form-actions"]}>
 				<button type="reset" class="kb-button">
 					Reset
 				</button>

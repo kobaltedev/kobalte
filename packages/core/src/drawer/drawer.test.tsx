@@ -1,6 +1,7 @@
 import { installPointerEvent } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
 import type { ComponentProps } from "@solidjs/web";
+import { flush } from "solid-js";
 import { vi } from "vitest";
 
 import * as Drawer from ".";
@@ -103,6 +104,57 @@ describe("Drawer", () => {
 		await Promise.resolve();
 
 		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
+
+	describe("dismissing after being opened with the trigger", () => {
+		const openWithTrigger = async (onOpenChange: (open: boolean) => void) => {
+			const result = render(() => (
+				<Drawer.Root onOpenChange={onOpenChange}>
+					<Drawer.Trigger data-testid="trigger">Open</Drawer.Trigger>
+					<Drawer.Portal>
+						<Drawer.Overlay />
+						<Drawer.Content data-testid="content">
+							<Drawer.Title>Drawer</Drawer.Title>
+						</Drawer.Content>
+					</Drawer.Portal>
+				</Drawer.Root>
+			));
+
+			const trigger = result.getByTestId("trigger");
+			fireEvent.pointerDown(trigger, { pointerType: "mouse", button: 0 });
+			fireEvent.pointerUp(trigger, { pointerType: "mouse", button: 0 });
+			fireEvent.click(trigger);
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			flush();
+
+			return result;
+		};
+
+		// The layer must register even though the content mounts after the root
+		// (the drawer opens through a state machine), otherwise it ignores dismissal.
+		it("closes on Escape", async () => {
+			const onOpenChange = vi.fn();
+			const { getByTestId } = await openWithTrigger(onOpenChange);
+			expect(onOpenChange).toHaveBeenLastCalledWith(true);
+
+			fireEvent.keyDown(getByTestId("trigger"), { key: "Escape" });
+			await Promise.resolve();
+
+			expect(onOpenChange).toHaveBeenLastCalledWith(false);
+		});
+
+		it("closes on a pointer press outside", async () => {
+			const onOpenChange = vi.fn();
+			await openWithTrigger(onOpenChange);
+			expect(onOpenChange).toHaveBeenLastCalledWith(true);
+
+			fireEvent.pointerDown(document.body, { pointerType: "mouse", button: 0 });
+			fireEvent.pointerUp(document.body, { pointerType: "mouse", button: 0 });
+			fireEvent.click(document.body);
+			await Promise.resolve();
+
+			expect(onOpenChange).toHaveBeenLastCalledWith(false);
+		});
 	});
 
 	it("content has role='dialog'", () => {

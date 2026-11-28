@@ -29,7 +29,7 @@ Storybook for Kobalte v2 is available at https://kobalte.solidjs.community.
 ## Sponsors
 
 <div align="center">
-	<a href="https://solidjs.com" target="_blank"><img width="400" src="https://www.solidjs.com/img/logo/with-wordmark/logo.svg" alt="SolidJS"></a>
+	<a href="https://solidjs.com" target="_blank"><img width="400" src="https://www.solidjs.com/img/logos/lockup/solid-lockup-light.svg" alt="SolidJS"></a>
 	<p>Officially Sponsored by <a href="https://solidjs.com" target="_blank">SolidJS</a></p>
 </div>
 

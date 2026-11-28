@@ -1,5 +1,17 @@
 # @kobalte/utils
 
+## 2.0.0
+
+### Major Changes
+
+- 7388d92: Kobalte 2.0: rebuilt for Solid 2.0 (`solid-js` and `@solidjs/web` `^2.0.0` peers). See the migration guide in the docs.
+
+### Patch Changes
+
+- ba6b1df: Solid peer dependencies are `solid-js@^2.0.0` and `@solidjs/web@^2.0.0`.
+- 3716445: Update Solid 2 primitive dependencies to preserve hydration owner IDs for client-only effects and settled callbacks. This fixes hydration mismatches in components including Tabs with Indicator, expanded Accordion, and open Popover.
+- 6eb5a0c: Scroll the focused item into view only within the collection's own scroll container again, as on 0.13, instead of calling the native `scrollIntoView`, which also scrolled the window, e.g. to every `Tabs` when it mounted.
+
 ## 2.0.0-alpha.2
 
 ### Patch Changes

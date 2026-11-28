@@ -1,4 +1,30 @@
+---
+title: Resizable
+badges:
+  - icon: npm
+    label: "Since v2.0.0"
+  - label: "@kobalte/core/resizable"
+  - icon: source
+    label: "Source"
+    url: "https://github.com/kobaltedev/kobalte/tree/main/packages/core/src/resizable"
+  - icon: aria
+    label: "Window Splitter"
+    url: "https://www.w3.org/WAI/ARIA/apg/patterns/windowsplitter/"
+status: new
+---
+
 import { Kbd } from "../../../../components";
+import {
+	BasicExample,
+	CollapsibleExample,
+	ContextExample,
+	MinMaxExample,
+	NestedExample,
+	PixelSizesExample,
+	RenderPropExample,
+	ThreePanelsExample,
+	VerticalExample,
+} from "../../../../examples/resizable";
 
 # Resizable
 
@@ -9,13 +35,7 @@ A set of panels that can be resized by dragging the handles between them. Suppor
 ```ts
 import { Resizable } from "@kobalte/core/resizable";
 // or
-import {
-	Root,
-	Panel,
-	Handle,
-	useResizableContext,
-	useResizablePanelContext,
-} from "@kobalte/core/resizable";
+import { Root, Panel, Handle, useContext, usePanelContext } from "@kobalte/core/resizable";
 ```
 
 ## Features
@@ -26,7 +46,7 @@ import {
 - Collapsible panels with configurable collapsed size and overdrag threshold.
 - `initialSizes` on the root or `initialSize` on individual panels.
 - Controlled mode via `sizes` / `onSizesChange`.
-- Programmatic `resize`, `collapse`, and `expand` via `useResizableContext` or render-prop children.
+- Programmatic `resize`, `collapse`, and `expand` via `Resizable.useContext` or render-prop children.
 - Nested resizables supported.
 - Full keyboard navigation — arrow keys resize, <Kbd>Shift</Kbd> + arrow jumps to edge, <Kbd>Enter</Kbd> toggles collapse on an adjacent collapsible panel.
 - ARIA `role="separator"` with `aria-valuenow` / `aria-valuemin` / `aria-valuemax` on handles.
@@ -49,7 +69,13 @@ import {
 
 ## Example
 
-```tsx
+:::preview
+
+<BasicExample />
+
+---
+
+```tsx title="index.tsx" tab
 import { Resizable } from "@kobalte/core/resizable";
 import "./style.css";
 
@@ -64,11 +90,11 @@ function App() {
 }
 ```
 
-```css
+```css title="style.css" tab
 .resizable {
 	width: 600px;
 	height: 300px;
-	border: 1px solid hsl(240 6% 90%);
+	border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
 	border-radius: 8px;
 	overflow: hidden;
 }
@@ -77,12 +103,15 @@ function App() {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: hsl(210 40% 98%);
+	background: transparent;
 }
 
 .resizable__handle {
+	appearance: none;
+	border: none;
+	padding: 0;
 	width: 5px;
-	background: hsl(240 6% 90%);
+	background: color-mix(in srgb, currentColor 30%, transparent);
 	cursor: col-resize;
 	flex-shrink: 0;
 	transition: background 150ms;
@@ -94,13 +123,21 @@ function App() {
 }
 ```
 
+:::
+
 ## Usage
 
 ### Vertical layout
 
 Use `orientation="vertical"` to stack panels top-to-bottom. Handles then resize vertically.
 
-```tsx
+:::preview
+
+<VerticalExample />
+
+---
+
+```tsx title="index.tsx" tab
 <Resizable orientation="vertical" class="resizable">
 	<Resizable.Panel class="resizable__panel">Top</Resizable.Panel>
 	<Resizable.Handle
@@ -111,7 +148,7 @@ Use `orientation="vertical"` to stack panels top-to-bottom. Handles then resize 
 </Resizable>
 ```
 
-```css
+```css title="style.css" tab
 .resizable__handle--vertical {
 	height: 5px;
 	width: auto;
@@ -119,9 +156,17 @@ Use `orientation="vertical"` to stack panels top-to-bottom. Handles then resize 
 }
 ```
 
+:::
+
 ### Three panels
 
 Place a handle between each adjacent pair of panels. Each handle operates independently.
+
+:::preview
+
+<ThreePanelsExample />
+
+---
 
 ```tsx
 <Resizable class="resizable">
@@ -133,9 +178,17 @@ Place a handle between each adjacent pair of panels. Each handle operates indepe
 </Resizable>
 ```
 
+:::
+
 ### Collapsible panel
 
 Set `collapsible` on a panel to let it be dragged completely closed. `collapseThreshold` controls how far past `collapsedSize` the user must drag to snap it shut. Press <Kbd>Enter</Kbd> on the adjacent handle to toggle it with the keyboard.
+
+:::preview
+
+<CollapsibleExample />
+
+---
 
 ```tsx
 <Resizable class="resizable">
@@ -153,9 +206,17 @@ Set `collapsible` on a panel to let it be dragged completely closed. `collapseTh
 </Resizable>
 ```
 
+:::
+
 ### Min and max sizes
 
 Constrain a panel to a range of sizes. Sizes are fractions (`0`–`1`) unless a pixel string is passed.
+
+:::preview
+
+<MinMaxExample />
+
+---
 
 ```tsx
 <Resizable class="resizable">
@@ -167,9 +228,17 @@ Constrain a panel to a range of sizes. Sizes are fractions (`0`–`1`) unless a 
 </Resizable>
 ```
 
+:::
+
 ### Pixel sizes
 
 Sizes can be absolute pixel strings. The layout converts them to fractions based on the root's measured width (or height for vertical layouts).
+
+:::preview
+
+<PixelSizesExample />
+
+---
 
 ```tsx
 <Resizable class="resizable">
@@ -177,9 +246,13 @@ Sizes can be absolute pixel strings. The layout converts them to fractions based
 		200px start
 	</Resizable.Panel>
 	<Resizable.Handle class="resizable__handle" aria-label="Resize panels" />
-	<Resizable.Panel class="resizable__panel">Flexible</Resizable.Panel>
+	<Resizable.Panel initialSize="400px" class="resizable__panel">
+		400px start
+	</Resizable.Panel>
 </Resizable>
 ```
+
+:::
 
 ### Controlled sizes
 
@@ -211,13 +284,19 @@ function ControlledExample() {
 
 ### Programmatic resize via context
 
-`useResizableContext` (or `Resizable.useContext`) returns `resize`, `collapse`, and `expand` functions. Call them from any component rendered inside `<Resizable>`.
+`Resizable.useContext` (also exported as `useContext`) returns `resize`, `collapse`, and `expand` functions. Call them from any component rendered inside `<Resizable>`.
+
+:::preview
+
+<ContextExample />
+
+---
 
 ```tsx
-import { Resizable, useResizableContext } from "@kobalte/core/resizable";
+import { Resizable } from "@kobalte/core/resizable";
 
 function Controls() {
-	const ctx = useResizableContext();
+	const ctx = Resizable.useContext();
 
 	return (
 		<div>
@@ -249,9 +328,17 @@ function App() {
 }
 ```
 
+:::
+
 ### Programmatic resize via render prop
 
 The render-prop form of `<Resizable>` passes the same API directly into the children function without needing a context hook.
+
+:::preview
+
+<RenderPropExample />
+
+---
 
 ```tsx
 <Resizable class="resizable">
@@ -267,9 +354,17 @@ The render-prop form of `<Resizable>` passes the same API directly into the chil
 </Resizable>
 ```
 
+:::
+
 ### Nested layouts
 
 Nest a vertical `<Resizable>` inside a panel of a horizontal one. Handles across boundaries work correctly.
+
+:::preview
+
+<NestedExample />
+
+---
 
 ```tsx
 <Resizable class="resizable">
@@ -287,6 +382,8 @@ Nest a vertical `<Resizable>` inside a panel of a horizontal one. Handles across
 	</Resizable.Panel>
 </Resizable>
 ```
+
+:::
 
 ## API Reference
 
@@ -378,12 +475,12 @@ The render-prop form of `children` receives a `ResizablePanelChildrenProps` obje
 | data-active              | Present when the handle is active (hovered, focused, or being dragged). |
 | data-dragging            | Present while the handle is being dragged.                              |
 
-### useResizableContext
+### Resizable.useContext
 
-Returns the `ResizableContextValue` object. Must be called inside a `<Resizable>`. Also available as `Resizable.useContext`.
+Returns the `ResizableContextValue` object. Must be called inside a `<Resizable>`. Also exported as `useContext`.
 
 ```tsx
-const ctx = useResizableContext();
+const ctx = Resizable.useContext();
 
 ctx.orientation()      // "horizontal" | "vertical"
 ctx.sizes()            // number[] — fractions (0–1)
@@ -395,12 +492,12 @@ ctx.collapse(index, strategy?)      // collapse panel at index
 ctx.expand(index, strategy?)        // expand panel at index
 ```
 
-### useResizablePanelContext
+### Resizable.usePanelContext
 
-Returns the `ResizablePanelContextValue` object. Must be called inside a `<Resizable.Panel>`. Also available as `Resizable.usePanelContext`.
+Returns the `ResizablePanelContextValue` object. Must be called inside a `<Resizable.Panel>`. Also exported as `usePanelContext`.
 
 ```tsx
-const ctx = useResizablePanelContext();
+const ctx = Resizable.usePanelContext();
 
 ctx.size()               // number — current fraction (0–1)
 ctx.minSize()            // ResizableSize

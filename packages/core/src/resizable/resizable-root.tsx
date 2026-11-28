@@ -157,6 +157,17 @@ export function ResizableRoot<T extends ValidComponent = "div">(
 	const [ref, setRef] = createSignal<HTMLElement | null>(null);
 	const [rootSize, setRootSize] = createSignal(0);
 
+	// Solid 2 batches signal writes, so `rootSize()` is still 0 when panels
+	// register while the root mounts. Measure the element directly for sizes
+	// that need the root's pixel size at registration (e.g. `initialSize="200px"`).
+	let rootElement: HTMLElement | null = null;
+	const measureRootSize = () => {
+		if (!rootElement) return rootSize();
+		return p.orientation === "horizontal"
+			? rootElement.offsetWidth
+			: rootElement.offsetHeight;
+	};
+
 	createEffect(
 		() => ({ el: ref(), orientation: p.orientation }),
 		({ el, orientation }) => {
@@ -224,9 +235,9 @@ export function ResizableRoot<T extends ValidComponent = "div">(
 
 		let panelSize: number | null = null;
 		if (panelData.initialSize !== undefined) {
-			panelSize = resolveSize(panelData.initialSize, rootSize());
+			panelSize = resolveSize(panelData.initialSize, measureRootSize());
 		} else if (p.initialSizes[panelIndex] !== undefined && idExists) {
-			panelSize = resolveSize(p.initialSizes[panelIndex]!, rootSize());
+			panelSize = resolveSize(p.initialSizes[panelIndex]!, measureRootSize());
 		}
 		panelSize = panelSize ?? 0.5;
 
@@ -538,7 +549,15 @@ export function ResizableRoot<T extends ValidComponent = "div">(
 		<ResizableContext value={ctxValue}>
 			<ResizableInternalContext value={internalCtxValue}>
 				<div
-					ref={[setRef, p.ref] as Ref<HTMLDivElement>}
+					ref={
+						[
+							(el: HTMLElement | null) => {
+								rootElement = el;
+								setRef(el);
+							},
+							p.ref,
+						] as Ref<HTMLDivElement>
+					}
 					style={combineStyle(
 						{
 							display: "flex",
