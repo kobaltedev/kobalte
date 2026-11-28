@@ -1,13 +1,22 @@
 {
 	"name": "@kobalte/utils",
-	"version": "2.0.0-alpha.2",
+	"version": "2.0.0",
 	"description": "Common utilities and types for Kobalte.",
 	"license": "MIT",
 	"exports": {
 		".": "./src/index.ts"
 	},
 	"publish": {
-		"include": ["README.md", "src/**/*.ts", "src/**/*.tsx", "package.json"],
-		"exclude": ["dist", "node_modules", "tsconfig.json"]
+		"include": [
+			"README.md",
+			"src/**/*.ts",
+			"src/**/*.tsx",
+			"package.json"
+		],
+		"exclude": [
+			"dist",
+			"node_modules",
+			"tsconfig.json"
+		]
 	}
 }
