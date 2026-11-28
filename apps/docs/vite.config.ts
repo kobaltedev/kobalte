@@ -116,6 +116,24 @@ export default defineConfig({
 		}),
 		// @solidjs/vite-plugin start mode provides SSR; Nitro restores the Netlify
 		// server/functions output used for SSR routes.
+		// Production builds drop a CSS module's stylesheet when the module is only
+		// reached through a default import whose class names get inlined into the JS
+		// (the examples' styles were missing on most component pages). Add a plain
+		// side-effect import next to every CSS-module import so the CSS is kept.
+		{
+			name: "kobalte-keep-css-modules",
+			enforce: "pre",
+			transform(code, id) {
+				if (!/[\\/]src[\\/]examples[\\/][^?]+\.tsx$/.test(id)) return;
+				const imports = [
+					...code.matchAll(
+						/^import\s+\w+\s+from\s+["'](\.[^"']+\.module\.css)["'];?\s*$/gm,
+					),
+				].map((match) => `import "${match[1]}";`);
+				if (imports.length === 0) return;
+				return { code: `${imports.join("\n")}\n${code}`, map: null };
+			},
+		},
 		solid(solidBase.startConfig()),
 		nitro({
 			preset: "netlify",
