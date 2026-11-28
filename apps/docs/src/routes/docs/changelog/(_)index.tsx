@@ -5,8 +5,6 @@ const target = "./2-0-x";
 
 export default function Redirect() {
 	const navigate = useNavigate();
-	onSettled(
-		() => navigate(target, { replace: true }),
-	);
+	onSettled(() => navigate(target, { replace: true }));
 	return null;
 }

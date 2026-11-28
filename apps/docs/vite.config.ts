@@ -74,7 +74,7 @@ export default defineConfig({
 					},
 					{
 						text: "Changelog",
-						link: "/docs/changelog",
+						link: "/docs/changelog/2-0-x",
 					},
 				],
 				sidebar: {
