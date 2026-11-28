@@ -48,6 +48,26 @@ const ResizableExample = () => (
 );
 
 describe("Resizable", () => {
+	it("resolves pixel initialSize against the root's measured size on mount", () => {
+		const offsetWidth = vi
+			.spyOn(HTMLElement.prototype, "offsetWidth", "get")
+			.mockReturnValue(600);
+
+		const { getByTestId } = render(() => (
+			<Resizable.Root data-testid="root">
+				<Resizable.Panel data-testid="panel-1" initialSize="200px">
+					Panel 1
+				</Resizable.Panel>
+				<Resizable.Handle />
+				<Resizable.Panel data-testid="panel-2">Panel 2</Resizable.Panel>
+			</Resizable.Root>
+		));
+		flush();
+
+		expect(getByTestId("panel-1").style.flexBasis).toBe("33.3333%");
+		offsetWidth.mockRestore();
+	});
+
 	it("root has data-orientation='horizontal' by default", () => {
 		const { getByTestId } = render(() => <ResizableExample />);
 		expect(getByTestId("root")).toHaveAttribute(
