@@ -79,74 +79,83 @@ import { For } from "solid-js";
 import "./style.css";
 
 function makeSlots(n: number) {
-  return Array.from({ length: n }, (_, i) => i);
+	return Array.from({ length: n }, (_, i) => i);
 }
 
 function OtpSlot(props: { index: number }) {
-  const context = useOTPFieldContext();
-  const char = () => context.value()[props.index];
-  const isActive = () => context.activeSlots().includes(props.index);
-  const showCaret = () =>
-    context.isInserting() && context.activeSlots()[0] === props.index;
+	const context = useOTPFieldContext();
+	const char = () => context.value()[props.index];
+	const isActive = () => context.activeSlots().includes(props.index);
+	const showCaret = () => context.isInserting() && context.activeSlots()[0] === props.index;
 
-  return (
-    <div class="otp-field__slot" data-active={isActive() ? "" : undefined}>
-      {showCaret() ? <div class="otp-field__caret" /> : char()}
-    </div>
-  );
+	return (
+		<div class="otp-field__slot" data-active={isActive() ? "" : undefined}>
+			{showCaret() ? <div class="otp-field__caret" /> : char()}
+		</div>
+	);
 }
 
 function App() {
-  return (
-    <OTPField maxLength={6} class="otp-field">
-      <OTPField.Input />
-      <For each={makeSlots(6)}>{(i) => <OtpSlot index={i} />}</For>
-    </OTPField>
-  );
+	return (
+		<OTPField maxLength={6} class="otp-field">
+			<OTPField.Input />
+			<For each={makeSlots(6)}>{i => <OtpSlot index={i} />}</For>
+		</OTPField>
+	);
 }
 ```
 
 ```css title="style.css" tab
 .otp-field {
-  display: flex;
-  gap: 8px;
-  align-items: center;
+	display: flex;
+	gap: 8px;
+	align-items: center;
 }
 
 .otp-field__slot {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 52px;
-  border-radius: 8px;
-  border: 1.5px solid hsl(240 6% 90%);
-  font-size: 20px;
-  font-weight: 600;
-  color: hsl(240 4% 16%);
-  transition: border-color 150ms, box-shadow 150ms;
-  user-select: none;
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 52px;
+	border-radius: 8px;
+	border: 1.5px solid hsl(240 6% 90%);
+	font-size: 20px;
+	font-weight: 600;
+	color: hsl(240 4% 16%);
+	transition:
+		border-color 150ms,
+		box-shadow 150ms;
+	user-select: none;
 }
 
 .otp-field__slot[data-active] {
-  border-color: hsl(200 98% 39%);
-  box-shadow: 0 0 0 3px hsl(200 98% 39% / 0.15);
+	border-color: hsl(200 98% 39%);
+	box-shadow: 0 0 0 3px hsl(200 98% 39% / 0.15);
 }
 
 .otp-field__caret {
-  width: 1.5px;
-  height: 24px;
-  background-color: hsl(200 98% 39%);
-  border-radius: 999px;
-  animation: otp-caret-blink 1.2s ease-out infinite;
+	width: 1.5px;
+	height: 24px;
+	background-color: hsl(200 98% 39%);
+	border-radius: 999px;
+	animation: otp-caret-blink 1.2s ease-out infinite;
 }
 
 @keyframes otp-caret-blink {
-  0%, 70%, 100% { opacity: 1; }
-  20%, 50% { opacity: 0; }
+	0%,
+	70%,
+	100% {
+		opacity: 1;
+	}
+	20%,
+	50% {
+		opacity: 0;
+	}
 }
 ```
+
 :::
 
 ## Usage
@@ -156,6 +165,7 @@ function App() {
 An initial, uncontrolled value can be provided using the `defaultValue` prop.
 
 :::preview
+
 <DefaultValueExample />
 
 ---
@@ -166,6 +176,7 @@ An initial, uncontrolled value can be provided using the `defaultValue` prop.
 	<For each={makeSlots(6)}>{i => <OtpSlot index={i} />}</For>
 </OTPField>
 ```
+
 :::
 
 ### Controlled value
@@ -173,6 +184,7 @@ An initial, uncontrolled value can be provided using the `defaultValue` prop.
 The `value` and `onChange` props can be used to make the value controlled.
 
 :::preview
+
 <ControlledExample />
 
 ---
@@ -202,6 +214,7 @@ function ControlledExample() {
 The `onComplete` prop fires once when all slots are filled.
 
 :::preview
+
 <OnCompleteExample />
 
 ---
@@ -220,6 +233,7 @@ The `onComplete` prop fires once when all slots are filled.
 By default the input only accepts digits (`^\d*$`). Pass a `pattern` prop on `OTPField.Input` to allow other characters.
 
 :::preview
+
 <CustomPatternExample />
 
 ---
@@ -230,6 +244,7 @@ By default the input only accepts digits (`^\d*$`). Pass a `pattern` prop on `OT
 	<For each={makeSlots(4)}>{i => <OtpSlot index={i} />}</For>
 </OTPField>
 ```
+
 :::
 
 Pass `pattern={null}` to disable validation entirely and allow any character.
@@ -239,45 +254,45 @@ Pass `pattern={null}` to disable validation entirely and allow any character.
 Render the caret and character **exclusively** (not overlaid) so the character `<span>` mounts fresh on every keystroke. The CSS `animation` property fires on mount, producing a pop-in effect with no JavaScript.
 
 :::preview
+
 <AnimatedExample />
 
 ---
 
 ```tsx title="index.tsx" tab
 function AnimatedOtpSlot(props: { index: number }) {
-  const context = useOTPFieldContext();
-  const char = () => context.value()[props.index];
-  const isActive = () => context.activeSlots().includes(props.index);
-  const showCaret = () =>
-    context.isInserting() && context.activeSlots()[0] === props.index;
+	const context = useOTPFieldContext();
+	const char = () => context.value()[props.index];
+	const isActive = () => context.activeSlots().includes(props.index);
+	const showCaret = () => context.isInserting() && context.activeSlots()[0] === props.index;
 
-  return (
-    <div class="otp-field__slot" data-active={isActive() ? "" : undefined}>
-      {showCaret() ? (
-        <div class="otp-field__caret" />
-      ) : (
-        <span class="otp-field__char">{char()}</span>
-      )}
-    </div>
-  );
+	return (
+		<div class="otp-field__slot" data-active={isActive() ? "" : undefined}>
+			{showCaret() ? (
+				<div class="otp-field__caret" />
+			) : (
+				<span class="otp-field__char">{char()}</span>
+			)}
+		</div>
+	);
 }
 ```
 
 ```css title="style.css" tab
 .otp-field__char {
-  display: inline-block;
-  animation: otp-slip-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+	display: inline-block;
+	animation: otp-slip-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes otp-slip-in {
-  from {
-    transform: translateY(8px);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
+	from {
+		transform: translateY(8px);
+		opacity: 0;
+	}
+	to {
+		transform: translateY(0);
+		opacity: 1;
+	}
 }
 ```
 
@@ -288,6 +303,7 @@ function AnimatedOtpSlot(props: { index: number }) {
 Use `validationState`, `OTPField.Label`, `OTPField.Description`, and `OTPField.ErrorMessage` to integrate with Kobalte's form control system. `OTPField.ErrorMessage` only renders when `validationState` is `"invalid"`.
 
 :::preview
+
 <ValidationExample />
 
 ---
@@ -314,6 +330,7 @@ function ValidationExample() {
 	);
 }
 ```
+
 :::
 
 ### HTML forms
@@ -321,9 +338,10 @@ function ValidationExample() {
 Add a `name` prop to `OTPField.Input` to include the value in form submissions. The field value resets automatically when the parent form is reset.
 
 :::preview
+
 <HTMLFormExample />
 
----	
+---
 
 ```tsx {3}
 <form onSubmit={handleSubmit}>
@@ -333,6 +351,7 @@ Add a `name` prop to `OTPField.Input` to include the value in form submissions. 
 	</OTPField>
 </form>
 ```
+
 :::
 
 ## API Reference

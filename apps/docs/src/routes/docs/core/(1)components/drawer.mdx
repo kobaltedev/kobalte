@@ -78,6 +78,7 @@ import {
 ## Example
 
 :::preview
+
 <BasicExample />
 
 ---
@@ -88,101 +89,102 @@ import { CrossIcon } from "some-icon-library";
 import "./style.css";
 
 function App() {
-  return (
-    <Drawer side="bottom">
-      <Drawer.Trigger class="drawer__trigger">Open drawer</Drawer.Trigger>
-      <Drawer.Portal>
-        <Drawer.Overlay class="drawer__overlay" />
-        <Drawer.Content class="drawer__content">
-          <div class="drawer__handle" />
-          <div class="drawer__header">
-            <Drawer.Title class="drawer__title">Drawer</Drawer.Title>
-            <Drawer.CloseButton class="drawer__close-button">
-              <CrossIcon />
-            </Drawer.CloseButton>
-          </div>
-          <Drawer.Description class="drawer__description">
-            Drag the handle or swipe down to dismiss.
-          </Drawer.Description>
-        </Drawer.Content>
-      </Drawer.Portal>
-    </Drawer>
-  );
+	return (
+		<Drawer side="bottom">
+			<Drawer.Trigger class="drawer__trigger">Open drawer</Drawer.Trigger>
+			<Drawer.Portal>
+				<Drawer.Overlay class="drawer__overlay" />
+				<Drawer.Content class="drawer__content">
+					<div class="drawer__handle" />
+					<div class="drawer__header">
+						<Drawer.Title class="drawer__title">Drawer</Drawer.Title>
+						<Drawer.CloseButton class="drawer__close-button">
+							<CrossIcon />
+						</Drawer.CloseButton>
+					</div>
+					<Drawer.Description class="drawer__description">
+						Drag the handle or swipe down to dismiss.
+					</Drawer.Description>
+				</Drawer.Content>
+			</Drawer.Portal>
+		</Drawer>
+	);
 }
 ```
 
 ```css title="style.css" tab
 .drawer__trigger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 40px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 6px;
-  background-color: hsl(200 98% 39%);
-  color: white;
-  font-size: 16px;
-  cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	height: 40px;
+	padding: 0 16px;
+	border: none;
+	border-radius: 6px;
+	background-color: hsl(200 98% 39%);
+	color: white;
+	font-size: 16px;
+	cursor: pointer;
 }
 
 /* Opacity is driven by JS (openPercentage). Only a CSS transition is needed. */
 .drawer__overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  background-color: rgb(0 0 0 / 0.4);
-  transition: opacity 350ms cubic-bezier(0.32, 0.72, 0, 1);
+	position: fixed;
+	inset: 0;
+	z-index: 50;
+	background-color: rgb(0 0 0 / 0.4);
+	transition: opacity 350ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .drawer__content {
-  position: fixed;
-  z-index: 50;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 320px;
-  background-color: white;
-  border-radius: 12px 12px 0 0;
-  border-top: 1px solid hsl(240 5% 84%);
-  padding: 16px 24px 32px;
-  outline: none;
-  /* The drawer applies transform via inline style. This transition animates it. */
-  transition: transform 350ms cubic-bezier(0.32, 0.72, 0, 1);
+	position: fixed;
+	z-index: 50;
+	bottom: 0;
+	left: 0;
+	width: 100%;
+	height: 320px;
+	background-color: white;
+	border-radius: 12px 12px 0 0;
+	border-top: 1px solid hsl(240 5% 84%);
+	padding: 16px 24px 32px;
+	outline: none;
+	/* The drawer applies transform via inline style. This transition animates it. */
+	transition: transform 350ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .drawer__handle {
-  width: 48px;
-  height: 4px;
-  background-color: hsl(240 5% 84%);
-  border-radius: 9999px;
-  margin: 0 auto 16px;
+	width: 48px;
+	height: 4px;
+	background-color: hsl(240 5% 84%);
+	border-radius: 9999px;
+	margin: 0 auto 16px;
 }
 
 .drawer__header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 8px;
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	margin-bottom: 8px;
 }
 
 .drawer__close-button {
-  height: 16px;
-  width: 16px;
-  color: hsl(240 5% 34%);
+	height: 16px;
+	width: 16px;
+	color: hsl(240 5% 34%);
 }
 
 .drawer__title {
-  font-size: 18px;
-  font-weight: 500;
-  color: hsl(240 6% 10%);
+	font-size: 18px;
+	font-weight: 500;
+	color: hsl(240 6% 10%);
 }
 
 .drawer__description {
-  font-size: 14px;
-  color: hsl(240 5% 26%);
+	font-size: 14px;
+	color: hsl(240 5% 26%);
 }
 ```
+
 :::
 
 ## Usage
@@ -259,6 +261,7 @@ Snap points define the positions the drawer can settle at. Each value is either 
 The `open` prop makes the open state controlled. The `onOpenChange` event fires whenever the user interacts with the trigger, overlay, close button, or escape key.
 
 :::preview
+
 <ControlledExample />
 
 ---
@@ -276,6 +279,7 @@ function ControlledExample() {
 	);
 }
 ```
+
 :::
 
 ### Programmatic snap

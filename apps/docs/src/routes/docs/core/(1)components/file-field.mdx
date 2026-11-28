@@ -160,40 +160,40 @@ function HTMLFormExample() {
 
 `FileField` is equivalent to the `Root` import from `@kobalte/core/file-field`.
 
-| Prop               | Description                                                                                                 |
-| ------------------ | ----------------------------------------------------------------------------------------------------------- |
-| `multiple`         | `boolean` <br /> Allows multiple files to be uploaded                                                       |
-| `maxFiles`         | `number` <br /> The maximum number of files that can be uploaded                                            |
-| `disabled`         | `boolean` <br /> Disables the file upload component                                                         |
-| `accept`           | `string \| string[] \| undefined` <br /> The types of files that can be uploaded.                           |
-| `allowDragAndDrop` | `boolean` <br /> Allows files to be dragged and dropped into the component.                                 |
-| `maxFileSize`      | `number` <br /> The maximum size of the file that can be uploaded in bytes.                                 |
-| `minFileSize`      | `number` <br /> The minimum size of the file that can be uploaded in bytes.                                 |
-| `onFileAccept`     | `(files: File[]) => void` <br /> Callback function that is called when file(s) is(are) accepted.            |
-| `onFileReject`     | `(files: FileRejection[]) => void` <br /> Callback function that is called when a file(s) is(are) rejected. |
-| `onFileChange`     | `(details: Details) => void` <br /> Callback function that is called when the list of files changes.        |
-| `validate`         | `(file: File) => FileError[] \| null` <br /> Custom validation function for files.                          |
-| `translations`     | `FileFieldIntlTranslations` <br /> Localization strings.                                                    |
-| `id`               | `string` <br /> A unique identifier for the component.                                                      |
-| `name`             | `string` <br /> The name of the file field. Submitted with its owning form as part of a name/value pair.    |
+| Prop               | Description                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `multiple`         | `boolean` <br /> Allows multiple files to be uploaded                                                        |
+| `maxFiles`         | `number` <br /> The maximum number of files that can be uploaded                                             |
+| `disabled`         | `boolean` <br /> Disables the file upload component                                                          |
+| `accept`           | `string \| string[] \| undefined` <br /> The types of files that can be uploaded.                            |
+| `allowDragAndDrop` | `boolean` <br /> Allows files to be dragged and dropped into the component.                                  |
+| `maxFileSize`      | `number` <br /> The maximum size of the file that can be uploaded in bytes.                                  |
+| `minFileSize`      | `number` <br /> The minimum size of the file that can be uploaded in bytes.                                  |
+| `onFileAccept`     | `(files: File[]) => void` <br /> Callback function that is called when file(s) is(are) accepted.             |
+| `onFileReject`     | `(files: FileRejection[]) => void` <br /> Callback function that is called when a file(s) is(are) rejected.  |
+| `onFileChange`     | `(details: Details) => void` <br /> Callback function that is called when the list of files changes.         |
+| `validate`         | `(file: File) => FileError[] \| null` <br /> Custom validation function for files.                           |
+| `translations`     | `FileFieldIntlTranslations` <br /> Localization strings.                                                     |
+| `id`               | `string` <br /> A unique identifier for the component.                                                       |
+| `name`             | `string` <br /> The name of the file field. Submitted with its owning form as part of a name/value pair.     |
 | `validationState`  | `'valid' \| 'invalid'` <br /> Whether the file field should display its "valid" or "invalid" visual styling. |
-| `required`         | `boolean` <br /> Whether the user must select a file before the owning form can be submitted.               |
-| `readOnly`         | `boolean` <br /> Whether the file field is read only.                                                       |
+| `required`         | `boolean` <br /> Whether the user must select a file before the owning form can be submitted.                |
+| `readOnly`         | `boolean` <br /> Whether the file field is read only.                                                        |
 
-| Data attribute | Description                                                                        |
-| :------------- | :--------------------------------------------------------------------------------- |
-| data-valid     | Present when the file field is valid according to the validation rules.            |
-| data-invalid   | Present when the file field is invalid according to the validation rules.          |
-| data-required  | Present when a file must be selected before the owning form can be submitted.      |
-| data-disabled  | Present when the file field is disabled.                                           |
-| data-readonly  | Present when the file field is read only.                                          |
+| Data attribute | Description                                                                   |
+| :------------- | :---------------------------------------------------------------------------- |
+| data-valid     | Present when the file field is valid according to the validation rules.       |
+| data-invalid   | Present when the file field is invalid according to the validation rules.     |
+| data-required  | Present when a file must be selected before the owning form can be submitted. |
+| data-disabled  | Present when the file field is disabled.                                      |
+| data-readonly  | Present when the file field is read only.                                     |
 
 `FileField.Trigger` shares the same data-attributes.
 
 ### FileField.Dropzone
 
-| Data attribute | Description                                         |
-| :------------- | :-------------------------------------------------- |
+| Data attribute | Description                                             |
+| :------------- | :------------------------------------------------------ |
 | data-dragging  | Present when files are being dragged over the dropzone. |
 
 ### FileField.Item
