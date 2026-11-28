@@ -4,6 +4,62 @@
 	align-items: center;
 }
 
+.otp-field__status {
+	margin-top: 16px;
+	margin-bottom: 0;
+	font-size: 14px;
+}
+
+.otp-field__validation {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+
+	.otp-field {
+		flex-direction: column;
+	}
+}
+
+.otp-field__label {
+	font-size: 14px;
+	font-weight: 500;
+	color: hsl(215 28% 27%);
+	user-select: none;
+}
+
+.otp-field__input-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-top: 4px;
+}
+
+.otp-field__description {
+	margin-top: 4px;
+	font-size: 14px;
+	color: hsl(215 16% 47%);
+	user-select: none;
+}
+
+.otp-field__error-message {
+	margin-top: 4px;
+	font-size: 14px;
+	color: hsl(0 72% 51%);
+	user-select: none;
+}
+
+.otp-field__form {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 24px;
+}
+
+.otp-field__form-actions {
+	display: flex;
+	gap: 8px;
+}
+
 .otp-field__slot {
 	position: relative;
 	display: flex;

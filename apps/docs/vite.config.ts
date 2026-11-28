@@ -49,6 +49,7 @@ export default defineConfig({
 					default: "v2",
 					values: {
 						v2: { path: "", label: `v${KBVersion}` },
+						v0: {href: "https://v0.kobalte.dev", label: "v0.13.x"}
 					},
 				},
 			},
