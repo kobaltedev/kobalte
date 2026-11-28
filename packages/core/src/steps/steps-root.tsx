@@ -9,14 +9,14 @@ import {
 	type Ref,
 	untrack,
 } from "solid-js";
-import type { ElementOf, PolymorphicProps } from "../polymorphic";
-import { createControllableSignal } from "../primitives";
-import { Tabs, type TabsRootRenderProps } from "../tabs";
+import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
+import { createControllableSignal } from "../primitives/index.ts";
+import { Tabs, type TabsRootRenderProps } from "../tabs/index.tsx";
 import {
 	type StepState,
 	StepsContext,
 	type StepsContextValue,
-} from "./steps-context";
+} from "./steps-context.tsx";
 
 export interface StepsRootOptions {
 	/** The total number of steps. */

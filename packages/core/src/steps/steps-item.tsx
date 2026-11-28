@@ -5,10 +5,10 @@ import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
-} from "../polymorphic";
-import type { StepState } from "./steps-context";
-import { useStepsContext } from "./steps-context";
-import { StepsItemContext } from "./steps-item-context";
+} from "../polymorphic/index.tsx";
+import type { StepState } from "./steps-context.tsx";
+import { useStepsContext } from "./steps-context.tsx";
+import { StepsItemContext } from "./steps-item-context.tsx";
 
 export interface StepsItemOptions {
 	/** The index of this step. */

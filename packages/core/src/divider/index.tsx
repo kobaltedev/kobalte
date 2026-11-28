@@ -4,7 +4,7 @@ import {
 	type DividerRootProps,
 	type DividerRootRenderProps,
 	DividerRoot as Root,
-} from "./divider-root";
+} from "./divider-root.tsx";
 
 export type {
 	DividerRootCommonProps,

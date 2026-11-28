@@ -4,77 +4,77 @@ import {
 	type StepsCompletedContentOptions,
 	type StepsCompletedContentProps,
 	type StepsCompletedContentRenderProps,
-} from "./steps-completed-content";
+} from "./steps-completed-content.tsx";
 import {
 	StepsContent as Content,
 	type StepsContentCommonProps,
 	type StepsContentOptions,
 	type StepsContentProps,
 	type StepsContentRenderProps,
-} from "./steps-content";
+} from "./steps-content.tsx";
 import {
 	StepsIndicator as Indicator,
 	type StepsIndicatorCommonProps,
 	type StepsIndicatorOptions,
 	type StepsIndicatorProps,
 	type StepsIndicatorRenderProps,
-} from "./steps-indicator";
+} from "./steps-indicator.tsx";
 import {
 	StepsItem as Item,
 	type StepsItemCommonProps,
 	type StepsItemOptions,
 	type StepsItemProps,
 	type StepsItemRenderProps,
-} from "./steps-item";
+} from "./steps-item.tsx";
 import {
 	StepsList as List,
 	type StepsListCommonProps,
 	type StepsListOptions,
 	type StepsListProps,
 	type StepsListRenderProps,
-} from "./steps-list";
+} from "./steps-list.tsx";
 import {
 	StepsNextTrigger as NextTrigger,
 	type StepsNextTriggerCommonProps,
 	type StepsNextTriggerOptions,
 	type StepsNextTriggerProps,
 	type StepsNextTriggerRenderProps,
-} from "./steps-next-trigger";
+} from "./steps-next-trigger.tsx";
 import {
 	StepsPrevTrigger as PrevTrigger,
 	type StepsPrevTriggerCommonProps,
 	type StepsPrevTriggerOptions,
 	type StepsPrevTriggerProps,
 	type StepsPrevTriggerRenderProps,
-} from "./steps-prev-trigger";
+} from "./steps-prev-trigger.tsx";
 import {
 	StepsProgress as Progress,
 	type StepsProgressCommonProps,
 	type StepsProgressOptions,
 	type StepsProgressProps,
 	type StepsProgressRenderProps,
-} from "./steps-progress";
+} from "./steps-progress.tsx";
 import {
 	StepsRoot as Root,
 	type StepsRootCommonProps,
 	type StepsRootOptions,
 	type StepsRootProps,
 	type StepsRootRenderProps,
-} from "./steps-root";
+} from "./steps-root.tsx";
 import {
 	StepsSeparator as Separator,
 	type StepsSeparatorCommonProps,
 	type StepsSeparatorOptions,
 	type StepsSeparatorProps,
 	type StepsSeparatorRenderProps,
-} from "./steps-separator";
+} from "./steps-separator.tsx";
 import {
 	type StepsTriggerCommonProps,
 	type StepsTriggerOptions,
 	type StepsTriggerProps,
 	type StepsTriggerRenderProps,
 	StepsTrigger as Trigger,
-} from "./steps-trigger";
+} from "./steps-trigger.tsx";
 
 export type {
 	StepsCompletedContentCommonProps,
@@ -154,8 +154,8 @@ export {
 	type StepState,
 	type StepsContextValue,
 	useStepsContext,
-} from "./steps-context";
+} from "./steps-context.tsx";
 export {
 	type StepsItemContextValue,
 	useStepsItemContext,
-} from "./steps-item-context";
+} from "./steps-item-context.tsx";

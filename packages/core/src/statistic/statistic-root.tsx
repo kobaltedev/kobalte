@@ -6,12 +6,12 @@ import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
-} from "../polymorphic";
-import { createRegisterId } from "../primitives";
+} from "../polymorphic/index.tsx";
+import { createRegisterId } from "../primitives/index.ts";
 import {
 	StatisticContext,
 	type StatisticContextValue,
-} from "./statistic-context";
+} from "./statistic-context.tsx";
 
 export interface StatisticRootOptions {
 	/**

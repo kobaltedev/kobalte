@@ -6,11 +6,13 @@
  * https://github.com/tailwindlabs/headlessui/blob/8e1e19f94c28af68c05becc80bf89575e1fa1d36/packages/@headlessui-tailwindcss/src/index.ts
  */
 
-import plugin, { type PluginWithConfig } from "tailwindcss/plugin";
+import plugin from "tailwindcss/plugin";
 
-// `tailwindcss/plugin` doesn't publicly re-export `PluginWithOptions`, so this
-// mirrors its shape using only publicly exported types, giving `tsdown`'s dts
-// generation a nameable annotation instead of an unexported internal type.
+// `tailwindcss/plugin` doesn't publicly re-export `PluginWithConfig` or
+// `PluginWithOptions` (Tailwind 3 has neither), so this derives them from the
+// plugin's own public signature, giving `tsdown`'s dts generation a nameable
+// annotation instead of an unexported internal type.
+type PluginWithConfig = ReturnType<typeof plugin>;
 type PluginWithOptions<T> = {
 	(options?: T): PluginWithConfig;
 	__isOptionsFunction: true;
@@ -109,6 +111,6 @@ const kobaltePlugin: PluginWithOptions<KobalteTailwindPluginOptions> =
 				);
 			}
 		};
-	});
+	}) as PluginWithOptions<KobalteTailwindPluginOptions>;
 
 export default kobaltePlugin;
