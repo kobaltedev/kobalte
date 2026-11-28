@@ -100,7 +100,7 @@ function App() {
 .resizable {
 	width: 600px;
 	height: 300px;
-	border: 1px solid hsl(240 6% 90%);
+	border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
 	border-radius: 8px;
 	overflow: hidden;
 }
@@ -109,7 +109,7 @@ function App() {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: hsl(210 40% 98%);
+	background: transparent;
 }
 
 .resizable__handle {
@@ -117,7 +117,7 @@ function App() {
 	border: none;
 	padding: 0;
 	width: 5px;
-	background: hsl(240 6% 90%);
+	background: color-mix(in srgb, currentColor 30%, transparent);
 	cursor: col-resize;
 	flex-shrink: 0;
 	transition: background 150ms;
