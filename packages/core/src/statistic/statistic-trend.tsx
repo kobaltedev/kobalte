@@ -2,16 +2,16 @@ import { visuallyHiddenStyles } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { merge, omit, type ParentProps } from "solid-js";
 
-import { createNumberFormatter } from "../i18n";
+import { createNumberFormatter } from "../i18n/index.tsx";
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
-} from "../polymorphic";
+} from "../polymorphic/index.tsx";
 import {
 	STATISTIC_INTL_TRANSLATIONS,
 	type StatisticIntlTranslations,
-} from "./statistic.intl";
+} from "./statistic.intl.ts";
 
 export interface StatisticTrendOptions {
 	/**

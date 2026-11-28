@@ -1,8 +1,8 @@
 import type { Orientation } from "@kobalte/utils";
 import type { ValidComponent } from "@solidjs/web";
 import type { Component } from "solid-js";
-import type { ElementOf, PolymorphicProps } from "../polymorphic";
-import { Tabs, type TabsListRenderProps } from "../tabs";
+import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
+import { Tabs, type TabsListRenderProps } from "../tabs/index.tsx";
 
 export interface StepsListOptions {}
 

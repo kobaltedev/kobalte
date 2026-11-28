@@ -3,9 +3,9 @@ import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
-} from "../polymorphic";
-import { useStepsContext } from "./steps-context";
-import { useStepsItemContext } from "./steps-item-context";
+} from "../polymorphic/index.tsx";
+import { useStepsContext } from "./steps-context.tsx";
+import { useStepsItemContext } from "./steps-item-context.tsx";
 
 export interface StepsSeparatorOptions {}
 

@@ -4,49 +4,49 @@ import {
 	type CardContentProps,
 	type CardContentRenderProps,
 	CardContent as Content,
-} from "./card-content";
+} from "./card-content.tsx";
 import {
 	type CardDescriptionCommonProps,
 	type CardDescriptionOptions,
 	type CardDescriptionProps,
 	type CardDescriptionRenderProps,
 	CardDescription as Description,
-} from "./card-description";
+} from "./card-description.tsx";
 import {
 	type CardFooterCommonProps,
 	type CardFooterOptions,
 	type CardFooterProps,
 	type CardFooterRenderProps,
 	CardFooter as Footer,
-} from "./card-footer";
+} from "./card-footer.tsx";
 import {
 	type CardHeaderCommonProps,
 	type CardHeaderOptions,
 	type CardHeaderProps,
 	type CardHeaderRenderProps,
 	CardHeader as Header,
-} from "./card-header";
+} from "./card-header.tsx";
 import {
 	type CardHeaderActionCommonProps,
 	type CardHeaderActionOptions,
 	type CardHeaderActionProps,
 	type CardHeaderActionRenderProps,
 	CardHeaderAction as HeaderAction,
-} from "./card-header-action";
+} from "./card-header-action.tsx";
 import {
 	type CardRootCommonProps,
 	type CardRootOptions,
 	type CardRootProps,
 	type CardRootRenderProps,
 	CardRoot as Root,
-} from "./card-root";
+} from "./card-root.tsx";
 import {
 	type CardTitleCommonProps,
 	type CardTitleOptions,
 	type CardTitleProps,
 	type CardTitleRenderProps,
 	CardTitle as Title,
-} from "./card-title";
+} from "./card-title.tsx";
 
 export type {
 	CardContentCommonProps,
@@ -90,4 +90,4 @@ export const Card = Object.assign(Root, {
 	Title,
 });
 
-export { type CardContextValue, useCardContext } from "./card-context";
+export { type CardContextValue, useCardContext } from "./card-context.tsx";

@@ -1,12 +1,12 @@
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { omit, type ParentProps } from "solid-js";
 
-import { createNumberFormatter } from "../i18n";
+import { createNumberFormatter } from "../i18n/index.tsx";
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
-} from "../polymorphic";
+} from "../polymorphic/index.tsx";
 
 export interface StatisticValueOptions {
 	/** The numeric value to display, formatted for the current locale. */

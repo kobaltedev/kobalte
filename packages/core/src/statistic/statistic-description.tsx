@@ -5,8 +5,8 @@ import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
-} from "../polymorphic";
-import { useStatisticContext } from "./statistic-context";
+} from "../polymorphic/index.tsx";
+import { useStatisticContext } from "./statistic-context.tsx";
 
 export interface StatisticDescriptionOptions {}
 

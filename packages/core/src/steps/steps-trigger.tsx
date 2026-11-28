@@ -1,10 +1,10 @@
 import type { Orientation } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, omit } from "solid-js";
-import type { ElementOf, PolymorphicProps } from "../polymorphic";
-import { Tabs, type TabsTriggerRenderProps } from "../tabs";
-import { useStepsContext } from "./steps-context";
-import { useStepsItemContext } from "./steps-item-context";
+import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
+import { Tabs, type TabsTriggerRenderProps } from "../tabs/index.tsx";
+import { useStepsContext } from "./steps-context.tsx";
+import { useStepsItemContext } from "./steps-item-context.tsx";
 
 export interface StepsTriggerOptions {}
 
