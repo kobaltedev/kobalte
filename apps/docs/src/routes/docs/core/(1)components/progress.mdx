@@ -11,8 +11,10 @@ badges:
 
 import {
 	BasicExample,
+	CircleExample,
 	CustomValueLabelExample,
 	CustomValueScaleExample,
+	IndeterminateCircleExample,
 } from "../../../../examples/progress";
 
 # {frontmatter.title}
@@ -33,6 +35,7 @@ import { Root, Label, ... } from "@kobalte/core/progress";
 - Labeling support for accessibility.
 - Internationalized number formatting as a percentage or value.
 - Determinate and indeterminate progress support.
+- Linear and circular (SVG) visual parts.
 
 ## Anatomy
 
@@ -43,6 +46,9 @@ The progress consists of:
 - **Progress.ValueLabel:** The accessible label text representing the current value in a human-readable format.
 - **Progress.Track:** The component that visually represents the progress track.
 - **Progress.Fill:** The component that visually represents the progress value.
+- **Progress.Circle:** The `svg` container of a circular progress indicator.
+- **Progress.CircleTrack:** The `circle` that visually represents the full track of a circular progress.
+- **Progress.CircleRange:** The `circle` that visually represents the progress value of a circular progress.
 
 ```tsx
 <Progress>
@@ -51,6 +57,19 @@ The progress consists of:
 	<Progress.Track>
 		<Progress.Fill />
 	</Progress.Track>
+</Progress>
+```
+
+or, for a circular progress:
+
+```tsx
+<Progress>
+	<Progress.Label />
+	<Progress.ValueLabel />
+	<Progress.Circle>
+		<Progress.CircleTrack />
+		<Progress.CircleRange />
+	</Progress.Circle>
 </Progress>
 ```
 
@@ -132,6 +151,62 @@ The `getValueLabel` prop allows the formatted value used in `Progress.ValueLabel
 
 We expose a CSS custom property `--kb-progress-fill-width` which corresponds to the percentage of progression (ex: 80%). If you are building a linear progress bar, you can use it to set the width of the `Progress.Fill` component in CSS.
 
+### Circular progress
+
+Use `Progress.Circle` in place of `Progress.Track` to render a circular progress. It renders an `svg` (hidden from assistive technology, the root keeps the `progressbar` role) sized by its `size` prop, and passes its geometry to `Progress.CircleTrack` and `Progress.CircleRange`. The range's `stroke-dasharray` and `stroke-dashoffset` are derived from the current value, and it is rotated so progress starts at 12 o'clock.
+
+Only the geometry is set for you: give the track and range a `stroke` color in CSS.
+
+:::preview
+
+<CircleExample />
+
+---
+
+```tsx title="index.tsx" tab file="../../../../examples/progress.tsx#L58-L71"
+
+```
+
+```css title="style.css" tab file="../../../../examples/progress.module.css"
+
+```
+
+:::
+
+### Indeterminate circular progress
+
+When `indeterminate` is set, `Progress.CircleRange` draws a quarter arc and every part receives a `data-indeterminate` attribute, which you can use to spin the `svg`.
+
+:::preview
+
+<IndeterminateCircleExample />
+
+---
+
+```tsx
+<Progress indeterminate class="progress-circle">
+	<Progress.Circle size={40} thickness={4} class="progress-circle__svg">
+		<Progress.CircleTrack class="progress-circle__track" />
+		<Progress.CircleRange class="progress-circle__range" />
+	</Progress.Circle>
+	<Progress.Label class="progress-circle__label">Loading...</Progress.Label>
+</Progress>
+```
+
+```css
+.progress-circle__svg[data-indeterminate] {
+	animation: progress-circle-spin 1s linear infinite;
+}
+
+@keyframes progress-circle-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+```
+
+:::
+
 ## API Reference
 
 ### Progress
@@ -152,14 +227,32 @@ We expose a CSS custom property `--kb-progress-fill-width` which corresponds to 
 | data-progress='complete' | Present when the progress is complete (`value` === `maxValue`).   |
 | data-indeterminate       | Present when the progress is in an indeterminate state.           |
 
-`Progress.Label`, `Progress.ValueLabel`, `Progress.Track` and `Progress.Fill` shares the same data-attributes.
+`Progress.Label`, `Progress.ValueLabel`, `Progress.Track`, `Progress.Fill`, `Progress.Circle`, `Progress.CircleTrack` and `Progress.CircleRange` shares the same data-attributes.
+
+### Progress.Circle
+
+| Prop      | Description                                                                         |
+| :-------- | :---------------------------------------------------------------------------------- |
+| size      | `number` <br/> The width and height of the circle, in pixels. Defaults to `48`.     |
+| thickness | `number` <br/> The stroke width of the track and range, in pixels. Defaults to `4`. |
+
+| CSS custom property                | Description                                                |
+| :--------------------------------- | :--------------------------------------------------------- |
+| --kb-progress-circle-size          | The `size` of the circle (ex: `48px`).                     |
+| --kb-progress-circle-thickness     | The `thickness` of the stroke (ex: `4px`).                 |
+| --kb-progress-circle-radius        | The radius of the track and range circles.                 |
+| --kb-progress-circle-circumference | The circumference of the track and range circles.          |
+| --kb-progress-circle-offset        | The `stroke-dashoffset` applied to `Progress.CircleRange`. |
 
 ## Rendered elements
 
-| Component             | Default rendered element |
-| :-------------------- | :----------------------- |
-| `Progress`            | `div`                    |
-| `Progress.Label`      | `span`                   |
-| `Progress.ValueLabel` | `div`                    |
-| `Progress.Track`      | `div`                    |
-| `Progress.Fill`       | `div`                    |
+| Component              | Default rendered element |
+| :--------------------- | :----------------------- |
+| `Progress`             | `div`                    |
+| `Progress.Label`       | `span`                   |
+| `Progress.ValueLabel`  | `div`                    |
+| `Progress.Track`       | `div`                    |
+| `Progress.Fill`        | `div`                    |
+| `Progress.Circle`      | `svg`                    |
+| `Progress.CircleTrack` | `circle`                 |
+| `Progress.CircleRange` | `circle`                 |
