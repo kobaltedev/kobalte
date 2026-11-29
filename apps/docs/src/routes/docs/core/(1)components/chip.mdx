@@ -1,0 +1,312 @@
+---
+title: Chip
+badges:
+  - icon: npm
+    label: "Since v2.0.0"
+  - label: "@kobalte/core/chip"
+  - icon: source
+    label: "Source"
+    url: "https://github.com/kobaltedev/kobalte/tree/main/packages/core/src/chip"
+status: new
+---
+
+import {
+	BasicExample,
+	ClickableExample,
+	DeletableExample,
+	DisabledExample,
+	GroupWithDeleteExample,
+	MultipleGroupExample,
+	SingleGroupExample,
+} from "../../../../examples/chip";
+
+# Chip
+
+A compact element that represents an input, attribute, filter or action, such as a tag, a filter or a contact. Chips can be checked on their own, or grouped with single or multiple selection.
+
+## Import
+
+```ts
+import { Chip } from "@kobalte/core/chip";
+// or
+import { Root, Group, Delete } from "@kobalte/core/chip";
+```
+
+## Features
+
+- Static by default: no role and not focusable, for chips that only display information.
+- Checkable chips are real `checkbox`es with `aria-checked`, toggled with <kbd>Space</kbd> or a click.
+- `Chip.Group` with single selection is a `radiogroup` of `radio` chips. Arrow keys move focus and check the focused chip, following the [WAI-ARIA Radio Group pattern](https://www.w3.org/WAI/ARIA/apg/patterns/radio/).
+- `Chip.Group` with multiple selection is a `group` of `checkbox` chips. Arrow keys move focus and <kbd>Space</kbd> toggles the focused chip.
+- A group is a single tab stop (roving tabindex), with <kbd>Home</kbd>/<kbd>End</kbd> support, wrapping, RTL support and disabled chips skipped.
+- Chips with an `onClick` handler become keyboard-operable `button`s.
+- `Chip.Delete` removes a chip. In an interactive chip it is taken out of the tab order and triggered with <kbd>Delete</kbd>/<kbd>Backspace</kbd> on the chip instead, so there are no nested tab stops. Inside a group, focus moves to a neighboring chip.
+- Can be controlled or uncontrolled.
+
+## Anatomy
+
+The chip consists of:
+
+- **Chip:** The chip itself. Static, clickable or checkable.
+- **Chip.Delete:** An optional button that removes the chip.
+
+The chip group consists of:
+
+- **Chip.Group:** Contains a set of checkable chips and manages their selection.
+
+```tsx
+<Chip.Group>
+	<Chip>
+		<Chip.Delete />
+	</Chip>
+</Chip.Group>
+```
+
+## Example
+
+:::preview
+
+<BasicExample />
+
+---
+
+```tsx title="index.tsx" tab file="../../../../examples/chip.tsx#L6-L14"
+
+```
+
+```css title="style.css" tab file="../../../../examples/chip.module.css"
+
+```
+
+:::
+
+## Usage
+
+### Checkable chip
+
+Providing `checked`, `defaultChecked` or `onChange` turns a standalone chip into a `checkbox`. Use `defaultChecked` for an uncontrolled chip, or `checked` and `onChange` to control it. The chip gets a `data-checked` attribute when checked.
+
+```tsx
+<Chip defaultChecked>Only show open issues</Chip>;
+
+const [checked, setChecked] = createSignal(false);
+
+<Chip checked={checked()} onChange={setChecked}>
+	Only show open issues
+</Chip>;
+```
+
+### Single selection group
+
+By default `Chip.Group` allows a single checked chip. It renders a `radiogroup` and each chip is a `radio`. Give every chip a unique `value`, and give the group an accessible name with `aria-label` or `aria-labelledby`.
+
+Once a chip is checked, activating it again does not uncheck it, like a native radio.
+
+:::preview
+
+<SingleGroupExample />
+
+---
+
+```tsx
+const [value, setValue] = createSignal<string | null>("solid");
+
+<Chip.Group aria-label="Favorite framework" value={value()} onChange={setValue}>
+	<Chip value="react">React</Chip>
+	<Chip value="solid">Solid</Chip>
+	<Chip value="vue">Vue</Chip>
+	<Chip value="svelte">Svelte</Chip>
+</Chip.Group>;
+```
+
+:::
+
+### Multiple selection group
+
+With `multiple`, `Chip.Group` renders a `group` and each chip is a `checkbox`. The value is an array of the checked chips' values.
+
+:::preview
+
+<MultipleGroupExample />
+
+---
+
+```tsx
+const [value, setValue] = createSignal<string[]>(["bug"]);
+
+<Chip.Group multiple aria-label="Labels" value={value()} onChange={setValue}>
+	<Chip value="bug">bug</Chip>
+	<Chip value="feature">feature</Chip>
+	<Chip value="docs">docs</Chip>
+	<Chip value="question">question</Chip>
+</Chip.Group>;
+```
+
+:::
+
+### Clickable chip
+
+Passing an `onClick` handler to a standalone chip that is not checkable makes it a `button`: it becomes focusable and can be activated with <kbd>Space</kbd> or <kbd>Enter</kbd>. Use this for one-off actions. For on/off state, use a checkable chip instead.
+
+:::preview
+
+<ClickableExample />
+
+---
+
+```tsx
+<Chip onClick={() => console.log("clicked")}>React</Chip>
+```
+
+:::
+
+### Deletable chip
+
+`Chip.Delete` renders a button that removes the chip. Its click never reaches the chip, so deleting a chip does not also toggle or activate it. Removing the chip from your data is up to you.
+
+In a static chip, `Chip.Delete` is a regular button in the tab order.
+
+:::preview
+
+<DeletableExample />
+
+---
+
+```tsx
+<For each={tags()}>
+	{tag => (
+		<Chip>
+			{tag}
+			<Chip.Delete aria-label={`Remove ${tag}`} onClick={() => removeTag(tag)}>
+				✕
+			</Chip.Delete>
+		</Chip>
+	)}
+</For>
+```
+
+:::
+
+In a clickable or checkable chip, a focusable button inside another control would be a nested interactive element. Instead, `Chip.Delete` gets `tabindex="-1"`, the chip announces `aria-keyshortcuts="Delete Backspace"`, and pressing <kbd>Delete</kbd> or <kbd>Backspace</kbd> on the chip clicks the delete button. A disabled `Chip.Delete` is not triggered and the shortcut is not announced. Inside a `Chip.Group`, once the chip is removed, focus moves to the next chip (or the previous one when the last chip is removed). If the removal is cancelled, focus stays on the chip. The value of a removed chip is dropped from the group's value, and `onChange` is called with the new value.
+
+:::preview
+
+<GroupWithDeleteExample />
+
+---
+
+```tsx
+<Chip.Group multiple aria-label="Frameworks" value={value()} onChange={setValue}>
+	<For each={tags()}>
+		{tag => (
+			<Chip value={tag}>
+				{tag}
+				<Chip.Delete aria-label={`Remove ${tag}`} onClick={() => removeTag(tag)}>
+					✕
+				</Chip.Delete>
+			</Chip>
+		)}
+	</For>
+</Chip.Group>
+```
+
+:::
+
+### Disabled chip
+
+`disabled` on a chip prevents it from being toggled or clicked and removes it from the tab order. A nested `Chip.Delete` is disabled too. `disabled` on `Chip.Group` disables every chip in it, and disabled chips are skipped by arrow key navigation.
+
+:::preview
+
+<DisabledExample />
+
+---
+
+```tsx
+<Chip disabled defaultChecked>
+	Locked
+</Chip>
+<Chip disabled>
+	Archived
+	<Chip.Delete>✕</Chip.Delete>
+</Chip>
+```
+
+:::
+
+## API Reference
+
+### Chip
+
+`Chip` is equivalent to the `Root` import from `@kobalte/core/chip`.
+
+| Prop           | Description                                                                                                                                                       |
+| :------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| value          | `string` <br/> The value of the chip. Required inside a `Chip.Group`.                                                                                             |
+| checked        | `boolean` <br/> The controlled checked state of a standalone chip. Makes the chip a `checkbox`.                                                                   |
+| defaultChecked | `boolean` <br/> The default checked state of a standalone chip when initially rendered. Makes the chip a `checkbox`.                                              |
+| onChange       | `(checked: boolean) => void` <br/> Event handler called when the checked state of a standalone chip changes. Makes the chip a `checkbox`.                         |
+| disabled       | `boolean` <br/> Whether the chip is disabled.                                                                                                                     |
+| onClick        | `JSX.EventHandlerUnion<T, MouseEvent>` <br/> Event handler called when the chip is clicked. On a chip that is not checkable, makes it a keyboard-operable button. |
+| translations   | [`ChipIntlTranslations`](https://github.com/kobaltedev/kobalte/blob/main/packages/core/src/chip/chip.intl.ts) <br/> Localization strings.                         |
+
+Inside a `Chip.Group`, `checked`, `defaultChecked` and `onChange` are ignored: the group owns the checked state.
+
+| Data attribute | Description                                                 |
+| :------------- | :---------------------------------------------------------- |
+| data-checked   | Present when the chip is checked.                           |
+| data-disabled  | Present when the chip is disabled.                          |
+| data-clickable | Present when the chip is interactive (clickable/checkable). |
+| data-key       | The chip's `value`, inside a `Chip.Group`.                  |
+
+### Chip.Group
+
+| Prop         | Description                                                                                                                                        |
+| :----------- | :------------------------------------------------------------------------------------------------------------------------------------------------- |
+| multiple     | `boolean` <br/> Whether more than one chip can be checked. Defaults to `false`.                                                                    |
+| value        | `string \| null` (single) or `string[]` (multiple) <br/> The controlled value of the group.                                                        |
+| defaultValue | `string` (single) or `string[]` (multiple) <br/> The value of the group when initially rendered. Useful when you do not need to control the value. |
+| onChange     | `(value: string \| null) => void` (single) or `(value: string[]) => void` (multiple) <br/> Event handler called when the value changes.            |
+| disabled     | `boolean` <br/> Whether the whole group is disabled.                                                                                               |
+| orientation  | `'horizontal' \| 'vertical'` <br/> The axis the chips are laid out along. Defaults to `'horizontal'`.                                              |
+
+| Data attribute   | Description                         |
+| :--------------- | :---------------------------------- |
+| data-orientation | The orientation of the group.       |
+| data-disabled    | Present when the group is disabled. |
+
+### Chip.Delete
+
+`Chip.Delete` consists of [Button](/docs/core/components/button). Its click does not propagate to `Chip`, and it inherits `Chip`'s `disabled` state unless overridden. Its default `aria-label` is "Remove", localizable through `Chip`'s `translations` prop.
+
+## Rendered elements
+
+| Component     | Default rendered element |
+| :------------ | :----------------------- |
+| `Chip`        | `span`                   |
+| `Chip.Group`  | `div`                    |
+| `Chip.Delete` | `button`                 |
+
+## Accessibility
+
+| Chip                       | Role       | State          |
+| :------------------------- | :--------- | :------------- |
+| Static                     | none       |                |
+| With `onClick`             | `button`   |                |
+| Checkable                  | `checkbox` | `aria-checked` |
+| In a single `Chip.Group`   | `radio`    | `aria-checked` |
+| In a multiple `Chip.Group` | `checkbox` | `aria-checked` |
+
+A single selection `Chip.Group` is a `radiogroup`; a multiple selection `Chip.Group` is a `group`.
+
+### Keyboard Interactions
+
+| Key                                        | Description                                                                                                                       |
+| :----------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------- |
+| <kbd>Space</kbd>                           | Toggles a checkable chip, checks a radio chip, or activates a clickable chip.                                                     |
+| <kbd>Enter</kbd>                           | Activates a clickable chip. Does not toggle checkable chips, like native checkboxes and radios.                                   |
+| <kbd>Tab</kbd>                             | Moves focus into a group, onto the checked chip or the first chip. Moves focus out of the group on the next press.                |
+| <kbd>ArrowRight</kbd> <kbd>ArrowLeft</kbd> | In a horizontal group, moves focus to the next/previous chip. In a single selection group, also checks it.                        |
+| <kbd>ArrowDown</kbd> <kbd>ArrowUp</kbd>    | In a vertical group, moves focus to the next/previous chip. In a single selection group, any orientation, moves focus and checks. |
+| <kbd>Home</kbd> <kbd>End</kbd>             | Moves focus to the first/last chip of a group.                                                                                    |
+| <kbd>Delete</kbd> <kbd>Backspace</kbd>     | When an interactive chip contains an enabled `Chip.Delete`, triggers it.                                                          |
