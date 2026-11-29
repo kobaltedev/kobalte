@@ -1,0 +1,20 @@
+.wrapper {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 12px;
+	font-family: sans-serif;
+}
+
+.scope {
+	display: flex;
+	gap: 8px;
+	padding: 16px;
+	border: 1px dashed hsl(200 98% 39%);
+	border-radius: 8px;
+	outline: none;
+}
+
+.scope[data-trapped] {
+	border-style: solid;
+}

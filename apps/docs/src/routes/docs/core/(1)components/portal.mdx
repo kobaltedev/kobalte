@@ -1,0 +1,71 @@
+---
+title: Portal
+badges:
+  - icon: npm
+    label: "Since v2.1.0"
+  - label: "@kobalte/core/portal"
+  - icon: source
+    label: "Source"
+    url: "https://github.com/kobaltedev/kobalte/tree/main/packages/core/src/portal"
+status: new
+---
+
+import { BasicExample } from "../../../../examples/portal";
+
+# Portal
+
+Renders its content into a different part of the DOM, such as `document.body`.
+
+## Import
+
+```ts
+import { Portal } from "@kobalte/core/portal";
+// or
+import { Root } from "@kobalte/core/portal";
+```
+
+## Features
+
+- Portals to `document.body` by default, or to any element through `mount`.
+- A `disabled` prop renders the content inline instead, e.g. to keep it inside a container on small screens.
+- A thin wrapper over Solid's `Portal`: the content keeps the reactive scope and context of where it is written.
+- Renders nothing on the server. The client renders the content once hydration settles.
+
+## Anatomy
+
+```tsx
+<Portal>...</Portal>
+```
+
+## Example
+
+:::preview
+
+<BasicExample />
+
+---
+
+```tsx title="index.tsx" tab file="../../../../examples/portal.tsx#L6-L30"
+
+```
+
+```css title="style.css" tab file="../../../../examples/portal.module.css"
+
+```
+
+:::
+
+## API Reference
+
+### Portal
+
+`Portal` is equivalent to the `Root` import from `@kobalte/core/portal`.
+
+| Prop     | Description                                                                                         |
+| :------- | :-------------------------------------------------------------------------------------------------- |
+| mount    | `Element \| ShadowRoot` <br/> The element to portal the content into. Defaults to `document.body`. |
+| disabled | `boolean` <br/> Whether the portal is disabled. When disabled, the content renders inline.          |
+
+## Rendered elements
+
+`Portal` renders no element of its own. Its content is inserted into `mount`, or inline when `disabled`.
