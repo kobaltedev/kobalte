@@ -1,0 +1,458 @@
+---
+title: Tags Input
+badges:
+  - icon: npm
+    label: "Since v2.1.0"
+  - label: "@kobalte/core/tags-input"
+  - icon: source
+    label: "Source"
+    url: "https://github.com/kobaltedev/kobalte/tree/main/packages/core/src/tags-input"
+status: new
+---
+
+import {
+	BasicExample,
+	ControlledExample,
+	DelimiterExample,
+	HTMLFormExample,
+	MaxExample,
+	ValidateExample,
+	ValidationExample,
+} from "../../../../examples/tags-input";
+
+# Tags Input
+
+An input for composing a list of string values ("tags"), each one removable and optionally editable in place.
+
+## Import
+
+```ts
+import { TagsInput } from "@kobalte/core/tags-input";
+// or
+import {
+	Root,
+	Label,
+	Control,
+	Input,
+	Item,
+	ItemPreview,
+	ItemText,
+	ItemInput,
+	ItemDeleteTrigger,
+	ClearTrigger,
+	Description,
+	ErrorMessage,
+	HiddenInput,
+} from "@kobalte/core/tags-input";
+```
+
+## Features
+
+- Add tags with <kbd>Enter</kbd>, or by typing a delimiter (a character or a `RegExp`).
+- Optional paste splitting: paste a delimited list and each value becomes its own tag.
+- Remove the last tag with <kbd>Backspace</kbd> from an empty input, a focused tag with <kbd>Backspace</kbd> or <kbd>Delete</kbd>, or any tag with its delete trigger.
+- Roving focus between tags and the input with the arrow keys.
+- Edit a tag in place (double click, or focus it and press <kbd>Enter</kbd>).
+- Duplicates rejected by default, a `max` tag count (optionally overflowable), a `maxLength` per tag, a `sanitizeValue` function and a custom `validate` function, with an `onValueInvalid` callback that says why a tag was rejected.
+- Leftover input text can be added or cleared when the input loses focus.
+- Additions, edits and removals are announced to screen readers through a live region, with localizable messages.
+- Can be controlled or uncontrolled, for both the tags and the input text.
+- Integrates with Kobalte's form control system: `validationState`, `required`, `disabled`, `readOnly`, Label, Description and ErrorMessage.
+- Native HTML form submission through `TagsInput.HiddenInput` (one hidden input per tag), and form reset support.
+
+## Anatomy
+
+The tags input consists of:
+
+- **TagsInput**: The root container that manages the tags and provides the form control context.
+- **TagsInput.Label**: The label of the tags input.
+- **TagsInput.Control**: Contains the tags and the input.
+- **TagsInput.Input**: The text field used to type new tags.
+- **TagsInput.Item**: The container of a single tag.
+- **TagsInput.ItemPreview**: Contains a tag's text and delete trigger. Hidden while the tag is being edited.
+- **TagsInput.ItemText**: Displays a tag's value.
+- **TagsInput.ItemInput**: The text field used to edit a tag. Only rendered while the tag is being edited.
+- **TagsInput.ItemDeleteTrigger**: A button that removes its tag.
+- **TagsInput.ClearTrigger**: A button that removes every tag.
+- **TagsInput.Description**: A description that gives the user more information on the tags input.
+- **TagsInput.ErrorMessage**: An error message that gives the user information on how to fix a validation error.
+- **TagsInput.HiddenInput**: One native hidden `<input>` per tag, for HTML form submission.
+
+```tsx
+<TagsInput>
+	<TagsInput.Label />
+	<TagsInput.Control>
+		<TagsInput.Item>
+			<TagsInput.ItemPreview>
+				<TagsInput.ItemText />
+				<TagsInput.ItemDeleteTrigger />
+			</TagsInput.ItemPreview>
+			<TagsInput.ItemInput />
+		</TagsInput.Item>
+		<TagsInput.Input />
+	</TagsInput.Control>
+	<TagsInput.ClearTrigger />
+	<TagsInput.Description />
+	<TagsInput.ErrorMessage />
+	<TagsInput.HiddenInput />
+</TagsInput>
+```
+
+## Example
+
+The tags are not a fixed part of the anatomy: render one `TagsInput.Item` per tag yourself, reading the current values from the root's render prop (or from `useTagsInputContext`). Removing a tag shifts the position of every tag after it, so use `<For keyed={false}>`: items are matched by position, and keyboard focus lands on the right neighbor.
+
+:::preview
+
+<BasicExample />
+
+---
+
+```tsx title="index.tsx" tab file="../../../../examples/tags-input.tsx#L6-L52"
+
+```
+
+```css title="style.css" tab file="../../../../examples/tags-input.module.css"
+
+```
+
+:::
+
+## Usage
+
+### Controlled value
+
+The `value` and `onChange` props make the list of tags controlled. `inputValue` and `onInputChange` do the same for the text being typed.
+
+:::preview
+
+<ControlledExample />
+
+---
+
+```tsx {3,7-11}
+import { createSignal } from "solid-js";
+
+function ControlledExample() {
+	const [value, setValue] = createSignal(["red", "green"]);
+
+	return (
+		<>
+			<TagsInput value={value()} onChange={setValue}>
+				<TagsInput.Label>Colors</TagsInput.Label>
+				<TagsInput.Control>
+					<Tags values={value()} />
+					<TagsInput.Input placeholder="Add a color…" />
+				</TagsInput.Control>
+			</TagsInput>
+			<p>Value: {JSON.stringify(value())}</p>
+		</>
+	);
+}
+```
+
+:::
+
+### Delimiter, paste and blur
+
+<kbd>Enter</kbd> always adds the typed text as a tag. Typing the `delimiter` (`","` by default, a string or a `RegExp`) adds the text before it. With `addOnPaste`, pasted text is split by the delimiter and every value becomes a tag. `blurBehavior="add"` adds the leftover text when the input loses focus, and `blurBehavior="clear"` discards it.
+
+A rejected value stays in the input so it can be fixed.
+
+:::preview
+
+<DelimiterExample />
+
+---
+
+```tsx {2-4}
+<TagsInput
+	delimiter={/[\s,]+/}
+	addOnPaste
+	blurBehavior="add"
+>
+	{(state) => (
+		<>
+			<TagsInput.Label>Keywords</TagsInput.Label>
+			<TagsInput.Control>
+				<Tags values={state.value()} />
+				<TagsInput.Input placeholder="Type a space, or paste a list…" />
+			</TagsInput.Control>
+		</>
+	)}
+</TagsInput>
+```
+
+:::
+
+### Max tags
+
+`max` caps the number of tags: further tags are rejected, and `onValueInvalid` is called with `reason: "rangeOverflow"`. With `allowOverflow`, tags past `max` are accepted instead, and the tags input is marked invalid while it has too many.
+
+:::preview
+
+<MaxExample />
+
+---
+
+```tsx {4-7}
+function MaxExample() {
+	const [message, setMessage] = createSignal("");
+
+	return (
+		<TagsInput
+			defaultValue={["a", "b"]}
+			max={3}
+			onValueInvalid={({ value, reason }) => setMessage(`"${value}" was rejected (${reason}).`)}
+		>
+			{(state) => (
+				<>
+					<TagsInput.Label>Up to 3 tags ({state.value().length} used)</TagsInput.Label>
+					<TagsInput.Control>
+						<Tags values={state.value()} />
+						<TagsInput.Input placeholder={state.isAtMax() ? "" : "Add a tag…"} />
+					</TagsInput.Control>
+				</>
+			)}
+		</TagsInput>
+	);
+}
+```
+
+:::
+
+### Sanitizing and validating tags
+
+Every new or edited tag goes through `sanitizeValue` (by default it trims whitespace) and is truncated to `maxLength`. It is then checked against the existing tags (unless `allowDuplicates` is set) and against `validate`. Return `false` from `validate` to reject a value.
+
+:::preview
+
+<ValidateExample />
+
+---
+
+```tsx {2-3}
+<TagsInput
+	sanitizeValue={(value) => value.trim().toLowerCase()}
+	validate={({ value }) => !["admin", "root"].includes(value)}
+>
+	{(state) => (
+		<>
+			<TagsInput.Label>Usernames</TagsInput.Label>
+			<TagsInput.Control>
+				<Tags values={state.value()} />
+				<TagsInput.Input placeholder="Try “Admin”…" />
+			</TagsInput.Control>
+		</>
+	)}
+</TagsInput>
+```
+
+:::
+
+### Editing a tag
+
+Double clicking a tag, or focusing it and pressing <kbd>Enter</kbd>, puts it in edit mode: `TagsInput.ItemPreview` is hidden and `TagsInput.ItemInput` is shown, with the value selected. <kbd>Enter</kbd> saves the change, <kbd>Escape</kbd> cancels it. A change that fails validation is discarded. Set `editable={false}` to turn editing off; tags can still be removed.
+
+A single tag can be locked with `disabled` on `TagsInput.Item`: it can't be edited or removed.
+
+### Validation
+
+Use `validationState`, `TagsInput.Label`, `TagsInput.Description` and `TagsInput.ErrorMessage` to integrate with Kobalte's form control system. `TagsInput.ErrorMessage` only renders when `validationState` is `"invalid"`.
+
+:::preview
+
+<ValidationExample />
+
+---
+
+```tsx
+function ValidationExample() {
+	const [value, setValue] = createSignal<string[]>([]);
+
+	return (
+		<TagsInput
+			value={value()}
+			onChange={setValue}
+			required
+			validationState={value().length === 0 ? "invalid" : "valid"}
+		>
+			<TagsInput.Label>Skills</TagsInput.Label>
+			<TagsInput.Control>
+				<Tags values={value()} />
+				<TagsInput.Input placeholder="Add a skill…" />
+			</TagsInput.Control>
+			<TagsInput.Description>Add at least one skill.</TagsInput.Description>
+			<TagsInput.ErrorMessage>At least one skill is required.</TagsInput.ErrorMessage>
+		</TagsInput>
+	);
+}
+```
+
+:::
+
+### HTML forms
+
+Give `TagsInput` a `name` and render `TagsInput.HiddenInput` to submit the tags with a form: one entry per tag, read with `formData.getAll(name)`. The tags go back to `defaultValue` when the form is reset.
+
+:::preview
+
+<HTMLFormExample />
+
+---
+
+```tsx {2,10}
+<form onSubmit={handleSubmit}>
+	<TagsInput name="fruits" defaultValue={["apple", "banana"]}>
+		{(state) => (
+			<>
+				<TagsInput.Label>Fruits</TagsInput.Label>
+				<TagsInput.Control>
+					<Tags values={state.value()} />
+					<TagsInput.Input placeholder="Add a fruit…" />
+				</TagsInput.Control>
+				<TagsInput.HiddenInput />
+			</>
+		)}
+	</TagsInput>
+</form>
+```
+
+:::
+
+## API Reference
+
+### TagsInput
+
+`TagsInput` is equivalent to the `Root` import from `@kobalte/core/tags-input`.
+
+| Prop              | Description                                                                                                                                                                     |
+| :---------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| value             | `string[]` <br/> The controlled value of the tags.                                                                                                                              |
+| defaultValue      | `string[]` <br/> The value of the tags when initially rendered. Useful when you do not need to control the value.                                                               |
+| onChange          | `(value: string[]) => void` <br/> Event handler called when the tags change.                                                                                                    |
+| inputValue        | `string` <br/> The controlled value of the text input.                                                                                                                          |
+| defaultInputValue | `string` <br/> The value of the text input when initially rendered.                                                                                                             |
+| onInputChange     | `(value: string) => void` <br/> Event handler called when the text input value changes.                                                                                         |
+| onValueInvalid    | `(details: { value: string; reason: "rangeOverflow" \| "duplicate" \| "invalidTag" }) => void` <br/> Event handler called when a tag is rejected.                               |
+| editable          | `boolean` <br/> Whether a tag can be edited (double click, or focus and Enter). Defaults to `true`.                                                                             |
+| addOnPaste        | `boolean` <br/> Whether pasted text is split by `delimiter` into tags. Defaults to `false`.                                                                                     |
+| delimiter         | `string \| RegExp` <br/> Commits a tag when typed, and splits pasted text. Defaults to `","`.                                                                                   |
+| blurBehavior      | `"add" \| "clear"` <br/> What to do with the leftover input text when the input loses focus. By default it is kept.                                                             |
+| allowDuplicates   | `boolean` <br/> Whether the same value can appear more than once. Defaults to `false`.                                                                                          |
+| max               | `number` <br/> The maximum number of tags. Defaults to `Infinity`.                                                                                                              |
+| allowOverflow     | `boolean` <br/> Whether tags can be added past `max`. The tags input is invalid while it has more than `max` tags. Defaults to `false`.                                         |
+| maxLength         | `number` <br/> The maximum number of characters of a tag. Longer values are truncated.                                                                                          |
+| sanitizeValue     | `(value: string) => string` <br/> Applied to every new or edited tag before validation. Defaults to trimming whitespace.                                                         |
+| validate          | `(details: { value: string; values: string[] }) => boolean` <br/> Validates a new or edited tag; return `false` to reject it.                                                    |
+| translations      | [`TagsInputIntlTranslations`](https://github.com/kobaltedev/kobalte/blob/main/packages/core/src/tags-input/tags-input.intl.ts) <br/> Localized announcements and default labels. |
+| id                | `string` <br/> A unique identifier, used to generate the ids of the nested parts. Generated if not provided.                                                                    |
+| name              | `string` <br/> The name used when submitting an HTML form.                                                                                                                      |
+| validationState   | `"valid" \| "invalid"` <br/> Whether the tags input should display its "valid" or "invalid" visual styling.                                                                     |
+| required          | `boolean` <br/> Whether the user must add at least one tag before the owning form can be submitted. The native `required` attribute is only set on `TagsInput.Input` while there are no tags.                                                                             |
+| disabled          | `boolean` <br/> Whether the tags input is disabled.                                                                                                                             |
+| readOnly          | `boolean` <br/> Whether the tags input is read only.                                                                                                                            |
+| children          | `JSX.Element \| (state: TagsInputRootState) => JSX.Element` <br/> The children, or a render prop receiving `value`, `inputValue`, `isEmpty` and `isAtMax` accessors.            |
+
+| Data attribute | Description                                                                |
+| :------------- | :------------------------------------------------------------------------- |
+| data-empty     | Present when there are no tags.                                            |
+| data-valid     | Present when the tags input is valid according to the validation rules.    |
+| data-invalid   | Present when the tags input is invalid, or has more than `max` tags.       |
+| data-required  | Present when the user must add a tag before the owning form is submitted.  |
+| data-disabled  | Present when the tags input is disabled.                                   |
+| data-readonly  | Present when the tags input is read only.                                  |
+
+`TagsInput.Label`, `TagsInput.Control`, `TagsInput.Input`, `TagsInput.Description` and `TagsInput.ErrorMessage` share the same data attributes.
+
+### TagsInput.Control
+
+| Data attribute | Description                                   |
+| :------------- | :-------------------------------------------- |
+| data-focus     | Present when the input or a tag has focus.    |
+
+### TagsInput.Item
+
+| Prop     | Description                                                                   |
+| :------- | :---------------------------------------------------------------------------- |
+| value    | `string` <br/> The value of the tag.                                          |
+| index    | `number` <br/> The position of the tag in the list.                           |
+| disabled | `boolean` <br/> Whether the tag is disabled: it can't be edited or removed. |
+
+| Data attribute   | Description                                  |
+| :--------------- | :------------------------------------------- |
+| data-value       | The value of the tag.                        |
+| data-highlighted | Present when the tag has keyboard focus.     |
+| data-disabled    | Present when the tag is disabled.            |
+
+`TagsInput.ItemPreview`, `TagsInput.ItemText` and `TagsInput.ItemDeleteTrigger` share `data-highlighted` and `data-disabled`.
+
+### TagsInput.ItemInput
+
+Its `aria-label` defaults to the `editTagInputLabel` translation (`"Edit tag {value}"`); pass `aria-label` to override it.
+
+### TagsInput.ItemDeleteTrigger
+
+The delete trigger is skipped by the <kbd>Tab</kbd> key: a focused tag is removed with <kbd>Backspace</kbd> or <kbd>Delete</kbd>. Its `aria-label` defaults to the `deleteTagTriggerLabel` translation (`"Delete tag {value}"`).
+
+### TagsInput.ClearTrigger
+
+Disabled while there are no tags. Moves focus to the input after clearing. Its `aria-label` defaults to the `clearTriggerLabel` translation (`"Clear all tags"`).
+
+### TagsInput.ErrorMessage
+
+| Prop       | Description                                                                                                                              |
+| :--------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
+| forceMount | `boolean` <br/> Used to force mounting when more control is needed. Useful when controlling animation with SolidJS animation libraries. |
+
+### useTagsInputContext
+
+Returns the state of the closest `TagsInput`, for building custom parts.
+
+| Property     | Type                                           | Description                                                                   |
+| :----------- | :--------------------------------------------- | :---------------------------------------------------------------------------- |
+| value        | `Accessor<string[]>`                           | The current tags.                                                             |
+| inputValue   | `Accessor<string>`                             | The current text of the input.                                                |
+| isEmpty      | `Accessor<boolean>`                            | Whether there are no tags.                                                    |
+| isAtMax      | `Accessor<boolean>`                            | Whether the number of tags has reached `max`.                                 |
+| editingIndex | `Accessor<number \| undefined>`                | The index of the tag being edited, if any.                                    |
+| addTags      | `(values: string[]) => string[]`               | Adds several tags at once. Returns the rejected values.                       |
+| addTagValue  | `(value: string) => boolean`                   | Adds a tag. Returns whether it was added.                                     |
+| removeTagAt  | `(index: number) => void`                      | Removes the tag at `index`.                                                   |
+| editTagAt    | `(index: number, value: string) => boolean`    | Replaces the tag at `index`. Returns whether it was replaced.                 |
+| setValue     | `(value: string[]) => void`                    | Replaces every tag, without validation.                                       |
+| clearTags    | `() => void`                                   | Removes every tag.                                                            |
+| focusInput   | `() => void`                                   | Moves focus to the input.                                                     |
+| focusItemAt  | `(index: number) => void`                      | Moves focus to the tag at `index`.                                            |
+
+## Rendered elements
+
+| Component                     | Default rendered element |
+| :---------------------------- | :----------------------- |
+| `TagsInput`                   | `div`                    |
+| `TagsInput.Label`             | `label`                  |
+| `TagsInput.Control`           | `div`                    |
+| `TagsInput.Input`             | `input`                  |
+| `TagsInput.Item`              | `div`                    |
+| `TagsInput.ItemPreview`       | `div`                    |
+| `TagsInput.ItemText`          | `span`                   |
+| `TagsInput.ItemInput`         | `input`                  |
+| `TagsInput.ItemDeleteTrigger` | `button`                 |
+| `TagsInput.ClearTrigger`      | `button`                 |
+| `TagsInput.Description`       | `div`                    |
+| `TagsInput.ErrorMessage`      | `div`                    |
+| `TagsInput.HiddenInput`       | `input`                  |
+
+## Accessibility
+
+### Keyboard Interactions
+
+| Key                                                   | Description                                                                                                  |
+| :---------------------------------------------------- | :----------------------------------------------------------------------------------------------------------- |
+| <kbd>Enter</kbd>                                      | In the input, adds the text as a tag. On a focused tag, starts editing it. While editing, saves the change. |
+| <kbd>Escape</kbd>                                     | While editing a tag, cancels the change.                                                                     |
+| <kbd>Backspace</kbd>                                  | In an empty input, removes the last tag. On a focused tag, removes it.                                       |
+| <kbd>Delete</kbd>                                     | On a focused tag, removes it.                                                                                |
+| <kbd>ArrowLeft</kbd>                                  | With the caret at the start of the input, focuses the last tag. On a tag, focuses the previous tag.         |
+| <kbd>ArrowRight</kbd>                                 | On a tag, focuses the next tag, or the input after the last one.                                             |
+| <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>V</kbd>         | With `addOnPaste`, adds every pasted value as a tag.                                                         |
