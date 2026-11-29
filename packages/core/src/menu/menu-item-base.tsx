@@ -207,7 +207,7 @@ export function MenuItemBase<T extends ValidComponent = "div">(
 	) => {
 		callHandler(e, mergedProps.onPointerMove);
 
-		if (e.pointerType !== "mouse") {
+		if (e.pointerType !== "mouse" || !menuContext.isOpen()) {
 			return;
 		}
 
@@ -229,7 +229,7 @@ export function MenuItemBase<T extends ValidComponent = "div">(
 	) => {
 		callHandler(e, mergedProps.onPointerLeave);
 
-		if (e.pointerType !== "mouse") {
+		if (e.pointerType !== "mouse" || !menuContext.isOpen()) {
 			return;
 		}
 

@@ -195,7 +195,10 @@ export function MenuSubTrigger<T extends ValidComponent = "div">(
 	) => {
 		callHandler(e, mergedProps.onPointerMove);
 
-		if (e.pointerType !== "mouse") {
+		if (
+			e.pointerType !== "mouse" ||
+			context.parentMenuContext()?.isOpen() === false
+		) {
 			return;
 		}
 
@@ -216,7 +219,9 @@ export function MenuSubTrigger<T extends ValidComponent = "div">(
 			context.parentMenuContext()?.setPointerGraceIntent(null);
 
 			openTimeoutId = window.setTimeout(() => {
-				context.open(false);
+				if (context.parentMenuContext()?.isOpen() !== false) {
+					context.open(false);
+				}
 				clearOpenTimeout();
 			}, 100);
 		}
@@ -249,6 +254,10 @@ export function MenuSubTrigger<T extends ValidComponent = "div">(
 		clearOpenTimeout();
 
 		const parentMenuContext = context.parentMenuContext();
+
+		if (parentMenuContext?.isOpen() === false) {
+			return;
+		}
 
 		const contentEl = context.contentRef();
 
@@ -354,6 +363,15 @@ export function MenuSubTrigger<T extends ValidComponent = "div">(
 	createEffect(
 		() => mergedProps.id!,
 		(id) => context.registerTriggerId(id),
+	);
+
+	createEffect(
+		() => context.parentMenuContext()?.isOpen(),
+		(isParentOpen) => {
+			if (isParentOpen === false) {
+				clearOpenTimeout();
+			}
+		},
 	);
 
 	onCleanup(() => {
