@@ -54,3 +54,36 @@ export function CustomValueLabelExample() {
 		</Progress>
 	);
 }
+
+export function CircleExample() {
+	return (
+		<Progress value={65} class={style["progress-circle"]}>
+			<Progress.Circle size={64} thickness={6}>
+				<Progress.CircleTrack class={style["progress-circle__track"]} />
+				<Progress.CircleRange class={style["progress-circle__range"]} />
+			</Progress.Circle>
+			<Progress.ValueLabel class={style["progress-circle__value-label"]} />
+			<Progress.Label class={style["progress-circle__label"]}>
+				Uploading
+			</Progress.Label>
+		</Progress>
+	);
+}
+
+export function IndeterminateCircleExample() {
+	return (
+		<Progress indeterminate class={style["progress-circle"]}>
+			<Progress.Circle
+				size={40}
+				thickness={4}
+				class={style["progress-circle__svg"]}
+			>
+				<Progress.CircleTrack class={style["progress-circle__track"]} />
+				<Progress.CircleRange class={style["progress-circle__range"]} />
+			</Progress.Circle>
+			<Progress.Label class={style["progress-circle__label"]}>
+				Loading...
+			</Progress.Label>
+		</Progress>
+	);
+}

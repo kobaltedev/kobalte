@@ -1,4 +1,25 @@
 import {
+	ProgressCircle as Circle,
+	type ProgressCircleCommonProps,
+	type ProgressCircleOptions,
+	type ProgressCircleProps,
+	type ProgressCircleRenderProps,
+} from "./progress-circle.tsx";
+import {
+	ProgressCircleRange as CircleRange,
+	type ProgressCircleRangeCommonProps,
+	type ProgressCircleRangeOptions,
+	type ProgressCircleRangeProps,
+	type ProgressCircleRangeRenderProps,
+} from "./progress-circle-range.tsx";
+import {
+	ProgressCircleTrack as CircleTrack,
+	type ProgressCircleTrackCommonProps,
+	type ProgressCircleTrackOptions,
+	type ProgressCircleTrackProps,
+	type ProgressCircleTrackRenderProps,
+} from "./progress-circle-track.tsx";
+import {
 	ProgressFill as Fill,
 	type ProgressFillCommonProps,
 	type ProgressFillOptions,
@@ -35,6 +56,18 @@ import {
 } from "./progress-value-label.tsx";
 
 export type {
+	ProgressCircleCommonProps,
+	ProgressCircleOptions,
+	ProgressCircleProps,
+	ProgressCircleRangeCommonProps,
+	ProgressCircleRangeOptions,
+	ProgressCircleRangeProps,
+	ProgressCircleRangeRenderProps,
+	ProgressCircleRenderProps,
+	ProgressCircleTrackCommonProps,
+	ProgressCircleTrackOptions,
+	ProgressCircleTrackProps,
+	ProgressCircleTrackRenderProps,
 	ProgressFillCommonProps,
 	ProgressFillOptions,
 	ProgressFillProps,
@@ -56,15 +89,31 @@ export type {
 	ProgressValueLabelProps,
 	ProgressValueLabelRenderProps,
 };
-export { Fill, Label, Root, Track, ValueLabel };
+export {
+	Circle,
+	CircleRange,
+	CircleTrack,
+	Fill,
+	Label,
+	Root,
+	Track,
+	ValueLabel,
+};
 
 export const Progress = Object.assign(Root, {
+	Circle,
+	CircleRange,
+	CircleTrack,
 	Fill,
 	Label,
 	Track,
 	ValueLabel,
 });
 
+export {
+	type ProgressCircleContextValue,
+	useProgressCircleContext,
+} from "./progress-circle-context.tsx";
 /**
  * API will most change
  */
