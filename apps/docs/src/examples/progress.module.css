@@ -40,3 +40,66 @@
 [data-theme*="dark"] .progress__track {
 	background-color: hsl(240 5% 26%);
 }
+
+.progress-circle {
+	display: inline-grid;
+	grid-template-areas: "stack";
+	justify-items: center;
+	align-items: center;
+	gap: 8px;
+}
+
+.progress-circle > svg,
+.progress-circle__value-label {
+	grid-area: stack;
+}
+
+.progress-circle__label {
+	color: hsl(240 4% 16%);
+	font-size: 14px;
+}
+
+.progress-circle__value-label {
+	color: hsl(240 4% 16%);
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+
+.progress-circle__track {
+	stroke: hsl(240 6% 90%);
+}
+
+.progress-circle__range {
+	stroke: hsl(200 98% 39%);
+	stroke-linecap: round;
+	transition: stroke-dashoffset 250ms linear;
+}
+
+.progress-circle__range[data-progress="complete"] {
+	stroke: #16a34a;
+}
+
+.progress-circle__svg[data-indeterminate] {
+	animation: progress-circle-spin 1s linear infinite;
+}
+
+@keyframes progress-circle-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.progress-circle__svg[data-indeterminate] {
+		animation-duration: 3s;
+	}
+}
+
+[data-theme*="dark"] .progress-circle__label,
+[data-theme*="dark"] .progress-circle__value-label {
+	color: hsl(0 100% 100% / 0.9);
+}
+
+[data-theme*="dark"] .progress-circle__track {
+	stroke: hsl(240 5% 26%);
+}
