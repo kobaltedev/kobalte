@@ -1,0 +1,345 @@
+---
+title: Command
+badges:
+  - icon: npm
+    label: "Since v2.1.0"
+  - label: "@kobalte/core/command"
+  - icon: source
+    label: "Source"
+    url: "https://github.com/kobaltedev/kobalte/tree/main/packages/core/src/command"
+status: new
+---
+
+import {
+	BasicExample,
+	DialogExample,
+	ServerSideExample,
+} from "../../../../examples/command";
+
+# Command
+
+A command menu: a search input over a list of actions that are filtered and sorted as the user types. Modelled on [cmdk](https://github.com/pacocoursey/cmdk).
+
+## Import
+
+```ts
+import { Command } from "@kobalte/core/command";
+// or
+import {
+	Root,
+	Input,
+	List,
+	Empty,
+	Loading,
+	Group,
+	Item,
+	Separator,
+	Dialog,
+} from "@kobalte/core/command";
+```
+
+## Features
+
+- Follows the [WAI ARIA Combobox](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/) pattern with a listbox popup that is always expanded: focus stays in the input and the highlighted item is exposed through `aria-activedescendant`.
+- Filters and sorts items by score as the user types. The default filter is locale-aware (built on `createFilter`) and ignores case and diacritics.
+- Custom `filter` function, or `shouldFilter={false}` to filter on the server.
+- Items match on their `value` (or text content) and on extra `keywords`.
+- Groups are hidden when none of their items match, and are sorted by their best match.
+- Keyboard navigation with arrows, Home/End, alt+arrows between groups, and ctrl+n/j/p/k vim bindings.
+- Controlled or uncontrolled highlighted `value` and `search`.
+- Announces `Command.Empty` and `Command.Loading` through a polite live region.
+- A `Command.Dialog` variant built on Kobalte's `Dialog`.
+
+## Anatomy
+
+The command consists of:
+
+- **Command:** Contains all the parts of a command menu.
+- **Command.Input:** The search input.
+- **Command.List:** Contains the items, groups and separators.
+- **Command.Empty:** Rendered when no item matches the search.
+- **Command.Loading:** A progress bar to render while items load.
+- **Command.Group:** Groups items under an optional heading.
+- **Command.Item:** An item that can be highlighted and selected.
+- **Command.Separator:** A separator between items or groups.
+
+```tsx
+<Command>
+	<Command.Input />
+	<Command.List>
+		<Command.Loading />
+		<Command.Empty />
+		<Command.Group heading="...">
+			<Command.Item />
+		</Command.Group>
+		<Command.Separator />
+		<Command.Item />
+	</Command.List>
+</Command>
+```
+
+`Command.Dialog` replaces `Command` to render the menu in a modal dialog.
+
+## Example
+
+:::preview
+
+<BasicExample />
+
+---
+
+```tsx title="index.tsx" tab file="../../../../examples/command.tsx#L6-L44"
+
+```
+
+```css title="style.css" tab file="../../../../examples/command.module.css"
+
+```
+
+:::
+
+## Usage
+
+### Dialog
+
+`Command.Dialog` renders the command menu inside a portalled, modal `Dialog`. It takes the dialog's `open`, `defaultOpen` and `onOpenChange`, plus every `Command` prop. Wire your own keyboard shortcut to open it.
+
+:::preview
+
+<DialogExample />
+
+---
+
+```tsx
+import { Command } from "@kobalte/core/command";
+import { createSignal, onSettled } from "solid-js";
+
+function App() {
+	const [open, setOpen] = createSignal(false);
+
+	onSettled(() => {
+		const onKeyDown = (e: KeyboardEvent) => {
+			if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
+				e.preventDefault();
+				setOpen((isOpen) => !isOpen);
+			}
+		};
+
+		document.addEventListener("keydown", onKeyDown);
+		return () => document.removeEventListener("keydown", onKeyDown);
+	});
+
+	return (
+		<Command.Dialog
+			open={open()}
+			onOpenChange={setOpen}
+			label="Command palette"
+			overlayClass="command__overlay"
+			contentClass="command__dialog"
+		>
+			<Command.Input placeholder="Type a command or search..." />
+			<Command.List>
+				<Command.Empty>No results found.</Command.Empty>
+				<Command.Item onSelect={(value) => console.log(value)}>New file</Command.Item>
+				<Command.Item onSelect={(value) => console.log(value)}>Open file</Command.Item>
+			</Command.List>
+		</Command.Dialog>
+	);
+}
+```
+
+:::
+
+### Values and keywords
+
+Each item has a `value`, used for filtering, as the highlighted `value` and passed to `onSelect`. It defaults to the item's trimmed text content; pass it explicitly when the text is not unique or changes. `keywords` add extra words to match on.
+
+```tsx
+<Command.Item value="settings" keywords={["preferences", "options"]}>
+	<GearIcon /> Settings
+</Command.Item>
+```
+
+### Custom filter
+
+`filter` receives the item value, the search and the item keywords, and returns a score between 0 and 1. Items scoring 0 are hidden, the rest are sorted by score.
+
+```tsx
+<Command filter={(value, search) => (value.startsWith(search) ? 1 : 0)}>...</Command>
+```
+
+The default filter is exported as `createCommandFilter`, which takes a `Filter` from `createFilter` (`@kobalte/core/i18n`) so you can change its sensitivity.
+
+### Server-side filtering
+
+Set `shouldFilter={false}` to render the items yourself, for example from a server response. Items are then neither filtered nor sorted. Render `Command.Loading` while the request is in flight.
+
+:::preview
+
+<ServerSideExample />
+
+---
+
+```tsx
+import { Command } from "@kobalte/core/command";
+
+function App() {
+	const [search, setSearch] = createSignal("");
+	const results = createMemo(() => fetchFrameworks(search()));
+
+	return (
+		<Command shouldFilter={false} search={search()} onSearchChange={setSearch}>
+			<Command.Input />
+			<Command.List>
+				<Show when={isPending(results)}>
+					<Command.Loading>Searching…</Command.Loading>
+				</Show>
+				<Command.Empty>No framework found.</Command.Empty>
+				<For each={results()}>{(item) => <Command.Item>{item}</Command.Item>}</For>
+			</Command.List>
+		</Command>
+	);
+}
+```
+
+:::
+
+### Controlled
+
+The highlighted item and the search can be controlled.
+
+```tsx
+const [value, setValue] = createSignal("billing");
+const [search, setSearch] = createSignal("");
+
+<Command value={value()} onValueChange={setValue} search={search()} onSearchChange={setSearch}>
+	...
+</Command>;
+```
+
+## API Reference
+
+### Command
+
+`Command` is equivalent to the `Root` import from `@kobalte/core/command`.
+
+| Prop                    | Description                                                                                                                                        |
+| :---------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- |
+| label                   | `string` <br/> Accessible label of the command menu. Rendered visually hidden and used to label the input.                                       |
+| shouldFilter            | `boolean` <br/> Whether items are filtered and sorted against the search. Defaults to `true`.                                                     |
+| filter                  | `(value: string, search: string, keywords?: string[]) => number` <br/> Scores an item between 0 (hidden) and 1 (best match).                     |
+| value                   | `string` <br/> The controlled value of the highlighted item.                                                                                       |
+| defaultValue            | `string` <br/> The value of the highlighted item when initially rendered. Defaults to the first item.                                             |
+| onValueChange           | `(value: string) => void` <br/> Event handler called when the highlighted item changes.                                                           |
+| search                  | `string` <br/> The controlled search query.                                                                                                        |
+| defaultSearch           | `string` <br/> The search query when initially rendered.                                                                                           |
+| onSearchChange          | `(search: string) => void` <br/> Event handler called when the search query changes.                                                              |
+| loop                    | `boolean` <br/> Whether keyboard navigation wraps around. Defaults to `false`.                                                                    |
+| disablePointerSelection | `boolean` <br/> Whether moving the pointer over an item should not highlight it. Defaults to `false`.                                             |
+| vimBindings             | `boolean` <br/> Whether ctrl+n/j/p/k move the highlighted item. Defaults to `true`.                                                               |
+| id                      | `string` <br/> A unique identifier for the component. The id is used to generate id attributes for nested components.                           |
+
+### Command.Dialog
+
+`Command.Dialog` accepts every `Command` prop, plus:
+
+| Prop         | Description                                                                         |
+| :----------- | :---------------------------------------------------------------------------------- |
+| open         | `boolean` <br/> The controlled open state of the dialog.                           |
+| defaultOpen  | `boolean` <br/> The open state of the dialog when initially rendered.              |
+| onOpenChange | `(open: boolean) => void` <br/> Event handler called when the open state changes.  |
+| modal        | `boolean` <br/> Whether the dialog is modal. Defaults to `true`.                   |
+| forceMount   | `boolean` <br/> Whether the dialog is always mounted, e.g. for animations.         |
+| mount        | `Element` <br/> The element the dialog portals into. Defaults to `document.body`. |
+| overlayClass | `string` <br/> Class applied to the dialog overlay.                                |
+| contentClass | `string` <br/> Class applied to the dialog content.                                |
+
+### Command.List
+
+| Prop  | Description                                                                    |
+| :---- | :----------------------------------------------------------------------------- |
+| label | `string` <br/> Accessible label of the listbox. Defaults to `"Suggestions"`. |
+
+The list sets the `--kb-command-list-height` CSS variable to the height of its content, which can be used to animate its height.
+
+### Command.Item
+
+| Prop       | Description                                                                                                   |
+| :--------- | :------------------------------------------------------------------------------------------------------------ |
+| value      | `string` <br/> A unique value for the item. Defaults to the item's trimmed text content.                     |
+| keywords   | `string[]` <br/> Extra words the item can be found by.                                                        |
+| disabled   | `boolean` <br/> Whether the item is disabled: it cannot be highlighted or selected.                           |
+| forceMount | `boolean` <br/> Whether the item is always rendered, regardless of filtering.                                 |
+| onSelect   | `(value: string) => void` <br/> Event handler called when the item is selected, by click or the Enter key. |
+
+| Data attribute | Description                              |
+| :------------- | :--------------------------------------- |
+| data-selected  | Present when the item is highlighted.    |
+| data-disabled  | Present when the item is disabled.       |
+| data-value     | The value of the item.                   |
+
+### Command.Group
+
+| Prop       | Description                                                                         |
+| :--------- | :---------------------------------------------------------------------------------- |
+| heading    | `JSX.Element` <br/> The heading of the group, used as its accessible label.         |
+| value      | `string` <br/> A value for the group, exposed as `data-value`.                      |
+| forceMount | `boolean` <br/> Whether the group and its items are rendered regardless of filtering. |
+
+A group without matching items gets the `hidden` attribute. If you give groups a `display` style, add `[hidden] { display: none; }` so they still hide. The heading has the `data-kb-command-group-heading` attribute.
+
+### Command.Separator
+
+| Prop         | Description                                                                                          |
+| :----------- | :--------------------------------------------------------------------------------------------------- |
+| alwaysRender | `boolean` <br/> Whether the separator is rendered while searching. By default it only renders when the search is empty. |
+
+The separator is purely visual: inside a listbox it has `role="none"` and `aria-hidden="true"`. Style it with the `data-kb-command-separator` attribute.
+
+### Command.Loading
+
+| Prop     | Description                                                          |
+| :------- | :------------------------------------------------------------------- |
+| progress | `number` <br/> Estimated loading progress, between 0 and 100.       |
+| label    | `string` <br/> Text announced while loading. Defaults to `"Loading..."`. |
+
+The listbox may only contain options and groups, so `Command.Loading` is hidden from assistive technology (`aria-hidden`) and its `label` is announced through the command's live region instead.
+
+### Command.Empty
+
+`Command.Empty` renders when no item matches the search. Items register on the client, so it is not part of the server-rendered HTML.
+
+Like `Command.Loading`, it is hidden from assistive technology inside the listbox and its text is announced through the command's live region.
+
+## Rendered elements
+
+| Component           | Default rendered element |
+| :------------------ | :----------------------- |
+| `Command`           | `div`                    |
+| `Command.Input`     | `input`                  |
+| `Command.List`      | `div`                    |
+| `Command.Empty`     | `div`                    |
+| `Command.Loading`   | `div`                    |
+| `Command.Group`     | `div`                    |
+| `Command.Item`      | `div`                    |
+| `Command.Separator` | `div`                    |
+| `Command.Dialog`    | `div`                    |
+
+## Accessibility
+
+### Keyboard Interactions
+
+| Key                          | Description                                    |
+| :--------------------------- | :--------------------------------------------- |
+| <Kbd>ArrowDown</Kbd>         | Highlights the next item.                      |
+| <Kbd>ArrowUp</Kbd>           | Highlights the previous item.                  |
+| <Kbd>Alt + ArrowDown</Kbd>   | Highlights the first item of the next group.   |
+| <Kbd>Alt + ArrowUp</Kbd>     | Highlights the first item of the previous group. |
+| <Kbd>Meta + ArrowDown</Kbd>  | Highlights the last item.                      |
+| <Kbd>Meta + ArrowUp</Kbd>    | Highlights the first item.                     |
+| <Kbd>Home</Kbd>              | Highlights the first item.                     |
+| <Kbd>End</Kbd>               | Highlights the last item.                      |
+| <Kbd>Ctrl + N</Kbd> / <Kbd>Ctrl + J</Kbd> | Highlights the next item (with `vimBindings`). |
+| <Kbd>Ctrl + P</Kbd> / <Kbd>Ctrl + K</Kbd> | Highlights the previous item (with `vimBindings`). |
+| <Kbd>Enter</Kbd>             | Selects the highlighted item.                  |
+| <Kbd>Esc</Kbd>               | Closes `Command.Dialog`.                       |
