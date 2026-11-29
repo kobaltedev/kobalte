@@ -22,6 +22,7 @@ import {
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
 import { useComboboxContext } from "./combobox-context.tsx";
+import { useOptionalComboboxControlContext } from "./combobox-control-context.tsx";
 
 export interface ComboboxInputOptions {}
 
@@ -78,6 +79,7 @@ export function ComboboxInput<T extends ValidComponent = "input">(
 
 	const formControlContext = useFormControlContext();
 	const context = useComboboxContext();
+	const controlContext = useOptionalComboboxControlContext();
 
 	const mergedProps = merge(
 		{
@@ -220,6 +222,18 @@ export function ComboboxInput<T extends ValidComponent = "input">(
 				}
 				break;
 			case "ArrowLeft":
+				selectionManager().setFocusedKey(undefined);
+
+				// With `Combobox.ControlItem` chips, ArrowLeft at the very start of
+				// the input moves into the chips, as in `TagsInput.Input`.
+				if (
+					e.currentTarget.selectionStart === 0 &&
+					e.currentTarget.selectionEnd === 0 &&
+					controlContext?.focusLastItem()
+				) {
+					e.preventDefault();
+				}
+				break;
 			case "ArrowRight":
 				selectionManager().setFocusedKey(undefined);
 				break;
@@ -312,7 +326,13 @@ export function ComboboxInput<T extends ValidComponent = "input">(
 			}
 			id={fieldProps.id()}
 			value={context.inputValue()}
-			required={formControlContext.isRequired()}
+			// In multiple mode the text box is cleared after each selection, so it
+			// is only required while nothing is selected.
+			required={
+				formControlContext.isRequired() &&
+				(!context.isMultiple() ||
+					context.listState().selectionManager().isEmpty())
+			}
 			disabled={formControlContext.isDisabled()}
 			readonly={formControlContext.isReadOnly()}
 			placeholder={context.placeholder()}
