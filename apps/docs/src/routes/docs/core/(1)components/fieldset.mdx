@@ -1,0 +1,159 @@
+---
+title: Fieldset
+badges:
+  - icon: npm
+    label: "Since v2.1.0"
+  - label: "@kobalte/core/fieldset"
+  - icon: source
+    label: "Source"
+    url: "https://github.com/kobaltedev/kobalte/tree/main/packages/core/src/fieldset"
+status: new
+---
+
+import {
+	BasicExample,
+	DisabledExample,
+	ErrorMessageExample,
+	NestedExample,
+} from "../../../../examples/fieldset";
+
+# {frontmatter.title}
+
+Groups related form controls under a common legend, and disables all of them at once.
+
+## Import
+
+```ts
+import { Fieldset } from "@kobalte/core/fieldset";
+// or
+import { Root, Legend, Description, ErrorMessage } from "@kobalte/core/fieldset";
+```
+
+## Features
+
+- Built with a native `<fieldset>` and `<legend>`.
+- Disabling the fieldset disables every Kobalte form control inside it (Text Field, Checkbox, Select, Field, and the rest).
+- Nested fieldsets inherit the disabled state of their ancestors.
+- Description and error message linked to the fieldset through `aria-describedby`.
+
+## Anatomy
+
+The fieldset consists of:
+
+- **Fieldset:** The root container, a native `<fieldset>`.
+- **Fieldset.Legend:** The caption of the fieldset, a native `<legend>`.
+- **Fieldset.Description:** The description that gives the user more information on the group.
+- **Fieldset.ErrorMessage:** The error message that gives the user information about how to fix a validation error on the group.
+
+```tsx
+<Fieldset>
+	<Fieldset.Legend />
+	<Fieldset.Description />
+	<Fieldset.ErrorMessage />
+</Fieldset>
+```
+
+## Example
+
+:::preview
+
+<BasicExample />
+
+---
+
+```tsx title="index.tsx" tab file="../../../../examples/fieldset.tsx"
+
+```
+
+```css title="style.css" tab file="../../../../examples/fieldset.module.css"
+
+```
+
+:::
+
+## Usage
+
+### Disabled
+
+A disabled fieldset disables every Kobalte form control rendered inside it. The control's own `disabled` prop still applies when the fieldset is enabled. Each control gets the native `disabled` attribute and `data-disabled`, so it can be styled and is left out of form submission.
+
+:::preview
+
+<DisabledExample />
+
+---
+
+```tsx file="../../../../examples/fieldset.tsx#L46-L68"
+
+```
+
+:::
+
+### Nested fieldsets
+
+A fieldset is disabled when its own `disabled` prop is set or when any ancestor fieldset is disabled.
+
+:::preview
+
+<NestedExample />
+
+---
+
+```tsx file="../../../../examples/fieldset.tsx#L70-L97"
+
+```
+
+:::
+
+### Error message
+
+`Fieldset.ErrorMessage` is rendered only when `validationState` is `"invalid"`, and its id is then added to the fieldset's `aria-describedby`.
+
+:::preview
+
+<ErrorMessageExample />
+
+---
+
+```tsx file="../../../../examples/fieldset.tsx#L99-L112"
+
+```
+
+:::
+
+## API Reference
+
+### Fieldset
+
+`Fieldset` is equivalent to the `Root` import from `@kobalte/core/fieldset`.
+
+| Prop            | Description                                                                                                                                                                 |
+| :-------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id              | `string` <br/> A unique identifier for the component. The id is used to generate id attributes for nested components. If no id prop is provided, a generated id will be used. |
+| disabled        | `boolean` <br/> Whether the fieldset and every form control and fieldset inside it are disabled.                                                                            |
+| validationState | `'valid' \| 'invalid'` <br/> Whether the fieldset should display its "valid" or "invalid" visual styling.                                                                   |
+
+| Data attribute | Description                                                                                  |
+| :------------- | :------------------------------------------------------------------------------------------- |
+| data-valid     | Present when the fieldset is valid according to the validation rules.                       |
+| data-invalid   | Present when the fieldset is invalid according to the validation rules.                     |
+| data-disabled  | Present when the fieldset is disabled, either by its own prop or by an ancestor fieldset.    |
+
+`Fieldset.Legend`, `Fieldset.Description` and `Fieldset.ErrorMessage` share the same data-attributes.
+
+When rendered as another element with the `as` prop, the root gets `role="group"` and `aria-disabled` instead of the native `disabled` attribute.
+
+### Fieldset.ErrorMessage
+
+| Prop       | Description                                                                                                                             |
+| :--------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
+| forceMount | `boolean` <br/> Used to force mounting when more control is needed. Useful when controlling animation with SolidJS animation libraries. |
+
+## Rendered elements
+
+| Component               | Default rendered element |
+| :---------------------- | :----------------------- |
+| `Fieldset`              | `fieldset`               |
+| `Fieldset.Legend`       | `legend`                 |
+| `Fieldset.Description`  | `div`                    |
+| `Fieldset.ErrorMessage` | `div`                    |
