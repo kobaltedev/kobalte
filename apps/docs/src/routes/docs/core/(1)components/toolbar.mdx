@@ -1,0 +1,224 @@
+---
+title: Toolbar
+badges:
+  - icon: npm
+    label: "Since v2.1.0"
+  - label: "@kobalte/core/toolbar"
+  - icon: source
+    label: "Source"
+    url: "https://github.com/kobaltedev/kobalte/tree/main/packages/core/src/toolbar"
+status: new
+---
+
+import {
+	BasicExample,
+	DisabledItemExample,
+	NoLoopExample,
+	VerticalExample,
+} from "../../../../examples/toolbar";
+
+# Toolbar
+
+A container for a set of controls, such as buttons and links, that is a single tab stop with arrow-key navigation between its items.
+
+## Import
+
+```ts
+import { Toolbar } from "@kobalte/core/toolbar";
+// or
+import { Root, Button, Link, Separator } from "@kobalte/core/toolbar";
+```
+
+## Features
+
+- Follows the [WAI-ARIA Toolbar](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/) design pattern.
+- The whole toolbar is a single tab stop. It remembers the last focused item.
+- Arrow keys, <kbd>Home</kbd> and <kbd>End</kbd> move focus between items, following the orientation and the reading direction (RTL).
+- Optional wrap-around with `loop`.
+- Disabled items stay focusable (with `aria-disabled`) so screen reader users can still discover them, but they can't be activated.
+- Separators are automatically oriented perpendicular to the toolbar.
+
+## Anatomy
+
+The toolbar consists of:
+
+- **Toolbar:** The container for the toolbar items.
+- **Toolbar.Button:** A button inside the toolbar.
+- **Toolbar.Link:** A link inside the toolbar.
+- **Toolbar.Separator:** Visually separates groups of items.
+
+```tsx
+<Toolbar>
+	<Toolbar.Button />
+	<Toolbar.Separator />
+	<Toolbar.Link />
+</Toolbar>
+```
+
+## Example
+
+:::preview
+
+<BasicExample />
+
+---
+
+```tsx title="index.tsx" tab file="../../../../examples/toolbar.tsx#L6-L22"
+
+```
+
+```css title="style.css" tab file="../../../../examples/toolbar.module.css"
+
+```
+
+:::
+
+## Usage
+
+### Vertical orientation
+
+Use `orientation="vertical"` to lay the items out vertically. <kbd>ArrowUp</kbd> and <kbd>ArrowDown</kbd> then move focus, and separators become horizontal.
+
+:::preview
+
+<VerticalExample />
+
+---
+
+```tsx
+<Toolbar orientation="vertical" aria-label="Alignment">
+	<Toolbar.Button>Left</Toolbar.Button>
+	<Toolbar.Button>Center</Toolbar.Button>
+	<Toolbar.Button>Right</Toolbar.Button>
+	<Toolbar.Separator />
+	<Toolbar.Button>Justify</Toolbar.Button>
+</Toolbar>
+```
+
+:::
+
+### Disabled items
+
+A disabled `Toolbar.Button` or `Toolbar.Link` stays reachable with the arrow keys and is announced as disabled, but clicking it or pressing <kbd>Enter</kbd>/<kbd>Space</kbd> does nothing. Pass `disabled` to `Toolbar` to disable every item.
+
+:::preview
+
+<DisabledItemExample />
+
+---
+
+```tsx
+<Toolbar aria-label="Edit">
+	<Toolbar.Button onClick={() => setLastAction("cut")}>Cut</Toolbar.Button>
+	<Toolbar.Button onClick={() => setLastAction("copy")}>Copy</Toolbar.Button>
+	<Toolbar.Button disabled onClick={() => setLastAction("paste")}>
+		Paste
+	</Toolbar.Button>
+</Toolbar>
+```
+
+:::
+
+### Without wrapping
+
+By default, focus wraps from the last item to the first and back. Set `loop={false}` to stop at the ends.
+
+:::preview
+
+<NoLoopExample />
+
+---
+
+```tsx
+<Toolbar loop={false} aria-label="History">
+	<Toolbar.Button>Undo</Toolbar.Button>
+	<Toolbar.Button>Redo</Toolbar.Button>
+</Toolbar>
+```
+
+:::
+
+### Labelling
+
+A toolbar should have an accessible name. Use `aria-label`, or `aria-labelledby` pointing at a visible heading.
+
+### Current limitations
+
+- Nesting a `ToggleGroup` inside a `Toolbar` isn't supported yet: the toggle group's items aren't part of the toolbar's arrow-key navigation.
+- There's no `Toolbar.Input` yet. Text inputs inside a toolbar would compete with the arrow keys used for navigation.
+
+## API Reference
+
+### Toolbar
+
+`Toolbar` is equivalent to the `Root` import from `@kobalte/core/toolbar`.
+
+| Prop        | Description                                                                                                            |
+| :---------- | :--------------------------------------------------------------------------------------------------------------------- |
+| orientation | `'horizontal' \| 'vertical'` <br/> The axis the items are laid out on and navigated with. Defaults to `'horizontal'`. |
+| loop        | `boolean` <br/> Whether keyboard navigation wraps around at the ends. Defaults to `true`.                              |
+| disabled    | `boolean` <br/> Whether every item in the toolbar is disabled.                                                         |
+
+| Data attribute                | Description                                    |
+| :---------------------------- | :--------------------------------------------- |
+| data-orientation='horizontal' | Present when the toolbar is horizontal.        |
+| data-orientation='vertical'   | Present when the toolbar is vertical.          |
+| data-disabled                 | Present when the toolbar is disabled.          |
+
+### Toolbar.Button
+
+| Prop     | Description                                                                                                |
+| :------- | :--------------------------------------------------------------------------------------------------------- |
+| disabled | `boolean` <br/> Whether the button is disabled. It stays focusable (`aria-disabled`) but can't be clicked. |
+
+| Data attribute                | Description                                         |
+| :---------------------------- | :-------------------------------------------------- |
+| data-orientation='horizontal' | Present when the toolbar is horizontal.             |
+| data-orientation='vertical'   | Present when the toolbar is vertical.               |
+| data-disabled                 | Present when the button or the toolbar is disabled. |
+
+### Toolbar.Link
+
+| Prop     | Description                                                                                                        |
+| :------- | :----------------------------------------------------------------------------------------------------------------- |
+| href     | `string` <br/> The URL the link points to.                                                                         |
+| disabled | `boolean` <br/> Whether the link is disabled. It stays focusable (`aria-disabled`) but its `href` is removed. |
+
+| Data attribute                | Description                                       |
+| :---------------------------- | :------------------------------------------------ |
+| data-orientation='horizontal' | Present when the toolbar is horizontal.           |
+| data-orientation='vertical'   | Present when the toolbar is vertical.             |
+| data-disabled                 | Present when the link or the toolbar is disabled. |
+
+### Toolbar.Separator
+
+`Toolbar.Separator` takes no orientation prop: it's always perpendicular to the toolbar.
+
+| Data attribute                | Description                                    |
+| :---------------------------- | :--------------------------------------------- |
+| data-orientation='horizontal' | Present when the toolbar is vertical.          |
+| data-orientation='vertical'   | Present when the toolbar is horizontal.        |
+
+## Rendered elements
+
+| Component           | Default rendered element |
+| :------------------ | :----------------------- |
+| `Toolbar`           | `div`                    |
+| `Toolbar.Button`    | `button`                 |
+| `Toolbar.Link`      | `a`                      |
+| `Toolbar.Separator` | `hr`                     |
+
+## Accessibility
+
+### Keyboard Interactions
+
+| Key                            | Description                                                                         |
+| :----------------------------- | :---------------------------------------------------------------------------------- |
+| <kbd>Tab</kbd>                 | Moves focus into the toolbar (to the last focused item, or the first one) and out.  |
+| <kbd>ArrowRight</kbd>          | When horizontal, moves focus to the next item (previous item in RTL).               |
+| <kbd>ArrowLeft</kbd>           | When horizontal, moves focus to the previous item (next item in RTL).               |
+| <kbd>ArrowDown</kbd>           | When vertical, moves focus to the next item.                                        |
+| <kbd>ArrowUp</kbd>             | When vertical, moves focus to the previous item.                                    |
+| <kbd>Home</kbd>                | Moves focus to the first item.                                                      |
+| <kbd>End</kbd>                 | Moves focus to the last item.                                                       |
+| <kbd>Enter</kbd>/<kbd>Space</kbd> | Activates the focused button or link, unless it's disabled.                      |
