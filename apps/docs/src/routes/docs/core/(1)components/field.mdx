@@ -1,0 +1,185 @@
+---
+title: Field
+badges:
+  - icon: npm
+    label: "Since v2.1.0"
+  - label: "@kobalte/core/field"
+  - icon: source
+    label: "Source"
+    url: "https://github.com/kobaltedev/kobalte/tree/main/packages/core/src/field"
+status: new
+---
+
+import {
+	BasicExample,
+	CustomControlExample,
+	DescriptionExample,
+	ErrorMessageExample,
+	HTMLFormExample,
+} from "../../../../examples/field";
+
+# {frontmatter.title}
+
+Connects a label, a description and an error message to a native or third-party control.
+
+Use it when no dedicated Kobalte component fits, for example a native `<input type="date">`, a `<select>`, or an input from another library. For text entry, prefer [Text Field](/docs/core/components/text-field).
+
+## Import
+
+```ts
+import { Field } from "@kobalte/core/field";
+// or
+import { Root, Label, Control, Description, ErrorMessage } from "@kobalte/core/field";
+```
+
+## Features
+
+- Renders a native `<input>` by default; the `as` prop renders any other element or component.
+- Visual and ARIA labeling support.
+- Description and error message linked to the control through `aria-describedby`.
+- Required, disabled, read-only and invalid states forwarded to the control as native attributes and ARIA.
+- Disabled when rendered inside a disabled [Fieldset](/docs/core/components/fieldset).
+
+## Anatomy
+
+The field consists of:
+
+- **Field:** The root container for the field.
+- **Field.Label:** The label that gives the user information on the field.
+- **Field.Control:** The control of the field, a native `<input>` by default.
+- **Field.Description:** The description that gives the user more information on the field.
+- **Field.ErrorMessage:** The error message that gives the user information about how to fix a validation error on the field.
+
+```tsx
+<Field>
+	<Field.Label />
+	<Field.Control />
+	<Field.Description />
+	<Field.ErrorMessage />
+</Field>
+```
+
+## Example
+
+:::preview
+
+<BasicExample />
+
+---
+
+```tsx title="index.tsx" tab file="../../../../examples/field.tsx#L5-L12"
+
+```
+
+```css title="style.css" tab file="../../../../examples/field.module.css"
+
+```
+
+:::
+
+## Usage
+
+### Description
+
+`Field.Description` gives the user more information on the field. Its id is added to the control's `aria-describedby`.
+
+:::preview
+
+<DescriptionExample />
+
+---
+
+```tsx file="../../../../examples/field.tsx#L14-L24"
+
+```
+
+:::
+
+### Error message
+
+`Field.ErrorMessage` is rendered only when `validationState` is `"invalid"`, and its id is then added to the control's `aria-describedby`. The control also gets `aria-invalid="true"`.
+
+:::preview
+
+<ErrorMessageExample />
+
+---
+
+```tsx file="../../../../examples/field.tsx#L26-L46"
+
+```
+
+:::
+
+### Custom control
+
+`Field.Control` is polymorphic. Pass a tag name or a component to `as`, and the label, description and state attributes follow it.
+
+:::preview
+
+<CustomControlExample />
+
+---
+
+```tsx file="../../../../examples/field.tsx#L48-L59"
+
+```
+
+:::
+
+### HTML forms
+
+The `name` prop on `Field` is set on the control, so its value is submitted with the form.
+
+:::preview
+
+<HTMLFormExample />
+
+---
+
+```tsx file="../../../../examples/field.tsx#L61-L85"
+
+```
+
+:::
+
+## API Reference
+
+### Field
+
+`Field` is equivalent to the `Root` import from `@kobalte/core/field`.
+
+| Prop            | Description                                                                                                                                                                 |
+| :-------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id              | `string` <br/> A unique identifier for the component. The id is used to generate id attributes for nested components. If no id prop is provided, a generated id will be used. |
+| name            | `string` <br/> The name of the control, used when submitting an HTML form. See [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#htmlattrdefname).      |
+| validationState | `'valid' \| 'invalid'` <br/> Whether the field should display its "valid" or "invalid" visual styling.                                                                      |
+| required        | `boolean` <br/> Whether the user must fill the field before the owning form can be submitted.                                                                               |
+| disabled        | `boolean` <br/> Whether the field is disabled. A disabled parent `Fieldset` also disables it.                                                                               |
+| readOnly        | `boolean` <br/> Whether the field can be focused but not changed by the user.                                                                                               |
+
+| Data attribute | Description                                                                        |
+| :------------- | :--------------------------------------------------------------------------------- |
+| data-valid     | Present when the field is valid according to the validation rules.                 |
+| data-invalid   | Present when the field is invalid according to the validation rules.               |
+| data-required  | Present when the user must fill the field before the owning form can be submitted. |
+| data-disabled  | Present when the field is disabled.                                                |
+| data-readonly  | Present when the field is read only.                                               |
+
+`Field.Label`, `Field.Control`, `Field.Description` and `Field.ErrorMessage` share the same data-attributes.
+
+### Field.ErrorMessage
+
+| Prop       | Description                                                                                                                             |
+| :--------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
+| forceMount | `boolean` <br/> Used to force mounting when more control is needed. Useful when controlling animation with SolidJS animation libraries. |
+
+## Rendered elements
+
+| Component            | Default rendered element |
+| :------------------- | :----------------------- |
+| `Field`              | `div`                    |
+| `Field.Label`        | `label`                  |
+| `Field.Control`      | `input`                  |
+| `Field.Description`  | `div`                    |
+| `Field.ErrorMessage` | `div`                    |
