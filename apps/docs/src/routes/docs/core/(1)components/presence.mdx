@@ -1,0 +1,107 @@
+---
+title: Presence
+badges:
+  - icon: npm
+    label: "Since v2.1.0"
+  - label: "@kobalte/core/presence"
+  - icon: source
+    label: "Source"
+    url: "https://github.com/kobaltedev/kobalte/tree/main/packages/core/src/presence"
+status: new
+---
+
+import { BasicExample } from "../../../../examples/presence";
+
+# Presence
+
+Keeps content mounted while it transitions out, so exit animations can finish before it leaves the DOM.
+
+## Import
+
+```ts
+import { Presence } from "@kobalte/core/presence";
+// or
+import { Root } from "@kobalte/core/presence";
+```
+
+## Features
+
+- Mounts its content when `present` becomes `true`, and unmounts it `transitionDuration` milliseconds after `present` becomes `false`.
+- Exposes the transition state (`isVisible`, `isEntering`, `isExiting`) to a render function, so you can drive CSS transitions from it.
+- Built on `createPresence` from `@solid-primitives/presence`, the same primitive Kobalte's overlays use.
+
+## Anatomy
+
+```tsx
+<Presence present={open()}>...</Presence>
+```
+
+## Example
+
+:::preview
+
+<BasicExample />
+
+---
+
+```tsx title="index.tsx" tab file="../../../../examples/presence.tsx#L6-L30"
+
+```
+
+```css title="style.css" tab file="../../../../examples/presence.module.css"
+
+```
+
+:::
+
+## Usage
+
+### Plain children
+
+Without a render function, `Presence` mounts and unmounts its children. With the default `transitionDuration` of `0` this is the same as `<Show>`.
+
+```tsx
+<Presence present={open()} transitionDuration={200}>
+	<div class="panel">...</div>
+</Presence>
+```
+
+### Render function
+
+Pass a function as children to receive the transition state. Each field is an accessor.
+
+```tsx
+<Presence present={open()} transitionDuration={200}>
+	{(state) => (
+		<div class="panel" data-visible={state.isVisible() ? "" : undefined}>
+			...
+		</div>
+	)}
+</Presence>
+```
+
+`isVisible` becomes `true` a frame after mounting, so a CSS transition from the hidden styles to the visible ones runs on enter. It becomes `false` as soon as `present` does, and the content unmounts once `transitionDuration` has passed.
+
+## API Reference
+
+### Presence
+
+`Presence` is equivalent to the `Root` import from `@kobalte/core/presence`.
+
+| Prop               | Description                                                                                                                              |
+| :----------------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
+| present            | `boolean` <br/> Whether the content should be present.                                                                                   |
+| transitionDuration | `number` <br/> Duration in milliseconds of the enter and exit transitions. Defaults to `0`.                                              |
+| children           | `JSX.Element \| (state: PresenceRootState) => JSX.Element` <br/> The content, or a render function that receives the transition state. |
+
+### PresenceRootState
+
+| Field      | Description                                                                |
+| :--------- | :------------------------------------------------------------------------- |
+| isVisible  | `Accessor<boolean>` <br/> Whether the content should have its visible styles applied. |
+| isEntering | `Accessor<boolean>` <br/> Whether the content is transitioning in.        |
+| isExiting  | `Accessor<boolean>` <br/> Whether the content is transitioning out.       |
+
+## Rendered elements
+
+`Presence` renders no element of its own, only its children.
