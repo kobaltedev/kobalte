@@ -3,10 +3,10 @@ name: Build
 on:
   pull_request:
     branches:
-      - main
+      - 0.13.x
   push:
     branches:
-      - main
+      - 0.13.x
 
 jobs:
   build:

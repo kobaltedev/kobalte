@@ -1,5 +1,14 @@
 # @kobalte/utils
 
+## 0.9.3
+
+### Patch Changes
+
+- 6c465978: **Bug fixes**
+
+  - Utils: stop scrollIntoViewport from looping when the root hides overflow ([#750](https://github.com/kobaltedev/kobalte/pull/750))
+  - Utils: release detached transition targets ([#774](https://github.com/kobaltedev/kobalte/pull/774))
+
 ## 0.9.2
 
 ### Patch Changes

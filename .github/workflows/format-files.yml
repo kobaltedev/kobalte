@@ -3,7 +3,7 @@ name: Format & Lint Files
 on:
   pull_request:
     branches:
-      - main
+      - 0.13.x
     paths:
       - "**.js"
       - "**.jsx"

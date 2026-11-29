@@ -42,9 +42,10 @@ export default defineConfig({
 			routes: {
 				path: "/{version}/",
 				version: {
-					default: "v1",
+					default: "v0",
 					values: {
-						v1: { path: "", label: `v${KBVersion}` },
+						v0: { path: "", label: `v${KBVersion}` },
+						v2: { href: "https://kobalte.dev", label: "v2.x.x" },
 					},
 				},
 			},

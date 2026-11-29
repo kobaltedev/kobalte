@@ -3,7 +3,7 @@ name: Format Files Prettier
 on:
   pull_request:
     branches:
-      - main
+      - 0.13.x
     paths:
       - "**.md"
       - "**.mdx"
@@ -14,7 +14,7 @@ on:
       - "**.css"
   push:
     branches:
-      - main
+      - 0.13.x
 
 jobs:
   prettier:
