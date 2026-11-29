@@ -1,0 +1,352 @@
+---
+title: Editable
+badges:
+  - icon: npm
+    label: "Since v2.1.0"
+  - label: "@kobalte/core/editable"
+  - icon: source
+    label: "Source"
+    url: "https://github.com/kobaltedev/kobalte/tree/main/packages/core/src/editable"
+status: new
+---
+
+import {
+	BasicExample,
+	ControlledEditExample,
+	ControlledExample,
+	ErrorMessageExample,
+	HTMLFormExample,
+	TriggersExample,
+} from "../../../../examples/editable";
+
+# Editable
+
+Displays a value as text and lets the user edit it in place, such as a title or a project name.
+
+## Import
+
+```ts
+import { Editable } from "@kobalte/core/editable";
+// or
+import {
+	Root,
+	Label,
+	Area,
+	Preview,
+	Input,
+	EditTrigger,
+	SubmitTrigger,
+	CancelTrigger,
+	Description,
+	ErrorMessage,
+} from "@kobalte/core/editable";
+```
+
+## Features
+
+- Enters edit mode on focus, click or double click of the preview, or only through a trigger.
+- Submits on Enter, when focus leaves the editable, both, or only through a trigger.
+- Escape or `Editable.CancelTrigger` reverts to the value from when editing started.
+- Focus moves into the input when editing starts, and back to the preview (or the edit trigger that started it) when editing ends.
+- The input stays mounted while not editing, so the value is submitted with a native form.
+- Controlled and uncontrolled value and edit state.
+- Built on the form control primitives: label, description, error message, validation state, and disabled state inherited from a parent `Fieldset`.
+
+## Anatomy
+
+The editable consists of:
+
+- **Editable:** The root container for an editable.
+- **Editable.Label:** The label that gives the user information on the editable.
+- **Editable.Area:** The container of the preview and the input.
+- **Editable.Preview:** Displays the value, or the placeholder when it is empty, while not editing.
+- **Editable.Input:** The input used while editing.
+- **Editable.EditTrigger:** The button that enters edit mode.
+- **Editable.SubmitTrigger:** The button that submits the value.
+- **Editable.CancelTrigger:** The button that reverts the value.
+- **Editable.Description:** The description that gives the user more information on the editable.
+- **Editable.ErrorMessage:** The error message that gives the user information about how to fix a validation error on the editable.
+
+```tsx
+<Editable>
+	<Editable.Label />
+	<Editable.Area>
+		<Editable.Preview />
+		<Editable.Input />
+	</Editable.Area>
+	<Editable.EditTrigger />
+	<Editable.SubmitTrigger />
+	<Editable.CancelTrigger />
+	<Editable.Description />
+	<Editable.ErrorMessage />
+</Editable>
+```
+
+## Example
+
+:::preview
+
+<BasicExample />
+
+---
+
+```tsx title="index.tsx" tab file="../../../../examples/editable.tsx#L5-L21"
+
+```
+
+```css title="style.css" tab file="../../../../examples/editable.module.css"
+
+```
+
+:::
+
+The parts that are not shown are rendered with the `hidden` attribute, so make sure your styles don't override it (e.g. with a `display` rule on the preview or the input).
+
+## Usage
+
+### Activation and submit modes
+
+`activationMode` sets which interaction with `Editable.Preview` enters edit mode: `focus` (the default, the preview is a tab stop), `click`, `dblclick`, or `none`.
+
+`submitMode` sets which interactions submit the value: `enter`, `blur` (focus leaving the editable), `both` (the default), or `none`. When focus leaves the editable and `blur` isn't part of the submit mode, the edit is cancelled. Moving focus between the input and the triggers doesn't count as leaving.
+
+With `click`, `dblclick` and `none`, the preview isn't a tab stop, so render an `Editable.EditTrigger` for keyboard users. Unless `activationMode` is `none`, the preview has `role="button"` and is labelled by `Editable.Label`, and once focus returns to it after submitting or cancelling, <kbd>Enter</kbd> or <kbd>Space</kbd> enters edit mode again.
+
+:::preview
+
+<TriggersExample />
+
+---
+
+```tsx
+<Editable defaultValue="Kobalte" activationMode="dblclick" submitMode="enter">
+	<Editable.Label>Project name</Editable.Label>
+	<Editable.Area>
+		<Editable.Preview />
+		<Editable.Input />
+	</Editable.Area>
+	<Editable.EditTrigger>Edit</Editable.EditTrigger>
+	<Editable.SubmitTrigger>Save</Editable.SubmitTrigger>
+	<Editable.CancelTrigger>Cancel</Editable.CancelTrigger>
+	<Editable.Description>Double click the name, or use the Edit button.</Editable.Description>
+</Editable>
+```
+
+:::
+
+### Controlled value
+
+The `value` prop can be used to make the value controlled. `onChange` is called on every change, including while typing; `onSubmit` is called with the value when it is submitted, and `onCancel` with the restored value when editing is cancelled.
+
+:::preview
+
+<ControlledExample />
+
+---
+
+```tsx {9-11}
+import { createSignal } from "solid-js";
+
+function ControlledExample() {
+	const [value, setValue] = createSignal("Kobalte");
+	const [submitted, setSubmitted] = createSignal("Kobalte");
+
+	return (
+		<>
+			<Editable value={value()} onChange={setValue} onSubmit={setSubmitted}>
+				<Editable.Label>Project name</Editable.Label>
+				<Editable.Area>
+					<Editable.Preview />
+					<Editable.Input />
+				</Editable.Area>
+			</Editable>
+			<p>
+				Value: {value()} — Submitted: {submitted()}
+			</p>
+		</>
+	);
+}
+```
+
+:::
+
+### Controlled edit state
+
+The `edit` prop can be used to control the edit state, together with `onEditChange`.
+
+:::preview
+
+<ControlledEditExample />
+
+---
+
+```tsx
+import { createSignal } from "solid-js";
+
+function ControlledEditExample() {
+	const [edit, setEdit] = createSignal(false);
+
+	return (
+		<>
+			<Editable defaultValue="Kobalte" activationMode="none" edit={edit()} onEditChange={setEdit}>
+				<Editable.Label>Project name</Editable.Label>
+				<Editable.Area>
+					<Editable.Preview />
+					<Editable.Input />
+				</Editable.Area>
+			</Editable>
+			<button type="button" onClick={() => setEdit(true)}>
+				Start editing
+			</button>
+		</>
+	);
+}
+```
+
+:::
+
+### Error message
+
+The `Editable.ErrorMessage` component can be used to help the user fix a validation error. It is only shown when `validationState` is `invalid`.
+
+:::preview
+
+<ErrorMessageExample />
+
+---
+
+```tsx
+import { createSignal } from "solid-js";
+
+function ErrorMessageExample() {
+	const [value, setValue] = createSignal("Kobalte");
+
+	return (
+		<Editable
+			value={value()}
+			onChange={setValue}
+			validationState={value().trim() === "" ? "invalid" : "valid"}
+			placeholder="Enter a project name"
+		>
+			<Editable.Label>Project name</Editable.Label>
+			<Editable.Area>
+				<Editable.Preview />
+				<Editable.Input />
+			</Editable.Area>
+			<Editable.ErrorMessage>The project name can't be empty.</Editable.ErrorMessage>
+		</Editable>
+	);
+}
+```
+
+:::
+
+### HTML forms
+
+The editable `name` prop can be used for integration with HTML forms. The input stays mounted (hidden) while not editing, so the value is always submitted, and resetting the form restores `defaultValue`. Pressing Enter to submit the editable doesn't submit the form.
+
+:::preview
+
+<HTMLFormExample />
+
+---
+
+```tsx {9}
+function HTMLFormExample() {
+	const onSubmit = (e: SubmitEvent) => {
+		// handle form submission.
+	};
+
+	return (
+		<form onSubmit={onSubmit}>
+			<Editable name="project" defaultValue="Kobalte">
+				<Editable.Label>Project name</Editable.Label>
+				<Editable.Area>
+					<Editable.Preview />
+					<Editable.Input />
+				</Editable.Area>
+			</Editable>
+			<button type="reset">Reset</button>
+			<button type="submit">Submit</button>
+		</form>
+	);
+}
+```
+
+:::
+
+## API Reference
+
+### Editable
+
+`Editable` is equivalent to the `Root` import from `@kobalte/core/editable`.
+
+| Prop            | Description                                                                                                                                                             |
+| :-------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| value           | `string` <br/> The controlled value of the editable.                                                                                                                    |
+| defaultValue    | `string` <br/> The default value when initially rendered. Useful when you do not need to control the value.                                                             |
+| onChange        | `(value: string) => void` <br/> Event handler called on every change of the value, including while typing.                                                              |
+| edit            | `boolean` <br/> The controlled edit state of the editable.                                                                                                              |
+| defaultEdit     | `boolean` <br/> The default edit state when initially rendered. Useful when you do not need to control the edit state.                                                  |
+| onEditChange    | `(edit: boolean) => void` <br/> Event handler called when the editable enters or leaves edit mode.                                                                      |
+| activationMode  | `'focus' \| 'click' \| 'dblclick' \| 'none'` <br/> The interaction on `Editable.Preview` that enters edit mode. Defaults to `focus`.                                    |
+| submitMode      | `'enter' \| 'blur' \| 'both' \| 'none'` <br/> The interactions that submit the value while editing. Defaults to `both`.                                                 |
+| selectOnFocus   | `boolean` <br/> Whether the input text is selected when entering edit mode. Defaults to `true`.                                                                         |
+| placeholder     | `string` <br/> The text shown in the preview and the input when the value is empty.                                                                                     |
+| onSubmit        | `(value: string) => void` <br/> Event handler called with the value when it is submitted.                                                                               |
+| onCancel        | `(value: string) => void` <br/> Event handler called with the restored value when editing is cancelled.                                                                 |
+| name            | `string` <br/> The name of the editable, used when submitting an HTML form. See [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#htmlattrdefname). |
+| validationState | `'valid' \| 'invalid'` <br/> Whether the editable should display its "valid" or "invalid" visual styling.                                                               |
+| required        | `boolean` <br/> Whether the user must fill the editable before the owning form can be submitted.                                                                        |
+| disabled        | `boolean` <br/> Whether the editable is disabled. Becoming disabled or read only while editing cancels the edit.                                                                                                                       |
+| readOnly        | `boolean` <br/> Whether the editable is read only. A read only editable can't enter edit mode.                                                                          |
+
+| Data attribute         | Description                                                                           |
+| :--------------------- | :------------------------------------------------------------------------------------ |
+| data-editing           | Present when the editable is in edit mode.                                            |
+| data-placeholder-shown | Present when the value is empty.                                                      |
+| data-valid             | Present when the editable is valid according to the validation rules.                 |
+| data-invalid           | Present when the editable is invalid according to the validation rules.               |
+| data-required          | Present when the user must fill the editable before the owning form can be submitted. |
+| data-disabled          | Present when the editable is disabled.                                                |
+| data-readonly          | Present when the editable is read only.                                               |
+
+`Editable.Area` shares `data-editing` and `data-placeholder-shown`; `Editable.Preview` shares `data-placeholder-shown`. `Editable.Label`, `Editable.Area`, `Editable.Preview`, `Editable.Input`, `Editable.Description` and `Editable.ErrorMessage` share the validation, required, disabled and read only data-attributes.
+
+### Editable.Preview
+
+| Prop     | Description                                                                                 |
+| :------- | :------------------------------------------------------------------------------------------ |
+| children | `JSX.Element` <br/> The content of the preview. Defaults to the value, or the placeholder. |
+
+### Editable.ErrorMessage
+
+| Prop       | Description                                                                                                                             |
+| :--------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
+| forceMount | `boolean` <br/> Used to force mounting when more control is needed. Useful when controlling animation with SolidJS animation libraries. |
+
+## Rendered elements
+
+| Component                | Default rendered element |
+| :----------------------- | :----------------------- |
+| `Editable`               | `div`                    |
+| `Editable.Label`         | `label`                  |
+| `Editable.Area`          | `div`                    |
+| `Editable.Preview`       | `span`                   |
+| `Editable.Input`         | `input`                  |
+| `Editable.EditTrigger`   | `button`                 |
+| `Editable.SubmitTrigger` | `button`                 |
+| `Editable.CancelTrigger` | `button`                 |
+| `Editable.Description`   | `div`                    |
+| `Editable.ErrorMessage`  | `div`                    |
+
+## Accessibility
+
+### Keyboard Interactions
+
+| Key         | Description                                                                                                         |
+| :---------- | :------------------------------------------------------------------------------------------------------------------ |
+| <kbd>Tab</kbd>    | With `activationMode="focus"`, moving focus to the preview enters edit mode. Moving focus out of the editable submits or cancels, depending on `submitMode`. |
+| <kbd>Enter</kbd>  | In the input, submits the value when `submitMode` is `enter` or `both`. On the focused preview, enters edit mode (unless `activationMode` is `none`). |
+| <kbd>Space</kbd>  | On the focused preview, enters edit mode (unless `activationMode` is `none`). |
+| <kbd>Escape</kbd> | In the input, reverts to the value from when editing started and leaves edit mode.                                 |

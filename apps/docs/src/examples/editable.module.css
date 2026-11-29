@@ -1,0 +1,148 @@
+.editable {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.editable__label {
+	color: hsl(240 6% 10%);
+	font-size: 14px;
+	font-weight: 500;
+	user-select: none;
+}
+
+.editable__row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.editable__area {
+	display: inline-flex;
+	width: 220px;
+}
+
+.editable__preview,
+.editable__input {
+	width: 100%;
+	border-radius: 6px;
+	padding: 6px 12px;
+	font-size: 16px;
+	line-height: 1.5;
+	border: 1px solid transparent;
+	color: hsl(240 4% 16%);
+}
+
+.editable__preview {
+	cursor: text;
+	outline: none;
+}
+
+.editable__preview:hover {
+	background-color: hsl(240 5% 96%);
+}
+
+.editable__preview[data-placeholder-shown] {
+	color: hsl(240 4% 46%);
+}
+
+.editable__preview:focus-visible,
+.editable__input:focus-visible {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: 2px;
+}
+
+.editable__input {
+	outline: none;
+	background-color: white;
+	border-color: hsl(240 6% 90%);
+}
+
+.editable__input::placeholder {
+	color: hsl(240 4% 46%);
+}
+
+.editable__preview[hidden],
+.editable__input[hidden],
+.editable__button[hidden] {
+	display: none;
+}
+
+.editable__button {
+	appearance: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	height: 32px;
+	padding: 0 12px;
+	border-radius: 6px;
+	font-size: 14px;
+	outline: none;
+	background-color: hsl(240 5% 96%);
+	border: 1px solid hsl(240 6% 90%);
+	color: hsl(240 4% 16%);
+	cursor: pointer;
+}
+
+.editable__button:hover {
+	background-color: hsl(240 5% 92%);
+}
+
+.editable__button:focus-visible {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: 2px;
+}
+
+.editable__button[data-disabled] {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.editable__description {
+	color: hsl(240 5% 26%);
+	font-size: 12px;
+	user-select: none;
+}
+
+.editable__error-message {
+	color: hsl(0 72% 51%);
+	font-size: 12px;
+	user-select: none;
+}
+
+[data-theme*="dark"] .editable__label {
+	color: hsl(240 5% 84%);
+}
+
+[data-theme*="dark"] .editable__preview,
+[data-theme*="dark"] .editable__input {
+	color: hsl(0 100% 100% / 0.9);
+}
+
+[data-theme*="dark"] .editable__preview:hover {
+	background-color: hsl(240 4% 20%);
+}
+
+[data-theme*="dark"] .editable__preview[data-placeholder-shown],
+[data-theme*="dark"] .editable__input::placeholder {
+	color: hsl(0 100% 100% / 0.5);
+}
+
+[data-theme*="dark"] .editable__input {
+	background-color: hsl(240 4% 16%);
+	border-color: hsl(240 5% 34%);
+}
+
+[data-theme*="dark"] .editable__button {
+	background-color: hsl(240 4% 16%);
+	border-color: hsl(240 5% 34%);
+	color: hsl(0 100% 100% / 0.9);
+}
+
+[data-theme*="dark"] .editable__button:hover {
+	background-color: hsl(240 4% 20%);
+}
+
+[data-theme*="dark"] .editable__description {
+	color: hsl(240 5% 65%);
+}
