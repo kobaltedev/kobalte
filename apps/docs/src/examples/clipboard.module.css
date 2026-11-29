@@ -1,0 +1,73 @@
+.clipboard {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.clipboard__value {
+	padding: 6px 10px;
+	border-radius: 6px;
+	border: 1px solid hsl(240 5% 84%);
+	background-color: hsl(240 5% 96%);
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 13px;
+	color: hsl(240 6% 20%);
+}
+
+.clipboard__trigger {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-width: 72px;
+	height: 32px;
+	padding: 0 12px;
+	border-radius: 6px;
+	border: 1px solid hsl(240 5% 84%);
+	background-color: white;
+	font-size: 13px;
+	color: hsl(240 6% 20%);
+	cursor: pointer;
+	outline: none;
+}
+
+.clipboard__trigger:hover {
+	background-color: hsl(240 5% 96%);
+}
+
+.clipboard__trigger:focus-visible {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: 2px;
+}
+
+.clipboard__trigger[data-copied] {
+	border-color: hsl(142 71% 45%);
+	color: hsl(142 72% 29%);
+}
+
+.clipboard__icon {
+	width: 16px;
+	height: 16px;
+}
+
+[data-kb-theme="dark"] .clipboard__value {
+	background-color: hsl(240 6% 10%);
+	border-color: hsl(240 5% 20%);
+	color: hsl(240 5% 96%);
+}
+
+[data-kb-theme="dark"] .clipboard__trigger {
+	background-color: hsl(240 6% 10%);
+	border-color: hsl(240 5% 20%);
+	color: hsl(240 5% 96%);
+}
+
+[data-kb-theme="dark"] .clipboard__trigger[data-copied] {
+	color: hsl(142 69% 58%);
+}
+
+.clipboard__status {
+	margin-top: 12px;
+	font-size: 13px;
+	color: hsl(240 4% 46%);
+}

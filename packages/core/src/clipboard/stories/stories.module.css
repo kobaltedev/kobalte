@@ -1,0 +1,48 @@
+.wrapper {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-family: sans-serif;
+}
+
+.value {
+	padding: 6px 10px;
+	border: 1px solid hsl(240 6% 90%);
+	border-radius: 6px;
+	background: hsl(240 5% 96%);
+	font-family: ui-monospace, monospace;
+	font-size: 14px;
+	color: hsl(240 4% 16%);
+}
+
+.button {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 32px;
+	padding: 0 12px;
+	border: 1px solid hsl(240 6% 90%);
+	border-radius: 6px;
+	background: white;
+	font-size: 14px;
+	cursor: pointer;
+}
+
+.button:hover {
+	background: hsl(240 5% 96%);
+}
+
+.button:focus-visible {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: 2px;
+}
+
+.button[data-copied] {
+	border-color: hsl(142 71% 45%);
+	color: hsl(142 72% 29%);
+}
+
+.status {
+	font-size: 12px;
+	color: hsl(240 4% 46%);
+}
