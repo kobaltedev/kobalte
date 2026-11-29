@@ -1,0 +1,137 @@
+.scroll-area {
+	width: 220px;
+	height: 240px;
+	border-radius: 6px;
+	overflow: hidden;
+	border: 1px solid hsl(240 6% 90%);
+	background-color: white;
+}
+
+.viewport {
+	width: 100%;
+	height: 100%;
+	border-radius: inherit;
+}
+
+.viewport:focus-visible {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: -2px;
+}
+
+.content {
+	padding: 12px 16px;
+}
+
+.heading {
+	margin: 0 0 8px;
+	font-size: 14px;
+	font-weight: 600;
+	color: hsl(240 6% 10%);
+}
+
+.tag {
+	font-size: 13px;
+	line-height: 18px;
+	padding: 6px 0;
+	color: hsl(240 4% 30%);
+	border-top: 1px solid hsl(240 6% 94%);
+}
+
+.row {
+	display: flex;
+	gap: 12px;
+	padding: 12px 16px;
+}
+
+.card {
+	flex: none;
+	width: 100px;
+	height: 80px;
+	border-radius: 6px;
+	background-color: hsl(200 98% 94%);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 13px;
+	color: hsl(200 98% 25%);
+}
+
+.scrollbar {
+	display: flex;
+	user-select: none;
+	touch-action: none;
+	padding: 2px;
+	background-color: hsl(240 5% 96%);
+	transition: background-color 160ms ease-out;
+}
+
+.scrollbar:hover {
+	background-color: hsl(240 5% 92%);
+}
+
+.scrollbar[data-orientation="vertical"] {
+	width: 10px;
+}
+
+.scrollbar[data-orientation="horizontal"] {
+	flex-direction: column;
+	height: 10px;
+}
+
+.scrollbar[data-state="visible"] {
+	animation: fade-in 160ms ease-out;
+}
+
+.scrollbar[data-state="hidden"] {
+	animation: fade-out 160ms ease-in forwards;
+}
+
+.thumb {
+	flex: none;
+	position: relative;
+	border-radius: 10px;
+	background-color: hsl(240 4% 66%);
+}
+
+.scrollbar[data-orientation="vertical"] .thumb {
+	width: 100%;
+}
+
+.scrollbar[data-orientation="horizontal"] .thumb {
+	height: 100%;
+}
+
+/* Enlarge the hit area of the thumb to the recommended 44px. */
+.thumb::before {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%);
+	width: 100%;
+	height: 100%;
+	min-width: 44px;
+	min-height: 44px;
+}
+
+.corner {
+	background-color: hsl(240 5% 92%);
+}
+
+@keyframes fade-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes fade-out {
+	from {
+		opacity: 1;
+	}
+	to {
+		opacity: 0;
+	}
+}
