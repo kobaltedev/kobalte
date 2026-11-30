@@ -1,0 +1,460 @@
+---
+title: Tree View
+badges:
+  - icon: npm
+    label: "Since v2.1.0"
+  - label: "@kobalte/core/tree-view"
+  - icon: source
+    label: "Source"
+    url: "https://github.com/kobaltedev/kobalte/tree/main/packages/core/src/tree-view"
+status: new
+---
+
+import {
+	BasicExample,
+	CheckboxExample,
+	LazyLoadingExample,
+	MultipleSelectionExample,
+} from "../../../../examples/tree-view";
+
+# Tree View
+
+Displays hierarchical data, such as a file system, as nested nodes that can be expanded, collapsed, selected and checked.
+
+## Import
+
+```ts
+import { TreeView, createTreeCollection } from "@kobalte/core/tree-view";
+// or
+import {
+	Root,
+	Label,
+	Tree,
+	Item,
+	ItemText,
+	ItemIndicator,
+	Branch,
+	BranchControl,
+	BranchTrigger,
+	BranchIndicator,
+	BranchContent,
+	BranchIndentGuide,
+	NodeCheckbox,
+} from "@kobalte/core/tree-view";
+```
+
+## Features
+
+- Follows the [WAI ARIA Tree View](https://www.w3.org/WAI/ARIA/apg/patterns/treeview/) design pattern.
+- Data driven: the structure comes from an immutable collection created with `createTreeCollection`.
+- Single, multiple or no selection, with Shift and Ctrl/Cmd modifiers, Shift+Arrow range extension and Ctrl/Cmd+A.
+- Full keyboard navigation, with typeahead over the visible nodes and `*` to expand sibling branches.
+- Checkboxes with propagation to descendants and an indeterminate state on parents.
+- Lazy loading of the children of a branch the first time it is expanded.
+- Expand/collapse animations through CSS variables.
+- Supports right-to-left locales.
+- Controlled and uncontrolled selection, expansion and checked state.
+
+## Anatomy
+
+The tree view consists of:
+
+- **TreeView:** Contains all the parts of a tree view and provides the collection.
+- **TreeView.Label:** The label of the tree.
+- **TreeView.Tree:** The tree element, it contains the top-level nodes and handles keyboard navigation.
+- **TreeView.Item:** A node without children (a leaf).
+- **TreeView.ItemText:** The text of an item or of a branch control.
+- **TreeView.ItemIndicator:** A visual indicator rendered when the node is selected.
+- **TreeView.Branch:** A node with children. It is the focusable treeitem.
+- **TreeView.BranchControl:** The row of a branch, clicking it selects the branch and toggles it.
+- **TreeView.BranchTrigger:** Toggles the branch without selecting it, e.g. a chevron.
+- **TreeView.BranchIndicator:** A visual indicator of the expanded state of a branch.
+- **TreeView.BranchContent:** Contains the child nodes of a branch.
+- **TreeView.BranchIndentGuide:** A decorative line along the children of a branch.
+- **TreeView.NodeCheckbox:** A visual checkbox for the node of a `checkable` tree.
+
+```tsx
+<TreeView>
+	<TreeView.Label />
+	<TreeView.Tree>
+		<TreeView.Branch>
+			<TreeView.BranchControl>
+				<TreeView.BranchTrigger>
+					<TreeView.BranchIndicator />
+				</TreeView.BranchTrigger>
+				<TreeView.NodeCheckbox />
+				<TreeView.ItemText />
+			</TreeView.BranchControl>
+			<TreeView.BranchContent>
+				<TreeView.BranchIndentGuide />
+				<TreeView.Item>
+					<TreeView.NodeCheckbox />
+					<TreeView.ItemText />
+					<TreeView.ItemIndicator />
+				</TreeView.Item>
+			</TreeView.BranchContent>
+		</TreeView.Branch>
+	</TreeView.Tree>
+</TreeView>
+```
+
+## Example
+
+:::preview
+
+<BasicExample />
+
+---
+
+```tsx title="index.tsx" tab file="../../../../examples/tree-view.tsx"
+
+```
+
+```css title="style.css" tab file="../../../../examples/tree-view.module.css"
+
+```
+
+:::
+
+## Usage
+
+### Creating the collection
+
+`createTreeCollection` creates an immutable, non-reactive collection from a root node. The root node is not rendered: its children are the top-level nodes.
+By default a node's value is read from `node.value ?? node.id`, its text (used for typeahead) from `node.label`, its children from `node.children`
+and its disabled state from `node.disabled`. Use the `nodeToValue`, `nodeToString`, `nodeToChildren` and `isNodeDisabled` options for other shapes.
+Every value must be unique.
+
+```tsx
+const collection = createTreeCollection({
+	rootNode: {
+		id: "root",
+		children: [
+			{ id: "src", label: "src", children: [{ id: "index.ts", label: "index.ts" }] },
+			{ id: "package.json", label: "package.json" },
+		],
+	},
+});
+```
+
+To derive the collection from reactive data, create it in a `createMemo`.
+
+### Rendering nodes
+
+Render the nodes recursively: use `TreeView.Branch` for the nodes that `collection.isBranchNode(node)` reports as branches and `TreeView.Item` for the others.
+Inside a branch, `useTreeViewNodeContext().childNodes()` returns its children from the current collection, including children loaded lazily.
+Key the `For` by value so the nodes keep their state (and focus) when the collection is updated.
+
+```tsx
+function TreeNode(props: { node: FileNode }) {
+	const context = useTreeViewContext<FileNode>();
+
+	return (
+		<Show
+			when={context.collection().isBranchNode(props.node)}
+			fallback={
+				<TreeView.Item node={props.node}>
+					<TreeView.ItemText>{props.node.name}</TreeView.ItemText>
+				</TreeView.Item>
+			}
+		>
+			<TreeView.Branch node={props.node}>
+				<TreeView.BranchControl>
+					<TreeView.BranchIndicator>▸</TreeView.BranchIndicator>
+					<TreeView.ItemText>{props.node.name}</TreeView.ItemText>
+				</TreeView.BranchControl>
+				<TreeView.BranchContent>
+					<ChildNodes />
+				</TreeView.BranchContent>
+			</TreeView.Branch>
+		</Show>
+	);
+}
+
+function ChildNodes() {
+	const node = useTreeViewNodeContext<FileNode>();
+
+	return (
+		<For each={node.childNodes()} keyed={child => child.id}>
+			{child => <TreeNode node={child()} />}
+		</For>
+	);
+}
+```
+
+### Multiple selection
+
+Set `selectionMode="multiple"` to select several nodes. Use `selectedValue` and `onSelectedValueChange` to control the selection.
+`selectionMode="none"` disables selection.
+
+:::preview
+
+<MultipleSelectionExample />
+
+---
+
+```tsx
+const [selected, setSelected] = createSignal(["index.ts"]);
+
+<TreeView
+	collection={collection}
+	selectionMode="multiple"
+	selectedValue={selected()}
+	onSelectedValueChange={setSelected}
+>
+	...
+</TreeView>;
+```
+
+:::
+
+### Controlled expansion
+
+Use `expandedValue` and `onExpandedValueChange` to control which branches are expanded, or `defaultExpandedValue` for the initial state.
+By default, clicking a branch control (or pressing <kbd>Enter</kbd> on it) toggles it. Set `expandOnClick={false}` to only toggle it with
+`TreeView.BranchTrigger` and the arrow keys.
+
+### Checkboxes
+
+Set `checkable` to give every node a checked state. The checked value only contains leaves: a branch is checked when all its enabled leaves are checked
+and indeterminate when some of them are. Checking a branch checks all its enabled leaves, disabled leaves keep their state.
+
+<kbd>Space</kbd> toggles the checked state of the focused node, and clicking a
+`TreeView.NodeCheckbox` toggles it without selecting the node.
+
+The treeitem exposes the state with `aria-checked`, so `TreeView.NodeCheckbox` is hidden from assistive technologies and `aria-selected` is omitted.
+
+:::preview
+
+<CheckboxExample />
+
+---
+
+```tsx
+const [checked, setChecked] = createSignal(["button.tsx"]);
+
+<TreeView
+	collection={collection}
+	checkable
+	selectionMode="none"
+	checkedValue={checked()}
+	onCheckedValueChange={setChecked}
+>
+	...
+	<TreeView.Item node={node}>
+		<TreeView.NodeCheckbox>{/* style with data-state */}</TreeView.NodeCheckbox>
+		<TreeView.ItemText>{node.name}</TreeView.ItemText>
+	</TreeView.Item>
+	...
+</TreeView>;
+```
+
+:::
+
+### Lazy loading
+
+A branch with a `childrenCount` and no `children` is loaded the first time it is expanded: `loadChildren` is called with the node and an `AbortSignal`,
+the branch is marked with `data-loading` and `aria-busy` while it is pending, then the children are added to the collection and the branch expands.
+You don't have to update the collection yourself; `onLoadChildrenComplete` receives the new collection if you want to keep it.
+If `loadChildren` rejects, the branch stays collapsed and `onLoadChildrenError` is called.
+A new `collection` prop resets the loaded children and aborts the pending loads, unless it is a collection received from `onLoadChildrenComplete`.
+
+:::preview
+
+<LazyLoadingExample />
+
+---
+
+```tsx
+<TreeView
+	collection={collection}
+	loadChildren={async ({ value, signal }) => {
+		const response = await fetch(`/api/files/${value}`, { signal });
+		return response.json();
+	}}
+>
+	...
+</TreeView>
+```
+
+:::
+
+### Animating the content
+
+`TreeView.BranchContent` exposes the `--kb-tree-view-content-height` and `--kb-tree-view-content-width` CSS variables, and is unmounted after its exit animation.
+
+```css
+.tree-view__content[data-expanded] {
+	animation: slideDown 200ms ease-out;
+}
+
+.tree-view__content[data-closed] {
+	animation: slideUp 200ms ease-out;
+}
+
+@keyframes slideDown {
+	from {
+		height: 0;
+	}
+	to {
+		height: var(--kb-tree-view-content-height);
+	}
+}
+
+@keyframes slideUp {
+	from {
+		height: var(--kb-tree-view-content-height);
+	}
+	to {
+		height: 0;
+	}
+}
+```
+
+### Indentation
+
+Every node part has a `--kb-tree-view-depth` CSS variable and a `data-depth` attribute, starting at `1` for the top-level nodes.
+
+```css
+.tree-view__item {
+	padding-inline-start: calc((var(--kb-tree-view-depth) - 1) * 16px);
+}
+```
+
+## API Reference
+
+### TreeView
+
+`TreeView` is equivalent to the `Root` import from `@kobalte/core/tree-view`.
+
+| Prop                   | Description                                                                                                                                                         |
+| :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| collection             | `TreeCollection<T>` <br/> The collection of nodes, created with `createTreeCollection`.                                                                             |
+| selectionMode          | `'none' \| 'single' \| 'multiple'` <br/> The type of selection that is allowed. Defaults to `'single'`.                                                             |
+| selectionBehavior      | `'toggle' \| 'replace'` <br/> How multiple selection behaves: `'replace'` selects the focused node when moving with the keyboard. Defaults to `'toggle'`.           |
+| disallowEmptySelection | `boolean` <br/> Whether the tree prevents deselecting the last selected node.                                                                                       |
+| selectedValue          | `string[]` <br/> The controlled selected values.                                                                                                                    |
+| defaultSelectedValue   | `string[]` <br/> The selected values when initially rendered.                                                                                                       |
+| onSelectedValueChange  | `(value: string[]) => void` <br/> Event handler called when the selected values change.                                                                             |
+| expandedValue          | `string[]` <br/> The controlled expanded branch values.                                                                                                             |
+| defaultExpandedValue   | `string[]` <br/> The expanded branch values when initially rendered.                                                                                                |
+| onExpandedValueChange  | `(value: string[]) => void` <br/> Event handler called when the expanded branch values change.                                                                      |
+| checkable              | `boolean` <br/> Whether the nodes have a checked state.                                                                                                             |
+| checkedValue           | `string[]` <br/> The controlled checked leaf values.                                                                                                                |
+| defaultCheckedValue    | `string[]` <br/> The checked leaf values when initially rendered.                                                                                                   |
+| onCheckedValueChange   | `(value: string[]) => void` <br/> Event handler called when the checked leaf values change.                                                                         |
+| expandOnClick          | `boolean` <br/> Whether clicking a branch control, or pressing <kbd>Enter</kbd> on a branch, toggles it. Defaults to `true`.                                        |
+| typeahead              | `boolean` <br/> Whether typing focuses the next visible node starting with the typed text. Defaults to `true`.                                                      |
+| loadChildren           | `(details: { node, value, valuePath, indexPath, signal }) => Promise<T[]>` <br/> Loads the children of a branch with a `childrenCount` and no children.             |
+| onLoadChildrenComplete | `(details: { value, children, collection }) => void` <br/> Event handler called when the children of a branch are loaded.                                           |
+| onLoadChildrenError    | `(error: unknown, details: { value, node }) => void` <br/> Event handler called when `loadChildren` rejects.                                                        |
+| forceMount             | `boolean` <br/> Used to force mounting the content of every branch when more control is needed. Useful when controlling animation with SolidJS animation libraries. |
+
+| Data attribute | Description                                                                      |
+| :------------- | :------------------------------------------------------------------------------- |
+| dir            | The reading direction of the locale, `ltr` or `rtl`, set as the `dir` attribute. |
+
+### TreeView.Item
+
+| Prop | Description                                     |
+| :--- | :---------------------------------------------- |
+| node | `T` <br/> The node of the collection to render. |
+
+### TreeView.Branch
+
+| Prop       | Description                                                                                                                                                       |
+| :--------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| node       | `T` <br/> The node of the collection to render.                                                                                                                   |
+| forceMount | `boolean` <br/> Used to force mounting the content of the branch when more control is needed. Useful when controlling animation with SolidJS animation libraries. |
+
+`TreeView.Item`, `TreeView.Branch`, `TreeView.BranchControl`, `TreeView.ItemText`, `TreeView.ItemIndicator`, `TreeView.BranchTrigger`, `TreeView.BranchIndicator`, `TreeView.BranchContent` and `TreeView.NodeCheckbox` share these data attributes:
+
+| Data attribute     | Description                                                |
+| :----------------- | :--------------------------------------------------------- |
+| data-value         | The value of the node.                                     |
+| data-depth         | The 1-based depth of the node.                             |
+| data-branch        | Present when the node is a branch.                         |
+| data-selected      | Present when the node is selected.                         |
+| data-highlighted   | Present when the node is the focused node of the tree.     |
+| data-disabled      | Present when the node is disabled.                         |
+| data-expanded      | Present when the branch is expanded.                       |
+| data-closed        | Present when the branch is collapsed.                      |
+| data-loading       | Present while the children of the branch are loading.      |
+| data-checked       | Present when the node is checked.                          |
+| data-indeterminate | Present when some of the leaves of the branch are checked. |
+
+### TreeView.ItemIndicator
+
+| Prop       | Description                                                                                                                             |
+| :--------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
+| forceMount | `boolean` <br/> Used to force mounting when more control is needed. Useful when controlling animation with SolidJS animation libraries. |
+
+### TreeView.NodeCheckbox
+
+| Data attribute             | Description                             |
+| :------------------------- | :-------------------------------------- |
+| data-state='checked'       | Present when the node is checked.       |
+| data-state='unchecked'     | Present when the node is not checked.   |
+| data-state='indeterminate' | Present when the node is indeterminate. |
+
+### TreeView.BranchIndentGuide
+
+| Data attribute | Description                      |
+| :------------- | :------------------------------- |
+| data-depth     | The 1-based depth of its branch. |
+
+### createTreeCollection
+
+| Option              | Description                                                                                                                 |
+| :------------------ | :-------------------------------------------------------------------------------------------------------------------------- |
+| rootNode            | `T` <br/> The invisible root node. Its children are the top-level nodes.                                                    |
+| nodeToValue         | `(node: T) => string` <br/> Returns the unique value of a node. Defaults to `node.value ?? node.id`.                        |
+| nodeToString        | `(node: T) => string` <br/> Returns the text of a node, used for typeahead. Defaults to `node.label`.                       |
+| nodeToChildren      | `(node: T) => T[] \| undefined` <br/> Returns the children of a node. Defaults to `node.children`.                          |
+| nodeToChildrenCount | `(node: T) => number \| undefined` <br/> Returns the number of children of a lazy branch. Defaults to `node.childrenCount`. |
+| isNodeDisabled      | `(node: T) => boolean` <br/> Returns whether a node is disabled. Defaults to `node.disabled`.                               |
+| nodeWithChildren    | `(node: T, children: T[]) => T` <br/> Returns a copy of a node with new children. Defaults to `{ ...node, children }`.      |
+
+The collection has query methods (`getNode`, `getValuePath`, `getChildValues`, `getDescendantValues`, `getVisibleValues`, `flatten`, `visit`, ...),
+immutable update methods that return a new collection (`setChildren`, `replace`, `insertBefore`, `insertAfter`, `remove`) and checkbox helpers
+(`getCheckedState`, `getCheckedMap`, `toggleChecked`). Updates rebuild the whole index, in O(n).
+
+## Rendered elements
+
+| Component                    | Default rendered element |
+| :--------------------------- | :----------------------- |
+| `TreeView`                   | `div`                    |
+| `TreeView.Label`             | `span`                   |
+| `TreeView.Tree`              | `div`                    |
+| `TreeView.Item`              | `div`                    |
+| `TreeView.ItemText`          | `span`                   |
+| `TreeView.ItemIndicator`     | `div`                    |
+| `TreeView.Branch`            | `div`                    |
+| `TreeView.BranchControl`     | `div`                    |
+| `TreeView.BranchTrigger`     | `div`                    |
+| `TreeView.BranchIndicator`   | `div`                    |
+| `TreeView.BranchContent`     | `div`                    |
+| `TreeView.BranchIndentGuide` | `div`                    |
+| `TreeView.NodeCheckbox`      | `span`                   |
+
+## Accessibility
+
+### Keyboard Interactions
+
+| Key                                     | Description                                                                                          |
+| :-------------------------------------- | :--------------------------------------------------------------------------------------------------- |
+| <kbd>Tab</kbd>                          | Moves focus to the selected node, or the first node, of the tree. The tree is a single tab stop.     |
+| <kbd>ArrowDown</kbd>                    | Moves focus to the next visible node.                                                                |
+| <kbd>ArrowUp</kbd>                      | Moves focus to the previous visible node.                                                            |
+| <kbd>ArrowRight</kbd>                   | Expands a collapsed branch, or moves focus to the first child of an expanded branch. Swapped in RTL. |
+| <kbd>ArrowLeft</kbd>                    | Collapses an expanded branch, or moves focus to the parent of the node. Swapped in RTL.              |
+| <kbd>Home</kbd>                         | Moves focus to the first node.                                                                       |
+| <kbd>End</kbd>                          | Moves focus to the last visible node.                                                                |
+| <kbd>Enter</kbd>                        | Selects the focused node and toggles it if it is a branch.                                           |
+| <kbd>Space</kbd>                        | Selects the focused node, or toggles its checked state when the tree is `checkable`.                 |
+| <kbd>\*</kbd>                           | Expands all the sibling branches of the focused node.                                                |
+| <kbd>Shift</kbd> + <kbd>ArrowDown</kbd> | In multiple selection, moves focus to the next node and extends the selection.                       |
+| <kbd>Shift</kbd> + <kbd>ArrowUp</kbd>   | In multiple selection, moves focus to the previous node and extends the selection.                   |
+| <kbd>Ctrl</kbd> + <kbd>A</kbd>          | In multiple selection, selects all the visible nodes.                                                |
+| <kbd>Escape</kbd>                       | Clears the selection, unless `disallowEmptySelection` is set.                                        |
+| Type a character                        | Moves focus to the next visible node whose text starts with the typed characters.                    |
