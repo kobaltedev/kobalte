@@ -1,0 +1,432 @@
+---
+title: Date Range Field
+badges:
+  - icon: npm
+    label: "Since v2.1.0"
+  - label: "@kobalte/core/date-range-field"
+  - icon: source
+    label: "Source"
+    url: "https://github.com/kobaltedev/kobalte/tree/main/packages/core/src/date-range-field"
+status: new
+---
+
+import {
+	BasicExample,
+	DefaultValueExample,
+	ControlledValueExample,
+	MinMaxExample,
+	UnavailableExample,
+	GranularityExample,
+	HourCycleExample,
+	RtlExample,
+	DisabledExample,
+	DescriptionExample,
+	HTMLFormExample,
+	WithCalendarPopoverExample,
+} from "../../../../examples/date-range-field";
+
+# Date Range Field
+
+A date range field lets users type a start and an end date with the keyboard. Each side is a segmented input that works like a [Date Field](/docs/core/components/date-field).
+
+## Import
+
+```ts
+import { DateRangeField } from "@kobalte/core/date-range-field";
+// or
+import {
+	Root,
+	Label,
+	Input,
+	Segment,
+	Separator,
+	HiddenInputs,
+	Description,
+	ErrorMessage,
+} from "@kobalte/core/date-range-field";
+```
+
+## Features
+
+- Each side edits the same segments as `DateField`: typing, auto-advance, arrow keys, Page Up/Down, Home/End and Backspace.
+- Focus moves across both sides: finishing the last start segment, or pressing <kbd>ArrowRight</kbd> on it, moves to the first end segment.
+- `onChange` only receives a complete range, or `null` when a complete range becomes incomplete, so the value can be shared with a range [Calendar](/docs/core/components/calendar) or [Date Picker](/docs/core/components/date-picker).
+- Validation for the order of the dates, `minValue`/`maxValue` and `isDateUnavailable`. `validity` on the context tells you which check failed.
+- Hidden inputs submit each side under its own name.
+- Locale-aware formatting and right-to-left support from the ambient `I18nProvider`.
+
+## Anatomy
+
+The date range field consists of:
+
+- **DateRangeField:** The root container for the range.
+- **DateRangeField.Label:** The label of the whole range.
+- **DateRangeField.Input:** The segments of one side (`type="start"` or `type="end"`).
+- **DateRangeField.Segment:** An editable part of a date (month, day, year, ...), or a literal.
+- **DateRangeField.Separator:** The visual divider between the two inputs. Hidden from assistive technology.
+- **DateRangeField.HiddenInputs:** Hidden inputs that submit the range with a form.
+- **DateRangeField.Description:** A description of the field.
+- **DateRangeField.ErrorMessage:** An error message shown when the range is invalid.
+
+```tsx
+<DateRangeField>
+	<DateRangeField.Label />
+	<DateRangeField.Input type="start">
+		{segment => <DateRangeField.Segment segment={segment()} />}
+	</DateRangeField.Input>
+	<DateRangeField.Separator />
+	<DateRangeField.Input type="end">
+		{segment => <DateRangeField.Segment segment={segment()} />}
+	</DateRangeField.Input>
+	<DateRangeField.HiddenInputs />
+	<DateRangeField.Description />
+	<DateRangeField.ErrorMessage />
+</DateRangeField>
+```
+
+## Example
+
+:::preview
+
+<BasicExample />
+
+---
+
+```tsx title="index.tsx" tab file="../../../../examples/date-range-field.tsx#L15-L50"
+
+```
+
+```css title="style.css" tab file="../../../../examples/date-range-field.module.css"
+
+```
+
+:::
+
+## Usage
+
+### Default value
+
+The value is a `{ start: Date, end: Date }` object. Pass `defaultValue` for an uncontrolled field.
+
+:::preview
+
+<DefaultValueExample />
+
+---
+
+```tsx
+<DateRangeField defaultValue={{ start: new Date(2025, 0, 1), end: new Date(2025, 0, 5) }}>
+	{/* ... */}
+</DateRangeField>
+```
+
+:::
+
+### Controlled value
+
+Use `value` and `onChange` to control the range. `onChange` is called with a complete range, or with `null` when the user clears a segment of a complete range. It is never called with half a range. Pass `value={null}` for a controlled, empty field: `undefined` makes the field uncontrolled.
+
+:::preview
+
+<ControlledValueExample />
+
+---
+
+```tsx
+import type { RangeValue } from "@kobalte/core/date-range-field";
+
+const [value, setValue] = createSignal<RangeValue<Date> | null>(null);
+
+<DateRangeField value={value()} onChange={setValue}>
+	{/* ... */}
+</DateRangeField>;
+```
+
+:::
+
+### Validation
+
+The committed range is invalid when:
+
+- the end is before the start (`badRange`); equal dates are valid,
+- a side is before `minValue` (`rangeUnderflow`) or after `maxValue` (`rangeOverflow`),
+- `isDateUnavailable` returns `true` for the start or the end (`unavailable`).
+
+The field does not swap a start and end typed in the wrong order: the range is reported as invalid instead. A half-entered range is never invalid. An explicit `validationState` prop overrides the computed state.
+
+`useDateRangeFieldContext().validity()` tells you which check failed, so the error message can name it:
+
+```tsx
+function RangeErrorMessage() {
+	const context = useDateRangeFieldContext();
+
+	return (
+		<DateRangeField.ErrorMessage>
+			{context.validity().badRange
+				? "The end date is before the start date."
+				: "Select dates in 2025."}
+		</DateRangeField.ErrorMessage>
+	);
+}
+```
+
+:::preview
+
+<MinMaxExample />
+
+---
+
+```tsx
+<DateRangeField minValue={new Date(2025, 0, 1)} maxValue={new Date(2025, 11, 31)}>
+	{/* ... */}
+	<RangeErrorMessage />
+</DateRangeField>
+```
+
+:::
+
+### Unavailable dates
+
+`isDateUnavailable` has the same signature as on `Calendar`, so one function can serve both. Only the start and the end are checked.
+
+:::preview
+
+<UnavailableExample />
+
+---
+
+```tsx
+const isWeekend = (date: Date) => date.getDay() === 0 || date.getDay() === 6;
+
+<DateRangeField isDateUnavailable={isWeekend}>{/* ... */}</DateRangeField>;
+```
+
+:::
+
+### Granularity and hour cycle
+
+`granularity`, `maxGranularity`, `hourCycle` and `shouldForceLeadingZeros` apply to both sides.
+
+:::preview
+
+<GranularityExample />
+
+---
+
+```tsx
+<DateRangeField granularity="minute">{/* ... */}</DateRangeField>
+```
+
+:::
+
+:::preview
+
+<HourCycleExample />
+
+---
+
+```tsx
+<DateRangeField granularity="minute" hourCycle={24}>
+	{/* ... */}
+</DateRangeField>
+```
+
+:::
+
+### Right-to-left
+
+The locale comes from the ambient `I18nProvider`. In a right-to-left locale the start input is on the right, and <kbd>ArrowLeft</kbd> moves to the next segment.
+
+:::preview
+
+<RtlExample />
+
+---
+
+```tsx
+<I18nProvider locale="ar-EG">
+	<DateRangeField>{/* ... */}</DateRangeField>
+</I18nProvider>
+```
+
+:::
+
+### Disabled
+
+:::preview
+
+<DisabledExample />
+
+---
+
+```tsx
+<DateRangeField disabled>{/* ... */}</DateRangeField>
+```
+
+:::
+
+### Description
+
+:::preview
+
+<DescriptionExample />
+
+---
+
+```tsx
+<DateRangeField>
+	{/* ... */}
+	<DateRangeField.Description>The first and last night of your stay.</DateRangeField.Description>
+</DateRangeField>
+```
+
+:::
+
+### HTML forms
+
+Set `startName` and `endName` on the root and render `DateRangeField.HiddenInputs`. Each side with a name submits a local ISO date (`2025-01-05`, or `2025-01-05T09:30` with a time granularity). A form reset restores `defaultValue` and clears half-typed segments.
+
+:::preview
+
+<HTMLFormExample />
+
+---
+
+```tsx
+<form>
+	<DateRangeField startName="from" endName="to">
+		{/* ... */}
+		<DateRangeField.HiddenInputs />
+	</DateRangeField>
+</form>
+```
+
+:::
+
+### With a calendar
+
+The field and a range `Calendar` can share one signal. A calendar selection fills both inputs, and a typed range updates the calendar. Use `granularity="day"` (the default): the calendar returns dates at the start of the day.
+
+:::preview
+
+<WithCalendarPopoverExample />
+
+---
+
+```tsx title="index.tsx" file="../../../../examples/date-range-field.tsx#L298-L420"
+
+```
+
+:::
+
+The same works with a `DatePicker` in range mode:
+
+```tsx
+const [value, setValue] = createSignal<RangeValue<Date> | null>(null);
+
+<DateRangeField value={value()} onChange={setValue}>{/* ... */}</DateRangeField>
+<DatePicker selectionMode="range" value={value()} onChange={setValue}>{/* ... */}</DatePicker>
+```
+
+## API Reference
+
+### DateRangeField
+
+`DateRangeField` is equivalent to the `Root` import from `@kobalte/core/date-range-field`.
+
+| Prop                    | Description                                                                                                                                     |
+| :---------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------- |
+| value                   | `RangeValue<Date> \| null` <br/> The current range (controlled). `null` keeps the field controlled and empty.                                   |
+| defaultValue            | `RangeValue<Date> \| null` <br/> The default range (uncontrolled).                                                                              |
+| onChange                | `(value: RangeValue<Date> \| null) => void` <br/> Called with a complete range, or `null` when a complete range becomes incomplete.             |
+| placeholderValue        | `Date` <br/> A placeholder date that influences the format of the placeholder on both sides. Defaults to today's date at midnight.              |
+| minValue                | `Date` <br/> The minimum allowed date.                                                                                                          |
+| maxValue                | `Date` <br/> The maximum allowed date.                                                                                                          |
+| isDateUnavailable       | `(date: Date) => boolean` <br/> Whether a date is unavailable. A range whose start or end is unavailable is invalid.                            |
+| granularity             | `'day' \| 'hour' \| 'minute' \| 'second'` <br/> The smallest unit displayed on both sides. Defaults to `"day"`.                                 |
+| maxGranularity          | `'year' \| 'month' \| 'day' \| 'hour' \| 'minute' \| 'second'` <br/> The largest unit displayed on both sides. Defaults to `"year"`.            |
+| hourCycle               | `12 \| 24` <br/> Whether to display the time in 12 or 24-hour format. By default, this is determined by the user's locale.                      |
+| shouldForceLeadingZeros | `boolean` <br/> Whether to always show leading zeros in the day/month/hour fields.                                                              |
+| startName               | `string` <br/> The name of the start date's hidden input.                                                                                       |
+| endName                 | `string` <br/> The name of the end date's hidden input.                                                                                         |
+| id                      | `string` <br/> A unique identifier for the component. Used to generate ids for nested components. Auto-generated if not provided.               |
+| validationState         | `'valid' \| 'invalid'` <br/> Overrides the validation state computed from the range.                                                            |
+| required                | `boolean` <br/> Whether the field is required.                                                                                                  |
+| disabled                | `boolean` <br/> Whether the field is disabled.                                                                                                  |
+| readOnly                | `boolean` <br/> Whether the field is read only.                                                                                                 |
+| translations            | `DateRangeFieldIntlTranslations` <br/> The localized strings of the component, including `startDate`, `endDate` and `selectedRangeDescription`. |
+
+| Data attribute | Description                          |
+| :------------- | :----------------------------------- |
+| data-valid     | Present when the range is valid.     |
+| data-invalid   | Present when the range is invalid.   |
+| data-required  | Present when the field is required.  |
+| data-disabled  | Present when the field is disabled.  |
+| data-readonly  | Present when the field is read only. |
+
+`DateRangeField.Label`, `DateRangeField.Input`, `DateRangeField.Segment`, `DateRangeField.Description` and `DateRangeField.ErrorMessage` share the same data-attributes.
+
+### DateRangeField.Input
+
+| Prop       | Description                                                                                     |
+| :--------- | :---------------------------------------------------------------------------------------------- |
+| type       | `'start' \| 'end'` <br/> Which side of the range this input edits. Required.                    |
+| children   | `(segment: Accessor<DateSegment>) => JSX.Element` <br/> Renders each segment of the side.       |
+| aria-label | `string` <br/> Defaults to the `startDate` / `endDate` translation ("Start date" / "End date"). |
+
+| Data attribute         | Description                                    |
+| :--------------------- | :--------------------------------------------- |
+| data-type              | `start` or `end`.                              |
+| data-placeholder-shown | Present while the side has no committed value. |
+
+### DateRangeField.Segment
+
+The same component as `DateField.Segment`.
+
+| Prop    | Description                                                                                               |
+| :------ | :-------------------------------------------------------------------------------------------------------- |
+| segment | `DateSegment` <br/> A segment of the side, obtained from the render-prop child of `DateRangeField.Input`. |
+
+### DateRangeField.Separator
+
+Renders an en dash ("–") by default. Pass children to change it.
+
+### DateRangeField.HiddenInputs
+
+| Prop       | Description                                                        |
+| :--------- | :----------------------------------------------------------------- |
+| startProps | `ComponentProps<"input">` <br/> Props spread onto the start input. |
+| endProps   | `ComponentProps<"input">` <br/> Props spread onto the end input.   |
+
+### useDateRangeFieldContext
+
+Returns the field's context. `validity()` returns `{ badRange, rangeUnderflow, rangeOverflow, unavailable }` for the committed range.
+
+## Rendered elements
+
+| Component                     | Default rendered element     |
+| :---------------------------- | :--------------------------- |
+| `DateRangeField`              | `div`                        |
+| `DateRangeField.Label`        | `span`                       |
+| `DateRangeField.Input`        | `div`                        |
+| `DateRangeField.Segment`      | `div`                        |
+| `DateRangeField.Separator`    | `span`                       |
+| `DateRangeField.HiddenInputs` | `input` (one per named side) |
+| `DateRangeField.Description`  | `div`                        |
+| `DateRangeField.ErrorMessage` | `div`                        |
+
+## Accessibility
+
+The root and each input are `group`s. Each input is labelled by the field label and its own label ("Start date" / "End date"), and each segment's label includes the side, e.g. "month, Start date". A hidden "Selected Range: … to …" description is added to the root once a range is complete.
+
+### Keyboard Interactions
+
+| Key                                          | Description                                                                                                                        |
+| :------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
+| <kbd>Tab</kbd> / <kbd>Shift+Tab</kbd>        | Moves to the next or previous segment, across both sides and out of the field.                                                     |
+| <kbd>ArrowRight</kbd> / <kbd>ArrowLeft</kbd> | Moves to the next or previous segment, crossing between start and end. Reversed in right-to-left locales.                          |
+| <kbd>ArrowUp</kbd> / <kbd>ArrowDown</kbd>    | Increments or decrements the segment, wrapping at its limits.                                                                      |
+| <kbd>PageUp</kbd> / <kbd>PageDown</kbd>      | Steps the segment by a larger amount (5 years, 2 months, 7 days, 2 hours, 15 minutes or seconds).                                  |
+| <kbd>Home</kbd> / <kbd>End</kbd>             | Sets the segment to its minimum or maximum.                                                                                        |
+| <kbd>0-9</kbd>                               | Types into the segment. Focus advances once no further digit fits, including from the last start segment to the first end segment. |
+| <kbd>Backspace</kbd> / <kbd>Delete</kbd>     | Removes the last digit. An emptied segment returns to its placeholder; if the range was complete, `onChange(null)` is called.      |
