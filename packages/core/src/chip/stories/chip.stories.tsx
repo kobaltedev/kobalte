@@ -1,6 +1,7 @@
 import { createSignal, For } from "solid-js";
 import preview from "../../../../../.storybook/preview.js";
 import { Chip, Delete, Group, Root } from "../index.tsx";
+import style from "./stories.module.css";
 
 const meta = preview.meta({
 	title: "Components/Chip",
@@ -9,31 +10,14 @@ const meta = preview.meta({
 
 export default meta;
 
-const baseClass =
-	"inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-medium bg-slate-100 text-slate-700 select-none";
-
-const interactiveClass =
-	"data-[clickable]:cursor-pointer data-[clickable]:hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500";
-
-const checkedClass =
-	"data-[checked]:bg-blue-600 data-[checked]:text-white data-[checked]:hover:bg-blue-700";
-
-const disabledClass =
-	"data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed";
-
-const chipClass = `${baseClass} ${interactiveClass} ${checkedClass} ${disabledClass}`;
-
-const deleteButtonClass =
-	"inline-flex items-center justify-center rounded-full size-4 hover:bg-slate-300 disabled:cursor-not-allowed disabled:hover:bg-transparent";
-
 /** A static chip: no role, not focusable. */
 export const Default = meta.story({
 	name: "Default",
 	render: () => (
-		<div class="flex gap-2 font-sans">
-			<Root class={baseClass}>Design</Root>
-			<Root class={baseClass}>Engineering</Root>
-			<Root class={baseClass}>Product</Root>
+		<div class={style.row}>
+			<Root class={style.chip}>Design</Root>
+			<Root class={style.chip}>Engineering</Root>
+			<Root class={style.chip}>Product</Root>
 		</div>
 	),
 });
@@ -45,16 +29,22 @@ export const Clickable = meta.story({
 		const [log, setLog] = createSignal("Click a chip");
 
 		return (
-			<div class="flex flex-col gap-2 font-sans">
-				<div class="flex flex-wrap gap-2">
-					<Root class={chipClass} onClick={() => setLog("Showing React repos")}>
+			<div class={style.column}>
+				<div class={style.row}>
+					<Root
+						class={style.chip}
+						onClick={() => setLog("Showing React repos")}
+					>
 						React
 					</Root>
-					<Root class={chipClass} onClick={() => setLog("Showing Solid repos")}>
+					<Root
+						class={style.chip}
+						onClick={() => setLog("Showing Solid repos")}
+					>
 						Solid
 					</Root>
 				</div>
-				<p class="text-sm text-slate-500">{log()}</p>
+				<p class={style.hint}>{log()}</p>
 			</div>
 		);
 	},
@@ -67,13 +57,11 @@ export const Checkable = meta.story({
 		const [checked, setChecked] = createSignal(false);
 
 		return (
-			<div class="flex items-center gap-3 font-sans">
-				<Root class={chipClass} checked={checked()} onChange={setChecked}>
+			<div class={style.row}>
+				<Root class={style.chip} checked={checked()} onChange={setChecked}>
 					Only show open issues
 				</Root>
-				<span class="text-sm text-slate-500">
-					{checked() ? "checked" : "unchecked"}
-				</span>
+				<span class={style.hint}>{checked() ? "checked" : "unchecked"}</span>
 			</div>
 		);
 	},
@@ -86,9 +74,9 @@ export const GroupSingle = meta.story({
 		const [value, setValue] = createSignal<string | null>("solid");
 
 		return (
-			<div class="flex flex-col gap-2 font-sans">
+			<div class={style.column}>
 				<Group
-					class="flex flex-wrap gap-2"
+					class={style.row}
 					aria-label="Framework"
 					value={value()}
 					onChange={setValue}
@@ -96,7 +84,7 @@ export const GroupSingle = meta.story({
 					<For each={["react", "solid", "vue", "svelte"]}>
 						{(framework) => (
 							<Root
-								class={chipClass}
+								class={style.chip}
 								value={framework}
 								disabled={framework === "vue"}
 							>
@@ -105,7 +93,7 @@ export const GroupSingle = meta.story({
 						)}
 					</For>
 				</Group>
-				<p class="text-sm text-slate-500">Selected: {value() ?? "none"}</p>
+				<p class={style.hint}>Selected: {value() ?? "none"}</p>
 			</div>
 		);
 	},
@@ -118,23 +106,23 @@ export const GroupMultiple = meta.story({
 		const [value, setValue] = createSignal<string[]>(["bug"]);
 
 		return (
-			<div class="flex flex-col gap-2 font-sans">
+			<div class={style.column}>
 				<Group
 					multiple
-					class="flex flex-wrap gap-2"
+					class={style.row}
 					aria-label="Labels"
 					value={value()}
 					onChange={setValue}
 				>
 					<For each={["bug", "feature", "docs", "question"]}>
 						{(label) => (
-							<Root class={chipClass} value={label}>
+							<Root class={style.chip} value={label}>
 								{label}
 							</Root>
 						)}
 					</For>
 				</Group>
-				<p class="text-sm text-slate-500">Selected: {value().join(", ")}</p>
+				<p class={style.hint}>Selected: {value().join(", ")}</p>
 			</div>
 		);
 	},
@@ -147,17 +135,17 @@ export const GroupVertical = meta.story({
 		<Group
 			multiple
 			orientation="vertical"
-			class="flex flex-col items-start gap-2 font-sans"
+			class={style.column}
 			aria-label="Notifications"
 			defaultValue={["email"]}
 		>
-			<Root class={chipClass} value="email">
+			<Root class={style.chip} value="email">
 				Email
 			</Root>
-			<Root class={chipClass} value="sms">
+			<Root class={style.chip} value="sms">
 				SMS
 			</Root>
-			<Root class={chipClass} value="push">
+			<Root class={style.chip} value="push">
 				Push
 			</Root>
 		</Group>
@@ -171,13 +159,13 @@ export const Deletable = meta.story({
 		const [tags, setTags] = createSignal(["urgent", "bug", "frontend"]);
 
 		return (
-			<div class="flex flex-wrap gap-2 font-sans">
+			<div class={style.row}>
 				<For each={tags()}>
 					{(tag) => (
-						<Root class={baseClass}>
+						<Root class={style.chip}>
 							{tag}
 							<Delete
-								class={deleteButtonClass}
+								class={style.delete}
 								onClick={() => setTags((prev) => prev.filter((t) => t !== tag))}
 								aria-label={`Remove ${tag}`}
 							>
@@ -209,17 +197,17 @@ export const GroupWithDelete = meta.story({
 		return (
 			<Chip.Group
 				multiple
-				class="flex flex-wrap gap-2 font-sans"
+				class={style.row}
 				aria-label="Frameworks"
 				value={value()}
 				onChange={setValue}
 			>
 				<For each={tags()}>
 					{(tag) => (
-						<Root class={chipClass} value={tag}>
+						<Root class={style.chip} value={tag}>
 							{tag}
 							<Delete
-								class={deleteButtonClass}
+								class={style.delete}
 								onClick={() => remove(tag)}
 								aria-label={`Remove ${tag}`}
 							>
@@ -237,16 +225,16 @@ export const GroupWithDelete = meta.story({
 export const Disabled = meta.story({
 	name: "Disabled",
 	render: () => (
-		<div class="flex gap-2 font-sans">
-			<Root class={chipClass} disabled onClick={() => {}}>
+		<div class={style.row}>
+			<Root class={style.chip} disabled onClick={() => {}}>
 				Archived
 			</Root>
-			<Root class={chipClass} disabled defaultChecked>
+			<Root class={style.chip} disabled defaultChecked>
 				Locked
 			</Root>
-			<Root class={`${baseClass} ${disabledClass}`} disabled>
+			<Root class={style.chip} disabled>
 				Read-only
-				<Delete class={deleteButtonClass}>✕</Delete>
+				<Delete class={style.delete}>✕</Delete>
 			</Root>
 		</div>
 	),
@@ -256,12 +244,12 @@ export const Disabled = meta.story({
 export const WithDecorators = meta.story({
 	name: "With Decorators",
 	render: () => (
-		<div class="flex gap-2 font-sans">
-			<Root class={baseClass}>
+		<div class={style.row}>
+			<Root class={style.chip}>
 				<span aria-hidden="true">●</span>
 				Online
 			</Root>
-			<Root class={chipClass} defaultChecked>
+			<Root class={style.chip} defaultChecked>
 				<span aria-hidden="true">★</span>
 				Favorite
 			</Root>
