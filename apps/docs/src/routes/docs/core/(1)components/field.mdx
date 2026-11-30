@@ -12,6 +12,7 @@ status: new
 
 import {
 	BasicExample,
+	ConstraintMessagesExample,
 	CustomControlExample,
 	DescriptionExample,
 	ErrorMessageExample,
@@ -49,6 +50,7 @@ The field consists of:
 - **Field.Control:** The control of the field, a native `<input>` by default.
 - **Field.Description:** The description that gives the user more information on the field.
 - **Field.ErrorMessage:** The error message that gives the user information about how to fix a validation error on the field.
+- **Field.Validity:** An optional render function that receives the native validity of the field.
 
 ```tsx
 <Field>
@@ -143,6 +145,40 @@ The `name` prop on `Field` is set on the control, so its value is submitted with
 
 :::
 
+### Native constraint messages
+
+Give `Field.ErrorMessage` a `match` prop to show it only when one native constraint fails: `"valueMissing"`, `"typeMismatch"`, `"patternMismatch"`, `"tooShort"`, `"tooLong"`, `"rangeUnderflow"`, `"rangeOverflow"`, `"stepMismatch"` or `"badInput"`. Without children it renders the browser's localized message.
+
+`match` can also be a function `(value, formData) => boolean`, a custom constraint: while it returns `true` the control is invalid and the form can't be submitted. It runs again whenever a control of the same form changes, so it can compare fields through `formData` (a password confirmation, for example). It needs children, since the browser has no message for it; a plain `Field.ErrorMessage` and the form's errors don't list it.
+
+The messages show once the field has been validated, that is after the control's `invalid` event (a form submission or `checkValidity()`), and follow the user's edits afterwards. Every shown message is added to the control's `aria-describedby`. Resetting the form hides them again. Inside a [Form](/docs/core/components/form), a failed submission suppresses the browser's validation bubble and moves focus to the first invalid control. Your own `checkValidity()` or `reportValidity()` calls don't move focus or call `onInvalid`.
+
+:::preview
+
+<ConstraintMessagesExample />
+
+---
+
+```tsx file="../../../../examples/field.tsx#L87-L115"
+
+```
+
+:::
+
+`Field.Validity` renders the validity of the field with a function, for custom displays:
+
+```tsx
+<Field.Validity>
+	{(state) => (
+		<Show when={state.validity?.valueMissing}>
+			<span>{state.validationMessage}</span>
+		</Show>
+	)}
+</Field.Validity>
+```
+
+A Field without a `match` message or `Field.Validity`, outside a Form, keeps its `validationState` prop as the only source of its state.
+
 ## API Reference
 
 ### Field
@@ -172,7 +208,16 @@ The `name` prop on `Field` is set on the control, so its value is submitted with
 
 | Prop       | Description                                                                                                                             |
 | :--------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
+| match      | `ValidityMatcher \| (value: string, formData: FormData \| undefined) => boolean` <br/> Shows the message only when this constraint fails. A function is a custom constraint. |
 | forceMount | `boolean` <br/> Used to force mounting when more control is needed. Useful when controlling animation with SolidJS animation libraries. |
+
+Without children, a message with a built-in `match` renders the browser's message, and a message without `match` renders the errors a [Form](/docs/core/components/form) assigned to the field.
+
+### Field.Validity
+
+| Prop     | Description                                                                                                                                                                                                 |
+| :------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| children | `(state: FieldValidityState) => JSX.Element` <br/> Renders the state: `validity` (the native flags, `undefined` until validated), `validationMessage`, `errors` (from a Form) and `validationState`. |
 
 ## Rendered elements
 
@@ -183,3 +228,4 @@ The `name` prop on `Field` is set on the control, so its value is submitted with
 | `Field.Control`      | `input`                  |
 | `Field.Description`  | `div`                    |
 | `Field.ErrorMessage` | `div`                    |
+| `Field.Validity`     | none                     |
