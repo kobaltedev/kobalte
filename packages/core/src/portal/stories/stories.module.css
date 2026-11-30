@@ -15,6 +15,7 @@
 }
 
 .floating {
+	font-family: sans-serif;
 	position: fixed;
 	bottom: 16px;
 	right: 16px;
@@ -22,4 +23,30 @@
 	border-radius: 8px;
 	background-color: hsl(200 98% 39%);
 	color: white;
+}
+
+.wrapper button {
+	appearance: none;
+	display: inline-flex;
+	justify-content: center;
+	align-items: center;
+	height: 36px;
+	padding: 0 14px;
+	border-radius: 6px;
+	border: 1px solid hsl(240 6% 90%);
+	background-color: white;
+	color: hsl(240 6% 10%);
+	font-size: 14px;
+	font-weight: 500;
+	cursor: pointer;
+	outline: none;
+}
+
+.wrapper button:hover {
+	background-color: hsl(240 5% 96%);
+}
+
+.wrapper button:focus-visible {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: 2px;
 }
