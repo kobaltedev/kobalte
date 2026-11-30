@@ -1,5 +1,5 @@
 import type { ValidComponent } from "@solidjs/web";
-import { merge, omit, type Ref } from "solid-js";
+import { merge, omit, type Ref, untrack, useContext } from "solid-js";
 
 import {
 	createFormControlField,
@@ -12,6 +12,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { FieldValidityContext } from "./field-context.tsx";
 
 export interface FieldControlOptions {}
 
@@ -48,6 +49,7 @@ export function FieldControl<T extends ValidComponent = "input">(
 	props: PolymorphicProps<T, FieldControlProps<T>>,
 ) {
 	const formControlContext = useFormControlContext();
+	const fieldValidityContext = useContext(FieldValidityContext);
 
 	const defaultId = formControlContext.generateId("input");
 
@@ -66,7 +68,10 @@ export function FieldControl<T extends ValidComponent = "input">(
 		<Polymorphic<FieldControlRenderProps>
 			as="input"
 			id={fieldProps.id()}
-			ref={mergedProps.ref}
+			ref={[
+				(el: HTMLElement) => fieldValidityContext?.setControlRef(el),
+				untrack(() => mergedProps.ref),
+			]}
 			name={formControlContext.name()}
 			required={formControlContext.isRequired()}
 			disabled={formControlContext.isDisabled()}

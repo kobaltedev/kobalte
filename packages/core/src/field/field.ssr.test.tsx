@@ -77,4 +77,24 @@ describe("Field (SSR)", () => {
 		);
 		expect(attr(html, "aria-invalid")).toEqual([]);
 	});
+
+	it("does not render match messages or validity before validation", () => {
+		const html = renderToString(() => (
+			<Field.Root required>
+				<Field.Control />
+				<Field.ErrorMessage match="valueMissing">Required.</Field.ErrorMessage>
+				<Field.ErrorMessage match={(value) => value === ""}>
+					Empty.
+				</Field.ErrorMessage>
+				<Field.Validity>
+					{(state) => <span>{String(state.validity)}</span>}
+				</Field.Validity>
+			</Field.Root>
+		));
+
+		expect(html).not.toContain("Required.");
+		expect(html).not.toContain("Empty.");
+		expect(html).toContain("undefined");
+		expect(attr(html, "aria-invalid")).toEqual([]);
+	});
 });

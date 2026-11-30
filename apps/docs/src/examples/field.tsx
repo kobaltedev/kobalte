@@ -83,3 +83,33 @@ export function HTMLFormExample() {
 		</form>
 	);
 }
+
+export function ConstraintMessagesExample() {
+	return (
+		<form class={style.field} onSubmit={(e) => e.preventDefault()}>
+			<Field class={style.field} name="username" required>
+				<Field.Label class={style.field__label}>Username</Field.Label>
+				<Field.Control class={style.field__control} minlength={3} />
+				<Field.ErrorMessage
+					class={style["field__error-message"]}
+					match="valueMissing"
+				/>
+				<Field.ErrorMessage
+					class={style["field__error-message"]}
+					match="tooShort"
+				>
+					Use at least 3 characters.
+				</Field.ErrorMessage>
+				<Field.ErrorMessage
+					class={style["field__error-message"]}
+					match={(value) => value === "admin"}
+				>
+					This username is reserved.
+				</Field.ErrorMessage>
+			</Field>
+			<div>
+				<button type="submit">Submit</button>
+			</div>
+		</form>
+	);
+}
