@@ -1,0 +1,95 @@
+.row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	font-family: sans-serif;
+}
+
+.column {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 8px;
+	font-family: sans-serif;
+}
+
+.hint {
+	margin: 0;
+	font-size: 14px;
+	color: hsl(240 4% 46%);
+}
+
+.chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 4px 12px;
+	border-radius: 9999px;
+	background-color: hsl(240 5% 96%);
+	color: hsl(240 5% 26%);
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 20px;
+	user-select: none;
+	outline: none;
+	transition: background-color 150ms;
+}
+
+.chip[data-clickable] {
+	cursor: pointer;
+}
+
+.chip[data-clickable]:hover {
+	background-color: hsl(240 5% 90%);
+}
+
+.chip:focus-visible,
+.chip:has(:focus-visible:not(button)) {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: 2px;
+}
+
+.chip[data-checked] {
+	background-color: hsl(200 98% 39%);
+	color: white;
+}
+
+.chip[data-checked]:hover {
+	background-color: hsl(201 96% 32%);
+}
+
+.chip[data-disabled] {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.delete {
+	appearance: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+	padding: 0;
+	border: none;
+	border-radius: 9999px;
+	background: transparent;
+	color: inherit;
+	font-size: 10px;
+	cursor: pointer;
+}
+
+.delete:hover {
+	background-color: hsl(240 5% 84% / 0.8);
+}
+
+.delete:focus-visible {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: 1px;
+}
+
+.delete:disabled {
+	cursor: not-allowed;
+	background: transparent;
+}
