@@ -22,6 +22,79 @@ function Slider(props: ColorSlider.ColorSliderRootProps) {
 
 const inputValue = (el: HTMLElement) => (el as HTMLInputElement).value;
 
+// jsdom does not implement pointer capture.
+function stubPointerCapture() {
+	const captured = new Set<number>();
+	const proto = HTMLElement.prototype as any;
+	const original = {
+		set: proto.setPointerCapture,
+		has: proto.hasPointerCapture,
+		release: proto.releasePointerCapture,
+	};
+	beforeEach(() => {
+		captured.clear();
+		proto.setPointerCapture = (id: number) => captured.add(id);
+		proto.hasPointerCapture = (id: number) => captured.has(id);
+		proto.releasePointerCapture = (id: number) => captured.delete(id);
+	});
+	afterEach(() => {
+		proto.setPointerCapture = original.set;
+		proto.hasPointerCapture = original.has;
+		proto.releasePointerCapture = original.release;
+	});
+}
+
+describe("ColorSlider dragging", () => {
+	stubPointerCapture();
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("moves the thumb when dragged", () => {
+		const onChange = vi.fn();
+		const onChangeEnd = vi.fn();
+		const { getByTestId } = render(() => (
+			<Slider
+				channel="hue"
+				defaultValue={parseColor("hsl(0, 100%, 50%)")}
+				onChange={onChange}
+				onChangeEnd={onChangeEnd}
+			/>
+		));
+		flush();
+
+		vi.spyOn(getByTestId("track"), "getBoundingClientRect").mockReturnValue({
+			width: 360,
+			height: 10,
+			top: 0,
+			left: 0,
+			right: 360,
+			bottom: 10,
+		} as DOMRect);
+
+		const thumb = getByTestId("thumb");
+		fireEvent.pointerDown(thumb, { pointerId: 1, clientX: 0, clientY: 0 });
+		flush();
+		fireEvent.pointerMove(thumb, { pointerId: 1, clientX: 30, clientY: 0 });
+		flush();
+		fireEvent.pointerMove(thumb, { pointerId: 1, clientX: 60, clientY: 0 });
+		flush();
+
+		expect(thumb).toHaveAttribute("aria-valuenow", "60");
+		expect(onChange).toHaveBeenCalledTimes(2);
+		expect(onChange.mock.calls[1][0].toString("hsl")).toBe("hsl(60 100% 50%)");
+
+		fireEvent.pointerUp(thumb, { pointerId: 1, clientX: 60, clientY: 0 });
+		flush();
+
+		expect(onChangeEnd).toHaveBeenCalledTimes(1);
+		expect(onChangeEnd.mock.calls[0][0].toString("hsl")).toBe(
+			"hsl(60 100% 50%)",
+		);
+	});
+});
+
 describe("ColorSlider (characterization)", () => {
 	afterEach(() => {
 		vi.restoreAllMocks();

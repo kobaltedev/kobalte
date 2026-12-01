@@ -155,6 +155,10 @@ export function ColorSliderRoot<T extends ValidComponent = "div">(
 		);
 	};
 
+	const channelRange = createMemo(() =>
+		color()!.getChannelRange(mergedProps.channel),
+	);
+
 	const getValueLabel = createMemo(() => {
 		if (mergedProps.getValueLabel) {
 			return mergedProps.getValueLabel(color()!);
@@ -200,7 +204,12 @@ export function ColorSliderRoot<T extends ValidComponent = "div">(
 				onChange={onChange}
 				onChangeEnd={onChangeEnd}
 				getValueLabel={getValueLabel}
-				{...color()!.getChannelRange(mergedProps.channel)}
+				// Pass the range as plain props. Spreading
+				// `color().getChannelRange(...)` made the whole slider depend on the
+				// color, so every change recreated it and a drag lost its thumb.
+				minValue={channelRange().minValue}
+				maxValue={channelRange().maxValue}
+				step={channelRange().step}
 				{...others}
 			/>
 		</ColorSliderContext>

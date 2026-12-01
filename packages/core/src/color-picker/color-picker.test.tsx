@@ -238,8 +238,8 @@ describe("ColorPicker", () => {
 
 			expect(onChange).toHaveBeenCalledTimes(1);
 			expect(onChange.mock.calls[0][0].toString("hsb")).toBe("hsb(0 60% 50%)");
-			// The area's own onChange keeps its standalone double call.
-			expect(areaChange).toHaveBeenCalledTimes(2);
+			// The area's own onChange is called once per move, like the picker's.
+			expect(areaChange).toHaveBeenCalledTimes(1);
 			expect(valueText(getByTestId)).toBe(
 				hsb("hsb(0, 60%, 50%)").toString("hex"),
 			);

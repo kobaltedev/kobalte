@@ -170,7 +170,7 @@ describe("ColorArea (characterization)", () => {
 		expect(onChangeEnd).not.toHaveBeenCalled();
 	});
 
-	it("calls onChange twice per drag move (the second call is stale) and never onChangeEnd", () => {
+	it("calls onChange once per drag move and onChangeEnd when the drag ends", () => {
 		const onChange = vi.fn();
 		const onChangeEnd = vi.fn();
 		const { getByTestId } = render(() => (
@@ -208,9 +208,8 @@ describe("ColorArea (characterization)", () => {
 		});
 		flush();
 
-		expect(onChange).toHaveBeenCalledTimes(2);
+		expect(onChange).toHaveBeenCalledTimes(1);
 		expect(onChange.mock.calls[0][0].toString("hsl")).toBe("hsl(36 100% 50%)");
-		expect(onChange.mock.calls[1][0].toString("hsl")).toBe("hsl(0 100% 50%)");
 
 		fireEvent.pointerUp(thumb, {
 			pointerId: 1,
@@ -220,9 +219,49 @@ describe("ColorArea (characterization)", () => {
 		});
 		flush();
 
-		// Known bug: `updateDragging` reads `isDragging()` right after writing
-		// it, sees the pending (old) value, and never reports the end.
-		expect(onChangeEnd).not.toHaveBeenCalled();
+		expect(onChangeEnd).toHaveBeenCalledTimes(1);
+		expect(onChangeEnd.mock.calls[0][0].toString("hsl")).toBe(
+			"hsl(36 100% 50%)",
+		);
+	});
+
+	it("moves a controlled thumb when dragged", () => {
+		const [value, setValue] = createSignal<Color>(hsl("hsl(0, 100%, 50%)"));
+		const { getByTestId } = render(() => (
+			<Area value={value()} onChange={setValue} />
+		));
+		flush();
+
+		vi.spyOn(
+			getByTestId("background"),
+			"getBoundingClientRect",
+		).mockReturnValue({
+			width: 100,
+			height: 100,
+			top: 0,
+			left: 0,
+			right: 100,
+			bottom: 100,
+		} as DOMRect);
+
+		const thumb = getByTestId("thumb");
+		fireEvent.pointerDown(thumb, {
+			pointerId: 1,
+			pointerType: "mouse",
+			clientX: 100,
+			clientY: 50,
+		});
+		flush();
+		fireEvent.pointerMove(thumb, {
+			pointerId: 1,
+			pointerType: "mouse",
+			clientX: 110,
+			clientY: 50,
+		});
+		flush();
+
+		expect(value().toString("hsl")).toBe("hsl(36 100% 50%)");
+		expect(getByTestId("thumb")).toBe(thumb);
 	});
 
 	it("submits the hidden inputs with their names", () => {
