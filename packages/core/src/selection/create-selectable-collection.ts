@@ -75,6 +75,22 @@ interface CreateSelectableCollectionProps {
 }
 
 /**
+ * The focused key as of an event on the collection. When the event's target
+ * is one of its items, that item is focused: its own `onFocus` has made it
+ * the focused key, but Solid 2.0 batches that write, so until the next flush
+ * `focusedKey()` still reads the key from before focus moved (often none).
+ */
+function focusedKeyOf(e: Event, manager: MultipleSelectionManager) {
+	const target = e.target as HTMLElement;
+	const targetKey =
+		target !== e.currentTarget ? target.dataset?.key : undefined;
+
+	return targetKey != null && !manager.isDisabled(targetKey)
+		? targetKey
+		: manager.focusedKey();
+}
+
+/**
  * Handles interactions with selectable collections.
  * @param props Props for the collection.
  * @param ref The ref attached to the element representing the collection.
@@ -166,7 +182,7 @@ export function createSelectableCollection<
 		const delegate = access(mergedProps.keyboardDelegate);
 		const shouldFocusWrap = access(mergedProps.shouldFocusWrap);
 
-		const focusedKey = manager.focusedKey();
+		const focusedKey = focusedKeyOf(e, manager);
 
 		switch (e.key) {
 			case orientation() === "vertical" ? "ArrowDown" : "ArrowRight": {
@@ -384,7 +400,9 @@ export function createSelectableCollection<
 
 		manager.setFocused(true);
 
-		if (manager.focusedKey() == null) {
+		const focusedKey = focusedKeyOf(e, manager);
+
+		if (focusedKey == null) {
 			const navigateToFirstKey = (key: string | undefined) => {
 				if (key == null) {
 					return;
@@ -428,9 +446,7 @@ export function createSelectableCollection<
 				scrollEl.scrollLeft = scrollPos.left;
 
 				// Refocus and scroll the focused item into view if it exists within the scrollable region.
-				const element = scrollEl.querySelector(
-					`[data-key="${manager.focusedKey()}"]`,
-				);
+				const element = scrollEl.querySelector(`[data-key="${focusedKey}"]`);
 
 				if (element) {
 					// This prevents a flash of focus on the first/last element in the collection
