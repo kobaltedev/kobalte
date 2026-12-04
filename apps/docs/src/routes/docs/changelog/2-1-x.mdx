@@ -1,0 +1,23 @@
+---
+title: Changelog v2.1.x
+sidebarTitle: v2.1.x
+---
+
+# {frontmatter.sidebarTitle}
+
+## v2.1.0
+
+**New features**
+
+- [New `CheckboxGroup` component](/docs/core/components/checkbox-group): manages a shared array value for a set of `Checkbox`es, with group label, description and error message, form submission under one name, and an optional select-all parent checkbox.
+- [New `PasswordInput` component](/docs/core/components/password-input): a text field with a show/hide password toggle.
+- [New `ColorPicker` component](/docs/core/components/color-picker): shares one color between the color components inside it, in a popover or inline, with display formats, an eye dropper and form support.
+- [New `ColorSwatchPicker` component](/docs/core/components/color-swatch-picker): a listbox of color swatches with two-dimensional keyboard navigation.
+- New `createRovingCollection` and `createTreeCollection` primitives.
+
+**Bug fixes**
+
+- `FileField` now reads its disabled state from the form control context.
+- `DateField` no longer clears the other segments when one segment is cleared.
+- `TimeField` shows midnight and noon correctly with a 12-hour cycle, and pads minutes and seconds.
+- Dragging works again in `Slider`, `ColorSlider` and `ColorArea` when they are controlled, and `onChangeEnd` fires when a drag ends.
