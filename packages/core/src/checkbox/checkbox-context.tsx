@@ -10,6 +10,8 @@ export interface CheckboxContextValue {
 	dataset: Accessor<CheckboxDataSet>;
 	checked: Accessor<boolean>;
 	indeterminate: Accessor<boolean>;
+	/** Whether the checkbox is the "select all" checkbox of a `CheckboxGroup`. */
+	isParent: Accessor<boolean>;
 	inputRef: Accessor<HTMLInputElement | undefined>;
 	generateId: (part: string) => string;
 	toggle: () => void;

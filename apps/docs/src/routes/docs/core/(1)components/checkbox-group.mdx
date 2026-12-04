@@ -1,0 +1,269 @@
+---
+title: Checkbox Group
+badges:
+  - icon: npm
+    label: "Since v2.1.0"
+  - label: "@kobalte/core/checkbox-group"
+  - icon: source
+    label: "Source"
+    url: "https://github.com/kobaltedev/kobalte/tree/main/packages/core/src/checkbox-group"
+  - icon: aria
+    label: "Checkbox"
+    url: "https://www.w3.org/WAI/ARIA/apg/patterns/checkbox/"
+status: new
+---
+
+import {
+	BasicExample,
+	ControlledExample,
+	ErrorMessageExample,
+	HTMLFormExample,
+	SelectAllExample,
+} from "../../../../examples/checkbox-group";
+
+# Checkbox Group
+
+A set of checkboxes that share one value: the list of the checked checkboxes' values.
+
+## Import
+
+```ts
+import { CheckboxGroup } from "@kobalte/core/checkbox-group";
+// or
+import { Root, Label, Description, ErrorMessage } from "@kobalte/core/checkbox-group";
+```
+
+The checkboxes themselves are regular [Checkbox](/docs/core/components/checkbox) components.
+
+## Features
+
+- Manages the checked values of every `Checkbox` inside it, controlled or uncontrolled.
+- Submits every checked value under the group `name` with its owning form.
+- Passes its `disabled`, `readOnly` and `validationState` down to every checkbox.
+- Optional "select all" parent checkbox, which is indeterminate while only some values are checked.
+- Syncs with form reset events.
+- Labeling support for assistive technology, with description and error message help text.
+
+## Anatomy
+
+The checkbox group consists of:
+
+- **CheckboxGroup:** The root container, rendered with `role="group"`.
+- **CheckboxGroup.Label:** The label that gives the user information on the checkbox group.
+- **CheckboxGroup.Description:** The description that gives the user more information on the checkbox group.
+- **CheckboxGroup.ErrorMessage:** The error message that gives the user information about how to fix a validation error on the checkbox group.
+- **Checkbox:** Any number of checkboxes, each with a `value`. See [Checkbox](/docs/core/components/checkbox) for its parts.
+
+```tsx
+<CheckboxGroup>
+	<CheckboxGroup.Label />
+	<Checkbox parent>...</Checkbox>
+	<Checkbox value="a">...</Checkbox>
+	<Checkbox value="b">...</Checkbox>
+	<CheckboxGroup.Description />
+	<CheckboxGroup.ErrorMessage />
+</CheckboxGroup>
+```
+
+## Example
+
+:::preview
+
+<BasicExample />
+
+---
+
+```tsx title="index.tsx" tab file="../../../../examples/checkbox-group.tsx"
+
+```
+
+```css title="style.css" tab file="../../../../examples/checkbox-group.module.css"
+
+```
+
+:::
+
+## Usage
+
+### Default value
+
+An initial, uncontrolled value can be provided using the `defaultValue` prop. Every checkbox inside a group needs a `value`; its own `checked` and `defaultChecked` props are ignored.
+
+```tsx
+<CheckboxGroup defaultValue={["cheese"]}>
+	<Checkbox value="cheese">...</Checkbox>
+	<Checkbox value="mushrooms">...</Checkbox>
+</CheckboxGroup>
+```
+
+### Controlled value
+
+The `value` prop can be used to make the checked values controlled. The `onChange` event is fired when the user checks or unchecks a checkbox, and receives the new list of values.
+
+:::preview
+
+<ControlledExample />
+
+---
+
+```tsx {4,8}
+import { createSignal } from "solid-js";
+
+function ControlledExample() {
+	const [value, setValue] = createSignal(["mushrooms"]);
+
+	return (
+		<>
+			<CheckboxGroup value={value()} onChange={setValue}>
+				...
+			</CheckboxGroup>
+			<p>Your toppings: {value().join(", ") || "none"}.</p>
+		</>
+	);
+}
+```
+
+:::
+
+### Select all
+
+A `Checkbox` with the `parent` prop checks or unchecks every value listed in the group's `allValues` prop. It is checked when all of them are checked, and indeterminate when only some are. Values that are not in `allValues` are left alone. The parent checkbox has no `name`, so it is never submitted with the form.
+
+:::preview
+
+<SelectAllExample />
+
+---
+
+```tsx {1,2,4}
+<CheckboxGroup allValues={["cheese", "mushrooms", "olives"]}>
+	<Checkbox parent>
+		{(state) => (
+			<>
+				<Checkbox.Input />
+				<Checkbox.Control>
+					<Checkbox.Indicator>{state.indeterminate() ? <MinusIcon /> : <CheckIcon />}</Checkbox.Indicator>
+				</Checkbox.Control>
+				<Checkbox.Label>Select all</Checkbox.Label>
+			</>
+		)}
+	</Checkbox>
+	<Checkbox value="cheese">...</Checkbox>
+	<Checkbox value="mushrooms">...</Checkbox>
+	<Checkbox value="olives">...</Checkbox>
+</CheckboxGroup>
+```
+
+:::
+
+### Error message
+
+The `CheckboxGroup.ErrorMessage` component can be used to help the user fix a validation error. It should be combined with the `validationState` prop, which is also applied to every checkbox in the group.
+
+:::preview
+
+<ErrorMessageExample />
+
+---
+
+```tsx {7,10}
+function ErrorMessageExample() {
+	const [value, setValue] = createSignal<string[]>([]);
+
+	return (
+		<CheckboxGroup
+			value={value()}
+			onChange={setValue}
+			validationState={value().length === 0 ? "invalid" : "valid"}
+		>
+			...
+			<CheckboxGroup.ErrorMessage>Pick at least one topping.</CheckboxGroup.ErrorMessage>
+		</CheckboxGroup>
+	);
+}
+```
+
+:::
+
+### HTML forms
+
+Each checked checkbox submits its `value` under the group's `name`, so the form data holds one entry per checked value. Resetting the form restores `defaultValue`.
+
+:::preview
+
+<HTMLFormExample />
+
+---
+
+```tsx {2}
+<form onSubmit={onSubmit}>
+	<CheckboxGroup name="toppings" defaultValue={["olives"]}>
+		...
+	</CheckboxGroup>
+	<button type="reset">Reset</button>
+	<button type="submit">Submit</button>
+</form>
+```
+
+:::
+
+## API Reference
+
+### CheckboxGroup
+
+`CheckboxGroup` is equivalent to the `Root` import from `@kobalte/core/checkbox-group`.
+
+| Prop            | Description                                                                                                                                                 |
+| :-------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| value           | `string[]` <br/> The controlled values of the checked checkboxes.                                                                                           |
+| defaultValue    | `string[]` <br/> The values of the checkboxes that should be checked when initially rendered. Useful when you do not need to control the state.             |
+| onChange        | `(value: string[]) => void` <br/> Event handler called when the checked values change.                                                                      |
+| allValues       | `string[]` <br/> Every value a "select all" `Checkbox` (with the `parent` prop) controls. Required for the parent checkbox to work.                         |
+| name            | `string` <br/> The name every checked checkbox submits its value under with its owning form.                                                                |
+| validationState | `'valid' \| 'invalid'` <br/> Whether the checkbox group should display its "valid" or "invalid" visual styling. Applied to every checkbox.                  |
+| required        | `boolean` <br/> Whether the user must check at least one checkbox. Presentational only (`data-required`): it is not passed to the native inputs.           |
+| disabled        | `boolean` <br/> Whether every checkbox in the group is disabled.                                                                                            |
+| readOnly        | `boolean` <br/> Whether every checkbox in the group can be focused but not changed by the user.                                                             |
+
+| Data attribute | Description                                                                     |
+| :------------- | :------------------------------------------------------------------------------ |
+| data-valid     | Present when the checkbox group is valid according to the validation rules.     |
+| data-invalid   | Present when the checkbox group is invalid according to the validation rules.   |
+| data-required  | Present when the checkbox group is required.                                    |
+| data-disabled  | Present when the checkbox group is disabled.                                    |
+| data-readonly  | Present when the checkbox group is read only.                                   |
+
+`CheckboxGroup.Label`, `CheckboxGroup.Description` and `CheckboxGroup.ErrorMessage` share the same data-attributes.
+
+### Checkbox (inside a group)
+
+| Prop   | Description                                                                                                                                                  |
+| :----- | :----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| value  | `string` <br/> The value added to the group's value when the checkbox is checked. Required inside a group.                                                   |
+| parent | `boolean` <br/> Whether the checkbox is the group's "select all" checkbox. Its state is derived from `allValues`, and it is not submitted with the form.     |
+
+A checkbox's own `disabled`, `readOnly` and `validationState` props are combined with the group's.
+
+### CheckboxGroup.ErrorMessage
+
+| Prop       | Description                                                                                                                             |
+| :--------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
+| forceMount | `boolean` <br/> Used to force mounting when more control is needed. Useful when controlling animation with SolidJS animation libraries. |
+
+## Rendered elements
+
+| Component                    | Default rendered element |
+| :--------------------------- | :----------------------- |
+| `CheckboxGroup`              | `div`                    |
+| `CheckboxGroup.Label`        | `span`                   |
+| `CheckboxGroup.Description`  | `div`                    |
+| `CheckboxGroup.ErrorMessage` | `div`                    |
+
+## Accessibility
+
+### Keyboard Interactions
+
+| Key              | Description                                  |
+| :--------------- | :------------------------------------------- |
+| <kbd>Tab</kbd>   | Moves focus to the next checkbox.            |
+| <kbd>Space</kbd> | Toggles the focused checkbox on and off.     |
