@@ -52,6 +52,79 @@ describe("TextField", () => {
 		expect(input.value).toBe("cat");
 	});
 
+	it.each([
+		["number", "spinbutton", "5", "56"],
+		["email", "textbox", "a@b.com", "ab@b.com"],
+	])("syncs a controlled %s input", (type, role, value, editedValue) => {
+		const [count, setCount] = createSignal(0);
+		const { getByRole } = render(() => (
+			<>
+				<TextField.Root value={value}>
+					<TextField.Input type={type} />
+				</TextField.Root>
+				<output>{count()}</output>
+			</>
+		));
+
+		const input = getByRole(role) as HTMLInputElement;
+		const status = getByRole("status");
+		expect(input.value).toBe(value);
+		expect(input.selectionStart).toBeNull();
+		expect(status).toHaveTextContent("0");
+
+		fireEvent.input(input, { target: { value: editedValue } });
+		flush();
+		expect(input.value).toBe(value);
+
+		setCount(1);
+		flush();
+		expect(status).toHaveTextContent("1");
+	});
+
+	it("keeps reactivity running when a controlled number input sanitizes its value", () => {
+		const [value, setValue] = createSignal("5");
+		const [count, setCount] = createSignal(0);
+		const { getByRole } = render(() => (
+			<>
+				<TextField.Root value={value()}>
+					<TextField.Input type="number" />
+				</TextField.Root>
+				<output>{count()}</output>
+			</>
+		));
+
+		const input = getByRole("spinbutton") as HTMLInputElement;
+		const status = getByRole("status");
+		expect(input.value).toBe("5");
+		expect(status).toHaveTextContent("0");
+
+		setValue("12abc");
+		flush();
+		expect(input.value).toBe("");
+
+		setCount(1);
+		flush();
+		expect(status).toHaveTextContent("1");
+	});
+
+	it("restores the caret when a controlled text input rejects an edit", () => {
+		const { getByRole } = render(() => (
+			<TextField.Root value="cat">
+				<TextField.Input />
+			</TextField.Root>
+		));
+
+		const input = getByRole("textbox") as HTMLInputElement;
+		input.value = "cxt";
+		input.setSelectionRange(2, 2);
+		fireEvent.input(input);
+		flush();
+
+		expect(input.value).toBe("cat");
+		expect(input.selectionStart).toBe(2);
+		expect(input.selectionEnd).toBe(2);
+	});
+
 	it("name can be controlled", async () => {
 		const { getByRole } = render(() => (
 			<TextField.Root name="favorite-pet">
