@@ -168,11 +168,13 @@ export function TextFieldRoot<T extends ValidComponent = "div">(
 
 			input.value = nextText;
 
-			const position = Math.min(
-				caretPosition ?? nextText.length,
-				nextText.length,
-			);
-			input.setSelectionRange?.(position, position);
+			if (typeof input.selectionStart === "number") {
+				const position = Math.min(
+					caretPosition ?? nextText.length,
+					nextText.length,
+				);
+				input.setSelectionRange?.(position, position);
+			}
 		},
 	);
 
