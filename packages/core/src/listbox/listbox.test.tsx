@@ -119,6 +119,25 @@ describe("Listbox", () => {
 		expect(document.activeElement).toBe(options[0]);
 	});
 
+	it("keeps focus on an option that is focused directly while the listbox is not focused", async () => {
+		const { getAllByRole } = render(() => (
+			<Listbox.Root
+				options={DATA_SOURCE}
+				renderItem={(item) => (
+					<Listbox.Item item={item}>{item.rawValue.label}</Listbox.Item>
+				)}
+			/>
+		));
+
+		const options = getAllByRole("option");
+
+		options[2].focus();
+		await Promise.resolve();
+
+		expect(document.activeElement).toBe(options[2]);
+		expect(options[2]).toHaveAttribute("tabindex", "0");
+	});
+
 	describe("option mapping", () => {
 		const CUSTOM_DATA_SOURCE = [
 			{
