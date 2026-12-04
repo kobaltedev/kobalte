@@ -13,6 +13,19 @@ sidebarTitle: v2.1.x
 - [New `PasswordInput` component](/docs/core/components/password-input): a text field with a show/hide password toggle.
 - [New `ColorPicker` component](/docs/core/components/color-picker): shares one color between the color components inside it, in a popover or inline, with display formats, an eye dropper and form support.
 - [New `ColorSwatchPicker` component](/docs/core/components/color-swatch-picker): a listbox of color swatches with two-dimensional keyboard navigation.
+- [New `TreeView` component](/docs/core/components/tree-view): hierarchical expand/collapse with single or multiple selection, checkboxes with indeterminate parents, lazy loading and the full WAI-ARIA tree keyboard model. Backed by a new reusable `createTreeCollection` primitive.
+- [New `DateRangeField`](/docs/core/components/date-range-field) and [`TimeRangeField`](/docs/core/components/time-range-field) components: segmented, typed start and end inputs with range validation and form support.
+- [New `Form` component](/docs/core/components/form): distributes server errors to Kobalte form controls by name, supports native or ARIA validation behaviour, and focuses the first invalid control on submit. `Field.ErrorMessage` gains a `match` prop for native constraint messages.
+- [New `TagsInput` component](/docs/core/components/tags-input): turns typed or pasted entries into editable, removable tags, with delimiters, max, validation, duplicate handling, form submission and screen reader announcements.
+- [New `Chip` component](/docs/core/components/chip): static, clickable or checkable chips, and `Chip.Group` with single or multiple selection. Built on `Badge`, `Button`, `Checkbox`, `CheckboxGroup` and `RadioGroup`.
+- [New `Command` component](/docs/core/components/command): a command palette with filtering, groups, keyboard navigation and a `Command.Dialog` variant.
+- [`Combobox.ControlItem`](/docs/core/components/combobox): opt-in keyboard navigation between selected-value chips in a multiple combobox, plus `Combobox.HiddenInputs`.
+- [New `Toolbar` component](/docs/core/components/toolbar): groups buttons and links with a single tab stop and arrow-key navigation.
+- [New `Field`](/docs/core/components/field) and [`Fieldset`](/docs/core/components/fieldset) components. Kobalte form controls nested in a disabled `Fieldset` are disabled too.
+- [New `Clipboard` component](/docs/core/components/clipboard): copies a value to the clipboard and shows copied feedback.
+- [New `Editable` component](/docs/core/components/editable): click-to-edit inline text.
+- [Circular `Progress`](/docs/core/components/progress): new `Circle`, `CircleTrack` and `CircleRange` parts.
+- New utility components: [`VisuallyHidden`](/docs/core/components/visually-hidden), [`FocusScope`](/docs/core/components/focus-scope) and [`Presence`](/docs/core/components/presence).
 - New `createRovingCollection` and `createTreeCollection` primitives.
 
 **Bug fixes**
