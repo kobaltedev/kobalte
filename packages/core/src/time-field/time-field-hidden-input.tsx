@@ -31,10 +31,10 @@ const parseTime = (value: string) => {
 	const [time, period] = value.split(" ");
 	const [hours, minutes, seconds] = time.split(":");
 
+	const hour = Number.parseInt(hours, 10);
+	// A 12-hour time: "12 AM" is midnight and "12 PM" is noon.
 	const parsedHours =
-		period === "PM"
-			? Number.parseInt(hours, 10) + 12
-			: Number.parseInt(hours, 10);
+		period === "PM" ? (hour % 12) + 12 : period === "AM" ? hour % 12 : hour;
 	const parsedMinutes = Number.parseInt(minutes, 10);
 	const parsedSeconds = Number.parseInt(seconds, 10);
 
