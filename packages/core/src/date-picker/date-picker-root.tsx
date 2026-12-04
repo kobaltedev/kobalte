@@ -397,7 +397,8 @@ export function DatePickerRoot<T extends ValidComponent = "div">(
 		placeholderValue: () => mergedProps.placeholderValue,
 		locale,
 		ariaDescribedBy,
-		validationState,
+		// A `Form` error overrides the local state through the form control.
+		validationState: formControlContext.validationState,
 		value,
 		formattedValue,
 		isDateUnavailable: (date) => mergedProps.isDateUnavailable?.(date) ?? false,
@@ -413,7 +414,11 @@ export function DatePickerRoot<T extends ValidComponent = "div">(
 						as="div"
 						role="group"
 						id={mergedProps.id}
-						aria-invalid={validationState() === "invalid" ? "true" : undefined}
+						aria-invalid={
+							formControlContext.validationState() === "invalid"
+								? "true"
+								: undefined
+						}
 						aria-required={formControlContext.isRequired() ? "true" : undefined}
 						aria-disabled={formControlContext.isDisabled() ? "true" : undefined}
 						aria-readonly={formControlContext.isReadOnly() ? "true" : undefined}
