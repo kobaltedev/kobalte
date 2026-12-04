@@ -13,6 +13,9 @@ export interface ProgressContextValue
 	extends Omit<MeterContextValue, "dataset" | "meterFillWidth"> {
 	dataset: Accessor<ProgressDataSet>;
 	progressFillWidth: Accessor<string | undefined>;
+	minValue: Accessor<number>;
+	maxValue: Accessor<number>;
+	indeterminate: Accessor<boolean>;
 }
 
 export const ProgressContext = createContext<ProgressContextValue>();

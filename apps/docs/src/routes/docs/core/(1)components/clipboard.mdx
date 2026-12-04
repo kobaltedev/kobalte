@@ -1,0 +1,200 @@
+---
+title: Clipboard
+badges:
+  - icon: npm
+    label: "Since v2.1.0"
+  - label: "@kobalte/core/clipboard"
+  - icon: source
+    label: "Source"
+    url: "https://github.com/kobaltedev/kobalte/tree/main/packages/core/src/clipboard"
+status: new
+---
+
+import { BasicExample, IconOnlyExample, StatusChangeExample } from "../../../../examples/clipboard";
+
+# Clipboard
+
+Copies a value to the user's clipboard and shows a temporary "copied" state.
+
+## Import
+
+```ts
+import { Clipboard } from "@kobalte/core/clipboard";
+// or
+import { Root, Trigger, Indicator, ValueText } from "@kobalte/core/clipboard";
+```
+
+## Features
+
+- Uses the async Clipboard API (`navigator.clipboard.writeText`), and falls back to `document.execCommand("copy")` when it is unavailable.
+- Announces a successful copy to screen readers through a polite live region.
+- Exposes a `data-copied` attribute on every part while the copied state lasts, then resets after `timeout`.
+- Touches browser APIs only when copying, so it is safe to server-render.
+
+## Anatomy
+
+The clipboard consists of:
+
+- **Clipboard:** Contains all the parts of a clipboard and holds the value to copy.
+- **Clipboard.Trigger:** The button that copies the value.
+- **Clipboard.Indicator:** Renders its children while copied, and `fallback` otherwise.
+- **Clipboard.ValueText:** Displays the value that will be copied.
+
+```tsx
+<Clipboard>
+	<Clipboard.ValueText />
+	<Clipboard.Trigger>
+		<Clipboard.Indicator />
+	</Clipboard.Trigger>
+</Clipboard>
+```
+
+## Example
+
+:::preview
+
+<BasicExample />
+
+---
+
+```tsx title="index.tsx" tab file="../../../../examples/clipboard.tsx#L6-L15"
+
+```
+
+```css title="style.css" tab file="../../../../examples/clipboard.module.css"
+
+```
+
+:::
+
+## Usage
+
+### Icon-only trigger
+
+When the trigger only contains icons, give it an accessible name with `aria-label`. `Clipboard.Indicator` swaps the icons while the value is copied.
+
+:::preview
+
+<IconOnlyExample />
+
+---
+
+```tsx
+import { Clipboard } from "@kobalte/core/clipboard";
+
+function App() {
+	return (
+		<Clipboard value="https://kobalte.dev">
+			<Clipboard.ValueText />
+			<Clipboard.Trigger aria-label="Copy link">
+				<Clipboard.Indicator fallback={<CopyIcon />}>
+					<CheckIcon />
+				</Clipboard.Indicator>
+			</Clipboard.Trigger>
+		</Clipboard>
+	);
+}
+```
+
+:::
+
+### Status and errors
+
+`onStatusChange` is called with `true` after a successful copy and with `false` once `timeout` has elapsed. `onCopyError` receives the error when the copy fails, for example when the browser denies clipboard access.
+
+:::preview
+
+<StatusChangeExample />
+
+---
+
+```tsx
+import { Clipboard } from "@kobalte/core/clipboard";
+import { createSignal } from "solid-js";
+
+function App() {
+	const [status, setStatus] = createSignal("idle");
+
+	return (
+		<>
+			<Clipboard
+				value="Hello from Kobalte"
+				timeout={1500}
+				onStatusChange={copied => setStatus(copied ? "copied" : "idle")}
+				onCopyError={() => setStatus("error")}
+			>
+				<Clipboard.ValueText />
+				<Clipboard.Trigger>Copy</Clipboard.Trigger>
+			</Clipboard>
+			<p>Status: {status()}</p>
+		</>
+	);
+}
+```
+
+:::
+
+### Copying programmatically
+
+`useClipboardContext` gives custom parts access to `copy()` and the `copied()` state.
+
+```tsx
+import { Clipboard, useClipboardContext } from "@kobalte/core/clipboard";
+
+function CopyStatus() {
+	const context = useClipboardContext();
+	return <span>{context.copied() ? "Copied" : "Not copied yet"}</span>;
+}
+```
+
+## API Reference
+
+### Clipboard
+
+`Clipboard` is equivalent to the `Root` import from `@kobalte/core/clipboard`.
+
+| Prop           | Description                                                                                                                                                                   |
+| :------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| value          | `string` <br/> The value to copy to the clipboard.                                                                                                                            |
+| timeout        | `number` <br/> How long (in milliseconds) the copied state lasts before resetting. Defaults to `3000`.                                                                        |
+| onStatusChange | `(copied: boolean) => void` <br/> Event handler called when the copied state changes.                                                                                         |
+| onCopyError    | `(error: unknown) => void` <br/> Event handler called when copying to the clipboard fails.                                                                                    |
+| translations   | [`ClipboardIntlTranslations`](https://github.com/kobaltedev/kobalte/blob/main/packages/core/src/clipboard/clipboard.intl.ts) <br/> Localization strings.                      |
+| id             | `string` <br/> A unique identifier for the component. The id is used to generate id attributes for nested components. If no id prop is provided, a generated id will be used. |
+
+| Data attribute | Description                        |
+| :------------- | :--------------------------------- |
+| data-copied    | Present while the value is copied. |
+
+`Clipboard.Trigger`, `Clipboard.Indicator` and `Clipboard.ValueText` share the same data attributes.
+
+### Clipboard.Indicator
+
+| Prop     | Description                                                             |
+| :------- | :---------------------------------------------------------------------- |
+| children | `JSX.Element` <br/> The content rendered while the value is copied.     |
+| fallback | `JSX.Element` <br/> The content rendered while the value is not copied. |
+
+### Clipboard.ValueText
+
+| Prop     | Description                                                                     |
+| :------- | :------------------------------------------------------------------------------ |
+| children | `JSX.Element` <br/> Custom content to display instead of the clipboard `value`. |
+
+## Rendered elements
+
+| Component             | Default rendered element |
+| :-------------------- | :----------------------- |
+| `Clipboard`           | `div`                    |
+| `Clipboard.Trigger`   | `button`                 |
+| `Clipboard.Indicator` | `span`                   |
+| `Clipboard.ValueText` | `span`                   |
+
+## Accessibility
+
+### Keyboard Interactions
+
+| Key     | Description                                     |
+| :------ | :---------------------------------------------- |
+| `Space` | When focus is on the trigger, copies the value. |
+| `Enter` | When focus is on the trigger, copies the value. |

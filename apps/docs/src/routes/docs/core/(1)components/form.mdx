@@ -1,0 +1,209 @@
+---
+title: Form
+badges:
+  - icon: npm
+    label: "Since v2.1.0"
+  - label: "@kobalte/core/form"
+  - icon: source
+    label: "Source"
+    url: "https://github.com/kobaltedev/kobalte/tree/main/packages/core/src/form"
+status: new
+---
+
+import {
+	AriaExample,
+	BasicExample,
+	FieldMatchExample,
+	ServerErrorsExample,
+} from "../../../../examples/form";
+
+# Form
+
+A native `<form>` that shows server errors on every Kobalte form control by `name`, runs constraint validation and moves focus to the first invalid control when a submission fails.
+
+## Import
+
+```ts
+import { Form } from "@kobalte/core/form";
+// or
+import { Root } from "@kobalte/core/form";
+```
+
+## Features
+
+- Server errors passed to `validationErrors` reach every Kobalte form control (`TextField`, `Select`, `CheckboxGroup`, `Field`, ...) whose `name` matches, and render in its own error message.
+- A control's server error is cleared as soon as the user changes its value. Every error is cleared on reset.
+- Native constraint validation (`required`, `type`, `pattern`, ...) with the browser's localized messages and no validation bubble.
+- `"native"` mode blocks an invalid submission. `"aria"` mode marks the invalid controls and always lets the submission through.
+- Focus moves to the first invalid control, in document order, when a submission fails.
+- Works through `Fieldset`, and with `Field` for native inputs and third-party controls.
+
+## Anatomy
+
+The form consists of:
+
+- **Form:** The `<form>` element. It contains any Kobalte form controls.
+
+```tsx
+<Form>
+	<TextField name="email">
+		<TextField.Input />
+		<TextField.ErrorMessage />
+	</TextField>
+</Form>
+```
+
+## Example
+
+:::preview
+
+<BasicExample />
+
+---
+
+```tsx title="index.tsx" tab file="../../../../examples/form.tsx#L9-L42"
+
+```
+
+```css title="style.css" tab file="../../../../examples/form.module.css"
+
+```
+
+:::
+
+## Usage
+
+### Server errors
+
+Pass the errors your server returned to `validationErrors`, keyed by the `name` of each control. A value can be a string or an array of strings. A control's error message without children renders the messages, its `aria-describedby` references it and the control gets `aria-invalid="true"`.
+
+The prop is read again whenever its identity changes. Form clears an error itself when the user changes the value of its control, when the form is reset and when it is submitted again, and calls `onClearErrors` with the cleared names. You don't have to keep the errors in sync.
+
+In `"native"` mode, a server error also blocks the next submission until the value changes.
+
+:::preview
+
+<ServerErrorsExample />
+
+---
+
+```tsx file="../../../../examples/form.tsx#L46-L88"
+
+```
+
+:::
+
+### Native and aria validation
+
+With the default `validationBehavior="native"`, the browser checks the constraints of every control (`required`, `type="email"`, `minlength`, ...) when the form is submitted. If one fails, the submission is blocked, `onSubmit` isn't called and the browser's message is shown in the control's error message.
+
+With `validationBehavior="aria"`, the form gets `novalidate`: `onSubmit` is called on every submission, and the invalid controls are only marked. After the first failed attempt, the errors follow the user's edits in both modes.
+
+:::preview
+
+<AriaExample />
+
+---
+
+```tsx file="../../../../examples/form.tsx#L90-L121"
+
+```
+
+:::
+
+### Focus
+
+When a submission fails (a submit button, Enter in an input or `requestSubmit()`), `onInvalid` is called once with the merged errors and the control that will receive focus. Focus then moves to the first invalid control in document order: the input of a `TextField`, the trigger of a `Select`, the first checkbox of a `CheckboxGroup`. Call `preventDefault()` on the details to keep focus where it is. Calling `checkValidity()` or `reportValidity()` yourself is not a submission: it doesn't call `onInvalid` or move focus.
+
+```tsx
+<Form
+	onInvalid={(details) => {
+		console.log(details.errors);
+		details.preventDefault();
+	}}
+/>
+```
+
+### Field constraint messages
+
+`Field.ErrorMessage` accepts a `match` prop to show a message for one constraint only. Without children it renders the browser's message. A function is a custom constraint: the control is invalid while it returns `true`. See [Field](/docs/core/components/field#native-constraint-messages).
+
+:::preview
+
+<FieldMatchExample />
+
+---
+
+```tsx file="../../../../examples/form.tsx#L123-L149"
+
+```
+
+:::
+
+### Reading the errors
+
+`useFormContext` returns the state of the nearest form. `useFieldContext().errors()` (and the context of every form control) returns the errors of one control.
+
+```tsx
+import { useFormContext } from "@kobalte/core/form";
+
+function ErrorSummary() {
+	const form = useFormContext();
+
+	return (
+		<Show when={form.isInvalid()}>
+			<button type="button" onClick={() => form.clearErrors()}>
+				Dismiss errors
+			</button>
+		</Show>
+	);
+}
+```
+
+## API Reference
+
+### Form
+
+`Form` is equivalent to the `Root` import from `@kobalte/core/form`.
+
+| Prop               | Description                                                                                                                                                        |
+| :----------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| validationErrors   | `Record<string, string \| string[] \| null \| undefined>` <br/> Server errors keyed by field name. Re-read whenever the object identity changes.                  |
+| validationBehavior | `'native' \| 'aria'` <br/> `"native"` blocks an invalid submission, `"aria"` never does. <br/> Default: `"native"`                                                 |
+| onSubmit           | `(event: SubmitEvent) => void` <br/> Called when the form is submitted. In `"native"` mode only when the browser lets the submission through.                     |
+| onReset            | `(event: Event) => void` <br/> Called when the form is reset, after the errors are cleared.                                                                       |
+| onInvalid          | `(details: FormInvalidDetails) => void` <br/> Called once per failed submission, before focus moves. `details` has `errors`, `target` and `preventDefault()`.     |
+| onClearErrors      | `(names: string[]) => void` <br/> Called with the names whose errors the form cleared: on change, submit, reset or through `clearErrors`.                         |
+
+| Data attribute | Description                         |
+| :------------- | :---------------------------------- |
+| data-invalid   | Present when any error is applied.  |
+
+### useFormContext
+
+| Property           | Description                                                                          |
+| :----------------- | :----------------------------------------------------------------------------------- |
+| validationBehavior | `() => 'native' \| 'aria'` <br/> The validation behavior.                             |
+| errors             | `() => Record<string, string[]>` <br/> The server and native errors, by name.        |
+| serverErrors       | `() => Record<string, string[]>` <br/> The server errors still applied, by name.     |
+| getErrors          | `(name: string) => string[]` <br/> The errors of one name.                           |
+| isInvalid          | `() => boolean` <br/> Whether any error is applied.                                  |
+| clearErrors        | `(names?: string[]) => void` <br/> Clears the errors of `names`, or every error.     |
+
+## Rendered elements
+
+| Component | Default rendered element |
+| :-------- | :----------------------- |
+| `Form`    | `form`                   |
+
+`as` must render a `<form>` element: validation relies on its elements, `FormData` and its submit, reset and invalid events.
+
+## Accessibility
+
+### Keyboard Interactions
+
+Form adds no key handling of its own.
+
+| Key           | Description                                                                                 |
+| :------------ | :------------------------------------------------------------------------------------------ |
+| <kbd>Enter</kbd> | In a single-line input, submits the form. A failed submission moves focus to the first invalid control. |

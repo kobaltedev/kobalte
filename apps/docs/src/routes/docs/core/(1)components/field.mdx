@@ -1,0 +1,231 @@
+---
+title: Field
+badges:
+  - icon: npm
+    label: "Since v2.1.0"
+  - label: "@kobalte/core/field"
+  - icon: source
+    label: "Source"
+    url: "https://github.com/kobaltedev/kobalte/tree/main/packages/core/src/field"
+status: new
+---
+
+import {
+	BasicExample,
+	ConstraintMessagesExample,
+	CustomControlExample,
+	DescriptionExample,
+	ErrorMessageExample,
+	HTMLFormExample,
+} from "../../../../examples/field";
+
+# {frontmatter.title}
+
+Connects a label, a description and an error message to a native or third-party control.
+
+Use it when no dedicated Kobalte component fits, for example a native `<input type="date">`, a `<select>`, or an input from another library. For text entry, prefer [Text Field](/docs/core/components/text-field).
+
+## Import
+
+```ts
+import { Field } from "@kobalte/core/field";
+// or
+import { Root, Label, Control, Description, ErrorMessage } from "@kobalte/core/field";
+```
+
+## Features
+
+- Renders a native `<input>` by default; the `as` prop renders any other element or component.
+- Visual and ARIA labeling support.
+- Description and error message linked to the control through `aria-describedby`.
+- Required, disabled, read-only and invalid states forwarded to the control as native attributes and ARIA.
+- Disabled when rendered inside a disabled [Fieldset](/docs/core/components/fieldset).
+
+## Anatomy
+
+The field consists of:
+
+- **Field:** The root container for the field.
+- **Field.Label:** The label that gives the user information on the field.
+- **Field.Control:** The control of the field, a native `<input>` by default.
+- **Field.Description:** The description that gives the user more information on the field.
+- **Field.ErrorMessage:** The error message that gives the user information about how to fix a validation error on the field.
+- **Field.Validity:** An optional render function that receives the native validity of the field.
+
+```tsx
+<Field>
+	<Field.Label />
+	<Field.Control />
+	<Field.Description />
+	<Field.ErrorMessage />
+</Field>
+```
+
+## Example
+
+:::preview
+
+<BasicExample />
+
+---
+
+```tsx title="index.tsx" tab file="../../../../examples/field.tsx#L5-L12"
+
+```
+
+```css title="style.css" tab file="../../../../examples/field.module.css"
+
+```
+
+:::
+
+## Usage
+
+### Description
+
+`Field.Description` gives the user more information on the field. Its id is added to the control's `aria-describedby`.
+
+:::preview
+
+<DescriptionExample />
+
+---
+
+```tsx file="../../../../examples/field.tsx#L14-L24"
+
+```
+
+:::
+
+### Error message
+
+`Field.ErrorMessage` is rendered only when `validationState` is `"invalid"`, and its id is then added to the control's `aria-describedby`. The control also gets `aria-invalid="true"`.
+
+:::preview
+
+<ErrorMessageExample />
+
+---
+
+```tsx file="../../../../examples/field.tsx#L26-L46"
+
+```
+
+:::
+
+### Custom control
+
+`Field.Control` is polymorphic. Pass a tag name or a component to `as`, and the label, description and state attributes follow it.
+
+:::preview
+
+<CustomControlExample />
+
+---
+
+```tsx file="../../../../examples/field.tsx#L48-L59"
+
+```
+
+:::
+
+### HTML forms
+
+The `name` prop on `Field` is set on the control, so its value is submitted with the form.
+
+:::preview
+
+<HTMLFormExample />
+
+---
+
+```tsx file="../../../../examples/field.tsx#L61-L85"
+
+```
+
+:::
+
+### Native constraint messages
+
+Give `Field.ErrorMessage` a `match` prop to show it only when one native constraint fails: `"valueMissing"`, `"typeMismatch"`, `"patternMismatch"`, `"tooShort"`, `"tooLong"`, `"rangeUnderflow"`, `"rangeOverflow"`, `"stepMismatch"` or `"badInput"`. Without children it renders the browser's localized message.
+
+`match` can also be a function `(value, formData) => boolean`, a custom constraint: while it returns `true` the control is invalid and the form can't be submitted. It runs again whenever a control of the same form changes, so it can compare fields through `formData` (a password confirmation, for example). It needs children, since the browser has no message for it; a plain `Field.ErrorMessage` and the form's errors don't list it.
+
+The messages show once the field has been validated, that is after the control's `invalid` event (a form submission or `checkValidity()`), and follow the user's edits afterwards. Every shown message is added to the control's `aria-describedby`. Resetting the form hides them again. Inside a [Form](/docs/core/components/form), a failed submission suppresses the browser's validation bubble and moves focus to the first invalid control. Your own `checkValidity()` or `reportValidity()` calls don't move focus or call `onInvalid`.
+
+:::preview
+
+<ConstraintMessagesExample />
+
+---
+
+```tsx file="../../../../examples/field.tsx#L87-L115"
+
+```
+
+:::
+
+`Field.Validity` renders the validity of the field with a function, for custom displays:
+
+```tsx
+<Field.Validity>
+	{(state) => (
+		<Show when={state.validity?.valueMissing}>
+			<span>{state.validationMessage}</span>
+		</Show>
+	)}
+</Field.Validity>
+```
+
+A Field without a `match` message or `Field.Validity`, outside a Form, keeps its `validationState` prop as the only source of its state.
+
+## API Reference
+
+### Field
+
+`Field` is equivalent to the `Root` import from `@kobalte/core/field`.
+
+| Prop            | Description                                                                                                                                                                 |
+| :-------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id              | `string` <br/> A unique identifier for the component. The id is used to generate id attributes for nested components. If no id prop is provided, a generated id will be used. |
+| name            | `string` <br/> The name of the control, used when submitting an HTML form. See [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#htmlattrdefname).      |
+| validationState | `'valid' \| 'invalid'` <br/> Whether the field should display its "valid" or "invalid" visual styling.                                                                      |
+| required        | `boolean` <br/> Whether the user must fill the field before the owning form can be submitted.                                                                               |
+| disabled        | `boolean` <br/> Whether the field is disabled. A disabled parent `Fieldset` also disables it.                                                                               |
+| readOnly        | `boolean` <br/> Whether the field can be focused but not changed by the user.                                                                                               |
+
+| Data attribute | Description                                                                        |
+| :------------- | :--------------------------------------------------------------------------------- |
+| data-valid     | Present when the field is valid according to the validation rules.                 |
+| data-invalid   | Present when the field is invalid according to the validation rules.               |
+| data-required  | Present when the user must fill the field before the owning form can be submitted. |
+| data-disabled  | Present when the field is disabled.                                                |
+| data-readonly  | Present when the field is read only.                                               |
+
+`Field.Label`, `Field.Control`, `Field.Description` and `Field.ErrorMessage` share the same data-attributes.
+
+### Field.ErrorMessage
+
+| Prop       | Description                                                                                                                             |
+| :--------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
+| match      | `ValidityMatcher \| (value: string, formData: FormData \| undefined) => boolean` <br/> Shows the message only when this constraint fails. A function is a custom constraint. |
+| forceMount | `boolean` <br/> Used to force mounting when more control is needed. Useful when controlling animation with SolidJS animation libraries. |
+
+Without children, a message with a built-in `match` renders the browser's message, and a message without `match` renders the errors a [Form](/docs/core/components/form) assigned to the field.
+
+### Field.Validity
+
+| Prop     | Description                                                                                                                                                                                                 |
+| :------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| children | `(state: FieldValidityState) => JSX.Element` <br/> Renders the state: `validity` (the native flags, `undefined` until validated), `validationMessage`, `errors` (from a Form) and `validationState`. |
+
+## Rendered elements
+
+| Component            | Default rendered element |
+| :------------------- | :----------------------- |
+| `Field`              | `div`                    |
+| `Field.Label`        | `label`                  |
+| `Field.Control`      | `input`                  |
+| `Field.Description`  | `div`                    |
+| `Field.ErrorMessage` | `div`                    |
+| `Field.Validity`     | none                     |

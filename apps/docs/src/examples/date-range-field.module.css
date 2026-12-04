@@ -1,0 +1,163 @@
+.date-range-field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.date-range-field__label {
+	color: hsl(240 6% 10%);
+	font-size: 14px;
+	font-weight: 500;
+	user-select: none;
+}
+
+.date-range-field__control {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	width: fit-content;
+	padding: 4px 8px;
+	border-radius: 6px;
+	white-space: nowrap;
+	forced-color-adjust: none;
+	background-color: #fff;
+	border: 1px solid hsl(240 6% 90%);
+	color: hsl(240 4% 16%);
+	font-size: 14px;
+}
+
+.date-range-field__control:focus-within {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: -1px;
+}
+
+.date-range-field[data-invalid] .date-range-field__control {
+	border-color: hsl(0 72% 51%);
+	outline-color: hsl(0 72% 51%);
+}
+
+.date-range-field[data-disabled] .date-range-field__control {
+	opacity: 0.5;
+}
+
+.date-range-field__input {
+	display: flex;
+}
+
+.date-range-field__separator {
+	padding: 0 4px;
+	color: hsl(240 4% 46%);
+}
+
+.date-range-field__segment {
+	padding: 0 2px;
+	font-variant-numeric: tabular-nums;
+	text-align: end;
+}
+
+.date-range-field__segment[data-type="literal"] {
+	padding: 0;
+}
+
+.date-range-field__segment[data-placeholder] {
+	color: hsl(240 4% 46%);
+	font-style: italic;
+}
+
+.date-range-field__segment:focus {
+	color: #fff;
+	background: hsl(200 98% 39%);
+	outline: none;
+	border-radius: 4px;
+}
+
+.date-range-field__segment::selection {
+	background-color: transparent;
+}
+
+.date-range-field__trigger {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	margin-inline-start: 4px;
+	width: 24px;
+	height: 24px;
+	border: none;
+	border-radius: 4px;
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
+}
+
+.date-range-field__trigger:hover {
+	background-color: hsl(240 5% 96%);
+}
+
+.date-range-field__trigger:focus-visible {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: 2px;
+}
+
+.date-range-field__popover {
+	z-index: 50;
+	padding: 12px;
+	border-radius: 6px;
+	background-color: #fff;
+	border: 1px solid hsl(240 6% 90%);
+	box-shadow:
+		0 10px 15px -3px rgb(0 0 0 / 0.1),
+		0 4px 6px -4px rgb(0 0 0 / 0.1);
+}
+
+.date-range-field__description {
+	color: hsl(240 5% 26%);
+	font-size: 12px;
+	user-select: none;
+}
+
+.date-range-field__error-message {
+	color: hsl(0 72% 51%);
+	font-size: 12px;
+	user-select: none;
+}
+
+.date-range-field__output {
+	font-size: 14px;
+	margin-top: 16px;
+	margin-bottom: 0;
+}
+
+.date-range-field__form {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 16px;
+}
+
+.date-range-field__form-actions {
+	display: flex;
+	gap: 8px;
+}
+
+[data-theme*="dark"] .date-range-field__label {
+	color: hsl(240 5% 84%);
+}
+
+[data-theme*="dark"] .date-range-field__control,
+[data-theme*="dark"] .date-range-field__popover {
+	background-color: hsl(240 4% 16%);
+	border: 1px solid hsl(240 5% 34%);
+	color: hsl(0 100% 100% / 0.9);
+}
+
+[data-theme*="dark"] .date-range-field__segment[data-placeholder] {
+	color: hsl(0 100% 100% / 0.5);
+}
+
+[data-theme*="dark"] .date-range-field__trigger:hover {
+	background-color: hsl(240 5% 26%);
+}
+
+[data-theme*="dark"] .date-range-field__description {
+	color: hsl(240 5% 65%);
+}

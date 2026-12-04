@@ -1,0 +1,82 @@
+.form {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	font-family: sans-serif;
+	max-width: 320px;
+}
+
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.label {
+	font-size: 14px;
+	font-weight: 500;
+}
+
+.input,
+.trigger {
+	width: 220px;
+	border-radius: 6px;
+	padding: 6px 12px;
+	font-size: 16px;
+	border: 1px solid hsl(240 6% 80%);
+	background: white;
+	text-align: start;
+}
+
+.input:focus-visible,
+.trigger:focus-visible {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: 2px;
+}
+
+.input[data-invalid],
+.trigger[data-invalid] {
+	border-color: hsl(0 72% 51%);
+}
+
+.content {
+	background: white;
+	border: 1px solid hsl(240 6% 80%);
+	border-radius: 6px;
+	padding: 4px;
+}
+
+.item {
+	padding: 4px 8px;
+	border-radius: 4px;
+	font-size: 14px;
+}
+
+.item[data-highlighted] {
+	background: hsl(200 98% 39%);
+	color: white;
+	outline: none;
+}
+
+.checkbox {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 14px;
+}
+
+.error {
+	color: hsl(0 72% 51%);
+	font-size: 12px;
+}
+
+.actions {
+	display: flex;
+	gap: 8px;
+}
+
+.log {
+	font-size: 12px;
+	color: hsl(240 5% 40%);
+	margin: 0;
+}

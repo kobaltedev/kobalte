@@ -1,0 +1,71 @@
+---
+title: Visually Hidden
+badges:
+  - icon: npm
+    label: "Since v2.1.0"
+  - label: "@kobalte/core/visually-hidden"
+  - icon: source
+    label: "Source"
+    url: "https://github.com/kobaltedev/kobalte/tree/main/packages/core/src/visually-hidden"
+status: new
+---
+
+import { BasicExample } from "../../../../examples/visually-hidden";
+
+# Visually Hidden
+
+Hides content visually while keeping it available to screen readers.
+
+## Import
+
+```ts
+import { VisuallyHidden } from "@kobalte/core/visually-hidden";
+// or
+import { Root } from "@kobalte/core/visually-hidden";
+```
+
+## Features
+
+- Removes content from the visual layout without removing it from the accessibility tree, unlike `display: none` or `hidden`.
+- Merges your own `style` (object or string) with the hiding styles.
+- Polymorphic: renders a `span` by default, any element or component through `as`.
+
+## Anatomy
+
+```tsx
+<VisuallyHidden />
+```
+
+## Example
+
+An icon-only button gets its accessible name from visually hidden text.
+
+:::preview
+
+<BasicExample />
+
+---
+
+```tsx title="index.tsx" tab file="../../../../examples/visually-hidden.tsx#L5-L24"
+
+```
+
+```css title="style.css" tab file="../../../../examples/visually-hidden.module.css"
+
+```
+
+:::
+
+## API Reference
+
+### VisuallyHidden
+
+`VisuallyHidden` is equivalent to the `Root` import from `@kobalte/core/visually-hidden`.
+
+It has no props of its own. The `style` prop is merged with the hiding styles, so don't use it to override `position`, `width`, `height`, `overflow` or `clip`.
+
+## Rendered elements
+
+| Component        | Default rendered element |
+| :--------------- | :----------------------- |
+| `VisuallyHidden` | `span`                   |

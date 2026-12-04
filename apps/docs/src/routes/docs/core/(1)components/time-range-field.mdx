@@ -1,0 +1,324 @@
+---
+title: Time Range Field
+badges:
+  - icon: npm
+    label: "Since v2.1.0"
+  - label: "@kobalte/core/time-range-field"
+  - icon: source
+    label: "Source"
+    url: "https://github.com/kobaltedev/kobalte/tree/main/packages/core/src/time-range-field"
+status: new
+---
+
+import {
+	BasicExample,
+	DefaultValueExample,
+	ControlledValueExample,
+	MinMaxExample,
+	GranularityExample,
+	HourCycleExample,
+	RtlExample,
+	DisabledExample,
+	HTMLFormExample,
+} from "../../../../examples/time-range-field";
+
+# Time Range Field
+
+A time range field lets users type a start and an end time with the keyboard. Each side is a segmented input that works like a [Time Field](/docs/core/components/time-field).
+
+## Import
+
+```ts
+import { TimeRangeField } from "@kobalte/core/time-range-field";
+// or
+import {
+	Root,
+	Label,
+	Input,
+	Segment,
+	Separator,
+	HiddenInputs,
+	Description,
+	ErrorMessage,
+} from "@kobalte/core/time-range-field";
+```
+
+## Features
+
+- Each side edits the same segments as `TimeField`.
+- Focus moves across both sides: finishing the last start segment moves to the first end segment, and <kbd>Backspace</kbd> on an empty first end segment moves back to the start.
+- `onChange` only receives a complete range, or `null` when a complete range becomes incomplete.
+- Validation for the order of the times and `min`/`max`. `validity` on the context tells you which check failed.
+- Hidden inputs submit each side as a 24-hour `HH:mm` (or `HH:mm:ss`) time, like `<input type="time">`.
+
+## Anatomy
+
+```tsx
+<TimeRangeField>
+	<TimeRangeField.Label />
+	<TimeRangeField.Input type="start">
+		{segment => <TimeRangeField.Segment segment={segment()} />}
+	</TimeRangeField.Input>
+	<TimeRangeField.Separator />
+	<TimeRangeField.Input type="end">
+		{segment => <TimeRangeField.Segment segment={segment()} />}
+	</TimeRangeField.Input>
+	<TimeRangeField.HiddenInputs />
+	<TimeRangeField.Description />
+	<TimeRangeField.ErrorMessage />
+</TimeRangeField>
+```
+
+## Example
+
+:::preview
+
+<BasicExample />
+
+---
+
+```tsx title="index.tsx" tab file="../../../../examples/time-range-field.tsx#L13-L48"
+
+```
+
+```css title="style.css" tab file="../../../../examples/time-range-field.module.css"
+
+```
+
+:::
+
+## Usage
+
+### Default value
+
+The value is a `{ start: Time, end: Time }` object, where `Time` is `{ hour?, minute?, second? }`.
+
+:::preview
+
+<DefaultValueExample />
+
+---
+
+```tsx
+<TimeRangeField defaultValue={{ start: { hour: 9, minute: 0 }, end: { hour: 17, minute: 30 } }}>
+	{/* ... */}
+</TimeRangeField>
+```
+
+:::
+
+### Controlled value
+
+`onChange` is called with a complete range, or with `null` when the user clears a segment of a complete range. A side is complete when every unit the `granularity` enables is set. Pass `value={null}` for a controlled, empty field.
+
+:::preview
+
+<ControlledValueExample />
+
+---
+
+```tsx
+const [value, setValue] = createSignal<RangeValue<Time> | null>(null);
+
+<TimeRangeField value={value()} onChange={setValue}>
+	{/* ... */}
+</TimeRangeField>;
+```
+
+:::
+
+### Validation
+
+The committed range is invalid when the end is before the start (`badRange`), or a side is before `min` (`rangeUnderflow`) or after `max` (`rangeOverflow`). Equal times are valid. A range that crosses midnight (22:00 – 02:00) is invalid: set `validationState` yourself to allow overnight ranges. A half-entered range is never invalid.
+
+:::preview
+
+<MinMaxExample />
+
+---
+
+```tsx
+function RangeErrorMessage() {
+	const context = useTimeRangeFieldContext();
+
+	return (
+		<TimeRangeField.ErrorMessage>
+			{context.validity().badRange
+				? "The closing time is before the opening time."
+				: "Select times between 8:00 and 20:00."}
+		</TimeRangeField.ErrorMessage>
+	);
+}
+
+<TimeRangeField min={{ hour: 8, minute: 0 }} max={{ hour: 20, minute: 0 }}>
+	{/* ... */}
+	<RangeErrorMessage />
+</TimeRangeField>;
+```
+
+:::
+
+### Granularity and hour cycle
+
+:::preview
+
+<GranularityExample />
+
+---
+
+```tsx
+<TimeRangeField granularity="second">{/* ... */}</TimeRangeField>
+```
+
+:::
+
+:::preview
+
+<HourCycleExample />
+
+---
+
+```tsx
+<TimeRangeField hourCycle={24}>{/* ... */}</TimeRangeField>
+```
+
+:::
+
+### Right-to-left
+
+:::preview
+
+<RtlExample />
+
+---
+
+```tsx
+<I18nProvider locale="ar-EG">
+	<TimeRangeField>{/* ... */}</TimeRangeField>
+</I18nProvider>
+```
+
+:::
+
+### Disabled
+
+:::preview
+
+<DisabledExample />
+
+---
+
+```tsx
+<TimeRangeField disabled>{/* ... */}</TimeRangeField>
+```
+
+:::
+
+### HTML forms
+
+Set `startName` and `endName` and render `TimeRangeField.HiddenInputs`. A form reset restores `defaultValue`.
+
+:::preview
+
+<HTMLFormExample />
+
+---
+
+```tsx
+<form>
+	<TimeRangeField startName="opens" endName="closes">
+		{/* ... */}
+		<TimeRangeField.HiddenInputs />
+	</TimeRangeField>
+</form>
+```
+
+:::
+
+## API Reference
+
+### TimeRangeField
+
+`TimeRangeField` is equivalent to the `Root` import from `@kobalte/core/time-range-field`.
+
+| Prop              | Description                                                                                                                           |
+| :---------------- | :------------------------------------------------------------------------------------------------------------------------------------ |
+| value             | `RangeValue<Time> \| null` <br/> The current range (controlled). `null` keeps the field controlled and empty.                         |
+| defaultValue      | `RangeValue<Time> \| null` <br/> The default range (uncontrolled).                                                                    |
+| onChange          | `(value: RangeValue<Time> \| null) => void` <br/> Called with a complete range, or `null` when a complete range becomes incomplete.   |
+| placeholder       | `Time` <br/> A placeholder time shown on both sides when no value is set.                                                             |
+| min               | `Time` <br/> The minimum allowed time.                                                                                                |
+| max               | `Time` <br/> The maximum allowed time.                                                                                                |
+| granularity       | `'hour' \| 'minute' \| 'second' \| { hour, minute, second }` <br/> The smallest unit displayed on both sides. Defaults to `"minute"`. |
+| hourCycle         | `12 \| 24` <br/> Whether to display the time in 12 or 24-hour format.                                                                 |
+| forceLeadingZeros | `boolean` <br/> Whether to always show leading zeros in the hour field.                                                               |
+| startName         | `string` <br/> The name of the start time's hidden input.                                                                             |
+| endName           | `string` <br/> The name of the end time's hidden input.                                                                               |
+| id                | `string` <br/> A unique identifier for the component. Auto-generated if not provided.                                                 |
+| validationState   | `'valid' \| 'invalid'` <br/> Overrides the validation state computed from the range.                                                  |
+| required          | `boolean` <br/> Whether the field is required.                                                                                        |
+| disabled          | `boolean` <br/> Whether the field is disabled.                                                                                        |
+| readOnly          | `boolean` <br/> Whether the field is read only.                                                                                       |
+| translations      | `TimeRangeFieldIntlTranslations` <br/> The localized strings, including `startTime`, `endTime` and `selectedRangeDescription`.        |
+
+The root and its parts share the `data-valid`, `data-invalid`, `data-required`, `data-disabled` and `data-readonly` attributes.
+
+### TimeRangeField.Input
+
+| Prop       | Description                                                                                     |
+| :--------- | :---------------------------------------------------------------------------------------------- |
+| type       | `'start' \| 'end'` <br/> Which side of the range this input edits. Required.                    |
+| children   | `(segment: Accessor<SegmentType>) => JSX.Element` <br/> Renders each segment of the side.       |
+| aria-label | `string` <br/> Defaults to the `startTime` / `endTime` translation ("Start time" / "End time"). |
+
+| Data attribute         | Description                             |
+| :--------------------- | :-------------------------------------- |
+| data-type              | `start` or `end`.                       |
+| data-placeholder-shown | Present while the side is not complete. |
+
+### TimeRangeField.Segment
+
+The same component as `TimeField.Segment`.
+
+### TimeRangeField.Separator
+
+Renders an en dash ("–") by default. Pass children to change it.
+
+### TimeRangeField.HiddenInputs
+
+| Prop       | Description                                                        |
+| :--------- | :----------------------------------------------------------------- |
+| startProps | `ComponentProps<"input">` <br/> Props spread onto the start input. |
+| endProps   | `ComponentProps<"input">` <br/> Props spread onto the end input.   |
+
+### useTimeRangeFieldContext
+
+Returns the field's context. `validity()` returns `{ badRange, rangeUnderflow, rangeOverflow }` for the committed range.
+
+## Rendered elements
+
+| Component                     | Default rendered element     |
+| :---------------------------- | :--------------------------- |
+| `TimeRangeField`              | `div`                        |
+| `TimeRangeField.Label`        | `span`                       |
+| `TimeRangeField.Input`        | `div`                        |
+| `TimeRangeField.Segment`      | `div`                        |
+| `TimeRangeField.Separator`    | `span`                       |
+| `TimeRangeField.HiddenInputs` | `input` (one per named side) |
+| `TimeRangeField.Description`  | `div`                        |
+| `TimeRangeField.ErrorMessage` | `div`                        |
+
+## Accessibility
+
+The root and each input are `group`s. Each input is labelled by the field label and its own label ("Start time" / "End time").
+
+### Keyboard Interactions
+
+| Key                                          | Description                                                                                                      |
+| :------------------------------------------- | :--------------------------------------------------------------------------------------------------------------- |
+| <kbd>Tab</kbd> / <kbd>Shift+Tab</kbd>        | Moves to the next or previous segment, across both sides and out of the field.                                   |
+| <kbd>ArrowRight</kbd> / <kbd>ArrowLeft</kbd> | Moves to the next or previous segment, crossing between start and end. Reversed in right-to-left locales.        |
+| <kbd>ArrowUp</kbd> / <kbd>ArrowDown</kbd>    | Increments or decrements the segment, wrapping at its limits.                                                    |
+| <kbd>0-9</kbd>                               | Types into the segment. Focus advances once no further digit fits, including from the start to the end.          |
+| <kbd>A</kbd> / <kbd>P</kbd>                  | Sets AM or PM on the day period segment.                                                                         |
+| <kbd>Backspace</kbd> / <kbd>Delete</kbd>     | Removes the last digit. On an empty segment, moves to the previous segment, including from the end to the start. |

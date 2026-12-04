@@ -1,0 +1,90 @@
+.fieldset {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	min-width: 280px;
+	margin: 0;
+	border-radius: 8px;
+	padding: 12px 16px 16px;
+	border: 1px solid hsl(240 6% 80%);
+	font-family: sans-serif;
+}
+
+.fieldset[data-disabled] {
+	opacity: 0.6;
+}
+
+.fieldset[data-invalid] {
+	border-color: hsl(0 72% 51%);
+}
+
+.legend {
+	padding: 0 4px;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.description {
+	color: hsl(240 5% 40%);
+	font-size: 12px;
+}
+
+.errorMessage {
+	color: hsl(0 72% 51%);
+	font-size: 12px;
+}
+
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.label {
+	font-size: 14px;
+	font-weight: 500;
+}
+
+.input {
+	width: 220px;
+	border-radius: 6px;
+	padding: 6px 12px;
+	font-size: 16px;
+	border: 1px solid hsl(240 6% 80%);
+}
+
+.input[data-disabled] {
+	cursor: not-allowed;
+}
+
+.checkbox {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 14px;
+}
+
+.checkboxControl {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 18px;
+	height: 18px;
+	border-radius: 4px;
+	border: 1px solid hsl(240 5% 65%);
+}
+
+.checkboxControl[data-checked] {
+	background-color: hsl(200 98% 39%);
+	border-color: hsl(200 98% 39%);
+	color: white;
+}
+
+.toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin-bottom: 12px;
+	font-family: sans-serif;
+	font-size: 14px;
+}

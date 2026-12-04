@@ -1,0 +1,43 @@
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	font-family: sans-serif;
+}
+
+.label {
+	font-size: 14px;
+	font-weight: 500;
+}
+
+.control {
+	width: 220px;
+	border-radius: 6px;
+	padding: 6px 12px;
+	font-size: 16px;
+	border: 1px solid hsl(240 6% 80%);
+}
+
+.control:focus-visible {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: 2px;
+}
+
+.control[data-invalid] {
+	border-color: hsl(0 72% 51%);
+}
+
+.control[data-disabled] {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.description {
+	color: hsl(240 5% 40%);
+	font-size: 12px;
+}
+
+.errorMessage {
+	color: hsl(0 72% 51%);
+	font-size: 12px;
+}
