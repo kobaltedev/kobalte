@@ -25,6 +25,8 @@ import {
 
 A control that allows the user to toggle between checked and not checked.
 
+To manage several checkboxes as one value, including a "select all" checkbox, wrap them in a [Checkbox Group](/docs/core/components/checkbox-group).
+
 ## Import
 
 ```ts
@@ -244,6 +246,7 @@ function HTMLFormExample() {
 | required        | `boolean` <br/> Whether the user must check the checkbox before the owning form can be submitted.                                                                             |
 | disabled        | `boolean` <br/> Whether the checkbox is disabled.                                                                                                                             |
 | readOnly        | `boolean` <br/> Whether the checkbox can be checked but not changed by the user.                                                                                              |
+| parent          | `boolean` <br/> Whether the checkbox is the "select all" checkbox of its [Checkbox Group](/docs/core/components/checkbox-group). Ignored outside a group.             |
 | children        | `JSX.Element \| (state: CheckboxState) => JSX.Element` <br/> The children of the checkbox. Can be a `JSX.Element` or a _render prop_ for having access to the internal state. |
 
 | Render Prop   | Description                                                                  |

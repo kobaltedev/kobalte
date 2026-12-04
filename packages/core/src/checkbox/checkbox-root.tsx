@@ -9,7 +9,7 @@
 import { callHandler, type ValidationState } from "@kobalte/utils";
 import { createFormResetListener } from "@solid-primitives/form";
 import { access } from "@solid-primitives/utils";
-import type { JSX, ValidComponent } from "@solidjs/web";
+import { isDev, type JSX, type ValidComponent } from "@solidjs/web";
 import {
 	type Accessor,
 	children,
@@ -19,7 +19,10 @@ import {
 	merge,
 	omit,
 	type Ref,
+	untrack,
+	useContext,
 } from "solid-js";
+import { CheckboxGroupContext } from "../checkbox-group/checkbox-group-context.tsx";
 import {
 	createFormControl,
 	FormControlContext,
@@ -90,6 +93,13 @@ export interface CheckboxRootOptions {
 	readOnly?: boolean;
 
 	/**
+	 * Whether the checkbox is a "select all" checkbox of its `CheckboxGroup`.
+	 * Its checked and indeterminate states are derived from the group's `allValues`,
+	 * toggling it checks or unchecks all of them, and it submits nothing with the form.
+	 */
+	parent?: boolean;
+
+	/**
 	 * The children of the checkbox.
 	 * Can be a `JSX.Element` or a _render prop_ for having access to the internal state.
 	 */
@@ -126,6 +136,9 @@ export function CheckboxRoot<T extends ValidComponent = "div">(
 
 	const defaultId = `checkbox-${createUniqueId()}`;
 
+	// Inside a `CheckboxGroup`, the group owns the checked state.
+	const group = useContext(CheckboxGroupContext);
+
 	const mergedProps = merge(
 		{
 			value: "on",
@@ -134,7 +147,7 @@ export function CheckboxRoot<T extends ValidComponent = "div">(
 		props as CheckboxRootProps,
 	);
 
-	const formControlProps = omit(
+	const ownFormControlProps = omit(
 		mergedProps,
 		"ref",
 		"children",
@@ -144,7 +157,28 @@ export function CheckboxRoot<T extends ValidComponent = "div">(
 		"indeterminate",
 		"onChange",
 		"onPointerDown",
+		"parent",
 	);
+
+	// A checkbox in a group submits under the group's name and inherits its
+	// disabled, read only and validation state. `required` is not inherited:
+	// natively it would require every checkbox of the group to be checked.
+	const formControlProps = group
+		? merge(ownFormControlProps, {
+				get name() {
+					return group.name();
+				},
+				get disabled() {
+					return ownFormControlProps.disabled || group.isDisabled();
+				},
+				get readOnly() {
+					return ownFormControlProps.readOnly || group.isReadOnly();
+				},
+				get validationState() {
+					return ownFormControlProps.validationState ?? group.validationState();
+				},
+			})
+		: ownFormControlProps;
 	const others = omit(
 		mergedProps,
 		"ref",
@@ -161,6 +195,7 @@ export function CheckboxRoot<T extends ValidComponent = "div">(
 		"required",
 		"disabled",
 		"readOnly",
+		"parent",
 	);
 
 	const [inputRef, setInputRef] = createSignal<HTMLInputElement | undefined>(
@@ -171,17 +206,66 @@ export function CheckboxRoot<T extends ValidComponent = "div">(
 
 	const { formControlContext } = createFormControl(formControlProps);
 
-	const state = createToggleState({
-		isSelected: () => mergedProps.checked,
-		defaultIsSelected: () => mergedProps.defaultChecked,
-		onSelectedChange: (selected) => mergedProps.onChange?.(selected),
-		isDisabled: () => formControlContext.isDisabled(),
-		isReadOnly: () => formControlContext.isReadOnly(),
-	});
+	const isParent = () => group != null && (mergedProps.parent ?? false);
 
-	createFormResetListener(ref, () =>
-		state.setIsSelected(mergedProps.defaultChecked ?? false),
+	if (isDev) {
+		// A one-time snapshot: reading these props tracked would warn
+		// STRICT_READ_UNTRACKED when they come from a reactive expression.
+		const isParentProp = untrack(() => props.parent);
+		if (group && !isParentProp && untrack(() => props.value) === undefined) {
+			console.warn(
+				"[kobalte]: A `Checkbox` inside a `CheckboxGroup` should have a `value`.",
+			);
+		}
+		if (isParentProp && !group) {
+			console.warn(
+				"[kobalte]: The `parent` prop of `Checkbox` only works inside a `CheckboxGroup`.",
+			);
+		}
+	}
+
+	const state = createToggleState(
+		group
+			? {
+					// The group is the source of truth, so the toggle state is always controlled.
+					isSelected: () =>
+						isParent()
+							? group.isAllChecked()
+							: group.isChecked(mergedProps.value!),
+					onSelectedChange: (selected) => {
+						if (isParent()) {
+							group.setAllChecked(selected);
+						} else {
+							group.setChecked(mergedProps.value!, selected);
+						}
+						mergedProps.onChange?.(selected);
+					},
+					isDisabled: () => formControlContext.isDisabled(),
+					isReadOnly: () => formControlContext.isReadOnly(),
+				}
+			: {
+					isSelected: () => mergedProps.checked,
+					defaultIsSelected: () => mergedProps.defaultChecked,
+					onSelectedChange: (selected) => mergedProps.onChange?.(selected),
+					isDisabled: () => formControlContext.isDisabled(),
+					isReadOnly: () => formControlContext.isReadOnly(),
+				},
 	);
+
+	// The group resets every checkbox in it.
+	if (!group) {
+		createFormResetListener(ref, () =>
+			state.setIsSelected(mergedProps.defaultChecked ?? false),
+		);
+	}
+
+	const isIndeterminate = () => {
+		if (mergedProps.indeterminate !== undefined) {
+			return mergedProps.indeterminate;
+		}
+
+		return isParent() && group!.isSomeChecked() && !group!.isAllChecked();
+	};
 
 	const onPointerDown: JSX.EventHandlerUnion<HTMLElement, PointerEvent> = (
 		e,
@@ -196,14 +280,15 @@ export function CheckboxRoot<T extends ValidComponent = "div">(
 
 	const dataset: Accessor<CheckboxDataSet> = createMemo(() => ({
 		"data-checked": state.isSelected() ? "" : undefined,
-		"data-indeterminate": mergedProps.indeterminate ? "" : undefined,
+		"data-indeterminate": isIndeterminate() ? "" : undefined,
 	}));
 
 	const context: CheckboxContextValue = {
 		value: () => mergedProps.value!,
 		dataset,
 		checked: () => state.isSelected(),
-		indeterminate: () => mergedProps.indeterminate ?? false,
+		indeterminate: isIndeterminate,
+		isParent,
 		inputRef,
 		generateId: (suffix: string) => `${access(formControlProps.id)}-${suffix}`,
 		toggle: () => state.toggle(),

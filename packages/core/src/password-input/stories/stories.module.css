@@ -1,0 +1,78 @@
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	font-family: sans-serif;
+}
+
+.stack {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	font-family: sans-serif;
+}
+
+.label {
+	font-size: 14px;
+	font-weight: 500;
+}
+
+.control {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	width: 280px;
+}
+
+.input {
+	flex: 1;
+	border-radius: 6px;
+	padding: 6px 12px;
+	font-size: 16px;
+	border: 1px solid hsl(240 6% 80%);
+}
+
+.input:focus-visible {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: 2px;
+}
+
+.input[data-invalid] {
+	border-color: hsl(0 72% 51%);
+}
+
+.trigger {
+	min-width: 56px;
+	padding: 6px 8px;
+	border-radius: 6px;
+	border: 1px solid hsl(240 6% 80%);
+	background: hsl(240 5% 96%);
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.trigger[data-visible] {
+	background: hsl(200 98% 92%);
+}
+
+.trigger[data-disabled] {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.description {
+	font-size: 12px;
+	color: hsl(240 5% 34%);
+}
+
+.error {
+	font-size: 12px;
+	color: hsl(0 72% 51%);
+}
+
+.checkbox {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 14px;
+}

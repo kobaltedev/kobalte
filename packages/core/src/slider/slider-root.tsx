@@ -283,8 +283,8 @@ export function SliderRoot<T extends ValidComponent = "div">(
 				mergedProps.minStepsBetweenThumbs! * state.step(),
 			)
 		) {
+			// `setThumbPercent` reports the change through `onChange`.
 			state.setThumbPercent(state.focusedThumb()!, percent);
-			mergedProps.onChange?.(state.values());
 		}
 	};
 

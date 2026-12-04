@@ -336,9 +336,11 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 		generateId: (suffix: string) => `${access(formControlProps.id)}-${suffix}`,
 		formatNumber,
 		displayValue,
-		format: () => {
+		format: (nextRawValue?: number) => {
 			if (!mergedProps.format) return;
-			let rawValue = context.rawValue();
+			// A caller that just wrote the value passes it: the write is not
+			// visible to `context.rawValue()` until the next flush.
+			let rawValue = nextRawValue ?? context.rawValue();
 
 			if (Number.isNaN(rawValue)) {
 				if (hiddenInputRef()) hiddenInputRef()!.value = "";
@@ -415,7 +417,7 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 			if (rawValue !== untrack(context.rawValue)) {
 				if (Number.isNaN(rawValue)) return;
 				setValue(rawValue ?? "");
-				context.format();
+				context.format(rawValue ?? Number.NaN);
 			}
 		},
 		{ defer: true },

@@ -16,6 +16,7 @@ import {
 	merge,
 	omit,
 } from "solid-js";
+import { createColorPickerBinding } from "../color-picker/create-color-picker-binding.ts";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import * as Slider from "../slider/index.tsx";
 import {
@@ -123,10 +124,19 @@ export function ColorSliderRoot<T extends ValidComponent = "div">(
 		"translations",
 	);
 
-	const [value, setValue] = createControllableSignal<Color>({
+	// Inside a ColorPicker, a color slider with no value of its own reads and
+	// writes the picker's color.
+	const binding = createColorPickerBinding({
 		value: () => mergedProps.value,
-		defaultValue: () => mergedProps.defaultValue,
+		defaultValue: () => (props as ColorSliderRootProps).defaultValue,
 		onChange: (value) => mergedProps.onChange?.(value),
+		onChangeEnd: (value) => mergedProps.onChangeEnd?.(value),
+	});
+
+	const [value, setValue] = createControllableSignal<Color>({
+		value: binding.value,
+		defaultValue: () => mergedProps.defaultValue,
+		onChange: binding.onChange,
 	});
 
 	const color = createMemo(() => {
@@ -140,10 +150,14 @@ export function ColorSliderRoot<T extends ValidComponent = "div">(
 	};
 
 	const onChangeEnd = (value: number[]) => {
-		mergedProps.onChangeEnd?.(
+		binding.onChangeEnd(
 			color()!.withChannelValue(mergedProps.channel, value[0]),
 		);
 	};
+
+	const channelRange = createMemo(() =>
+		color()!.getChannelRange(mergedProps.channel),
+	);
 
 	const getValueLabel = createMemo(() => {
 		if (mergedProps.getValueLabel) {
@@ -190,7 +204,12 @@ export function ColorSliderRoot<T extends ValidComponent = "div">(
 				onChange={onChange}
 				onChangeEnd={onChangeEnd}
 				getValueLabel={getValueLabel}
-				{...color()!.getChannelRange(mergedProps.channel)}
+				// Pass the range as plain props. Spreading
+				// `color().getChannelRange(...)` made the whole slider depend on the
+				// color, so every change recreated it and a drag lost its thumb.
+				minValue={channelRange().minValue}
+				maxValue={channelRange().maxValue}
+				step={channelRange().step}
 				{...others}
 			/>
 		</ColorSliderContext>

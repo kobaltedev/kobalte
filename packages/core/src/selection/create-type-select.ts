@@ -90,6 +90,11 @@ export function createTypeSelect(props: CreateTypeSelectProps) {
 		typeSelectHandlers: {
 			onKeyDown,
 		},
+
+		/**
+		 * Whether a search is in progress, i.e. a Space pressed now is part of the search.
+		 */
+		isTypeAheadActive: () => search().trim().length > 0,
 	};
 }
 

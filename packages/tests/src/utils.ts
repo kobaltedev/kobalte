@@ -14,7 +14,9 @@
 import { afterAll, beforeAll, vi } from "vitest";
 
 export function installPointerEvent() {
+	let originalPointerEvent: typeof globalThis.PointerEvent | undefined;
 	beforeAll(() => {
+		originalPointerEvent = globalThis.PointerEvent;
 		vi.stubGlobal(
 			"PointerEvent",
 			class FakePointerEvent extends MouseEvent {
@@ -60,8 +62,10 @@ export function installPointerEvent() {
 	});
 
 	afterAll(() => {
-		// @ts-expect-error
-		global.PointerEvent = undefined;
+		// Restore the environment's PointerEvent instead of deleting it, so test
+		// files that run later in the same worker still get a working constructor.
+		// @ts-expect-error -- may be undefined in environments without PointerEvent
+		globalThis.PointerEvent = originalPointerEvent;
 	});
 }
 

@@ -10,7 +10,7 @@ export interface NumberFieldContextValue {
 	formatNumber: (number: number) => string;
 	/** The text the input shows: the formatted value, empty when there is none. */
 	displayValue: Accessor<string>;
-	format: () => void;
+	format: (rawValue?: number) => void;
 	onInput: JSX.EventHandlerUnion<HTMLInputElement, InputEvent>;
 	textValue: Accessor<string | undefined>;
 	minValue: Accessor<number>;

@@ -1,5 +1,4 @@
 import type { ValidationState } from "@kobalte/utils";
-import { createFocusGroup } from "@solid-primitives/focus";
 import { createFormResetListener } from "@solid-primitives/form";
 import { access } from "@solid-primitives/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
@@ -22,10 +21,11 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { createControllableSignal } from "../primitives/index.ts";
 import {
-	createControllableSignal,
-	createRegisterId,
-} from "../primitives/index.ts";
+	createTimeFieldContextValue,
+	createTimeFieldState,
+} from "./create-time-field-state.ts";
 import {
 	TIME_FIELD_INTL_MESSAGES,
 	type TimeFieldIntlTranslations,
@@ -36,7 +36,6 @@ import {
 } from "./time-field-context.tsx";
 import { TimeFieldValueDescription } from "./time-field-value-description.tsx";
 import type {
-	SegmentType,
 	Time,
 	TimeFieldGranularity,
 	TimeFieldHourCycle,
@@ -187,20 +186,6 @@ export function TimeFieldRoot<T extends ValidComponent = "div">(
 		...FORM_CONTROL_PROP_NAMES,
 	);
 
-	const [inputRef, setInputRef] = createSignal<HTMLDivElement>();
-	const [valueDescriptionId, setValueDescriptionId] = createSignal<string>();
-
-	const [fieldAriaLabel, setFieldAriaLabel] = createSignal<string>();
-	const [fieldAriaLabelledBy, setFieldAriaLabelledBy] = createSignal<string>();
-	const [fieldAriaDescribedBy, setFieldAriaDescribedBy] =
-		createSignal<string>();
-
-	// Segment navigation is driven manually (see `time-field-segment.tsx`), so
-	// disable `createFocusGroup`'s automatic arrow-key/Home/End/Tab handling.
-	const focusManager = createFocusGroup(inputRef, () => ({
-		keyboardNavigation: false,
-	}));
-
 	const [value, _setValue] = createControllableSignal<
 		Partial<Time> | undefined
 	>({
@@ -209,20 +194,18 @@ export function TimeFieldRoot<T extends ValidComponent = "div">(
 		onChange: (value) => mergedProps.onChange?.(value!),
 	});
 
-	const setValue = (v: Partial<Time> | undefined) => {
-		if (!v) {
-			_setValue(undefined);
-			return;
-		}
-
-		const newValue = { ...value() };
-
-		if ("hour" in v) newValue.hour = v.hour;
-		if ("minute" in v) newValue.minute = v.minute;
-		if ("second" in v) newValue.second = v.second;
-
-		_setValue(newValue);
-	};
+	const state = createTimeFieldState({
+		value,
+		setValue: _setValue,
+		// Read the raw prop, not the merged one: an explicit `granularity={undefined}`
+		// still falls back to "minute".
+		granularity: () => props.granularity,
+		hourCycle: () => mergedProps.hourCycle,
+		forceLeadingZeros: () => mergedProps.forceLeadingZeros,
+		placeholder: () => mergedProps.placeholder,
+		translations: () => mergedProps.translations!,
+	});
+	const setValue = state.setValue;
 
 	createFormResetListener(ref, () => {
 		setValue(mergedProps.defaultValue);
@@ -259,51 +242,6 @@ export function TimeFieldRoot<T extends ValidComponent = "div">(
 		}),
 	);
 
-	const resolvedGranularity = createMemo(() => {
-		const granularity = props.granularity ?? "minute";
-
-		if (typeof granularity === "object") return granularity;
-
-		return {
-			hour: true,
-			minute: granularity === "minute" || granularity === "second",
-			second: granularity === "second",
-		};
-	});
-
-	const formattedValue = createMemo(() => {
-		let hour = value()?.hour ?? 0;
-		const pm = hour > 12;
-
-		if (mergedProps.hourCycle === 12 && pm) {
-			hour -= 12;
-		}
-
-		const padding = mergedProps.forceLeadingZeros ? 2 : 1;
-
-		const segments: string[] = [];
-
-		if (resolvedGranularity().hour) {
-			segments.push(hour.toString().padStart(padding, "0"));
-		}
-
-		if (resolvedGranularity().minute) {
-			segments.push((value()?.minute ?? 0).toString().padStart(padding, "0"));
-		}
-
-		if (resolvedGranularity().second) {
-			segments.push((value()?.second ?? 0).toString().padStart(padding, "0"));
-		}
-
-		let val = segments.join(":");
-
-		if (mergedProps.hourCycle === 12) {
-			val += ` ${pm ? mergedProps.translations?.pm : mergedProps.translations?.am}`;
-		}
-
-		return val;
-	});
-
 	const ariaLabelledBy = () => {
 		return formControlContext.getAriaLabelledBy(
 			access(mergedProps.id),
@@ -312,53 +250,13 @@ export function TimeFieldRoot<T extends ValidComponent = "div">(
 		);
 	};
 
-	const ariaDescribedBy = () => {
-		return (
-			[
-				valueDescriptionId(),
-				formControlContext.getAriaDescribedBy(mergedProps["aria-describedby"]),
-			]
-				.filter(Boolean)
-				.join(" ") || undefined
-		);
-	};
-
-	const segments = createMemo(() => {
-		const seg: SegmentType[] = (
-			Object.keys(resolvedGranularity()) as Array<"hour" | "minute" | "second">
-		).filter((k) => resolvedGranularity()[k]);
-
-		if (seg.includes("hour") && mergedProps.hourCycle === 12)
-			seg.push("dayPeriod");
-
-		return seg;
-	});
-
-	const context: TimeFieldContextValue = {
-		translations: () => mergedProps.translations!,
-		value,
-		setValue,
-		hourCycle: () => mergedProps.hourCycle,
-		resolvedGranularity,
-		forceLeadingZeros: () => mergedProps.forceLeadingZeros ?? false,
-		placeholder: () => mergedProps.placeholder,
-		formattedValue,
-		focusManager: () => focusManager,
+	const context: TimeFieldContextValue = createTimeFieldContextValue(state, {
+		ariaDescribedBy: () =>
+			formControlContext.getAriaDescribedBy(mergedProps["aria-describedby"]),
 		isDisabled: () => formControlContext.isDisabled() ?? false,
-		ariaDescribedBy,
-		inputRef,
-		setInputRef,
-		valueDescriptionId,
-		registerValueDescriptionId: createRegisterId(setValueDescriptionId),
 		generateId: (suffix: string) => `${access(mergedProps.id)}-${suffix}`,
-		segments,
-		fieldAriaLabel,
-		fieldAriaLabelledBy,
-		fieldAriaDescribedBy,
-		setFieldAriaLabel,
-		setFieldAriaLabelledBy,
-		setFieldAriaDescribedBy,
-	};
+	});
+	const ariaDescribedBy = context.ariaDescribedBy;
 
 	return (
 		<FormControlContext value={formControlContext}>
