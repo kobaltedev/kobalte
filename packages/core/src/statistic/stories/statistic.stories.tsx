@@ -2,6 +2,7 @@ import { createSignal } from "solid-js";
 
 import preview from "../../../../../.storybook/preview.js";
 import { Description, Label, Root, Trend, Value } from "../index";
+import style from "./stories.module.css";
 
 const meta = preview.meta({
 	title: "Components/Statistic",
@@ -14,10 +15,10 @@ export default meta;
 export const Default = meta.story({
 	name: "Default",
 	render: () => (
-		<Root class="font-sans">
-			<Label class="block text-xs text-slate-500">Web traffic</Label>
+		<Root class={style.root}>
+			<Label class={style.label}>Web traffic</Label>
 			<Value
-				class="block text-2xl font-semibold text-slate-900"
+				class={style.value}
 				value={255650}
 				formatOptions={{ notation: "compact" }}
 			/>
@@ -29,12 +30,10 @@ export const Default = meta.story({
 export const WithDescription = meta.story({
 	name: "With Description",
 	render: () => (
-		<Root class="font-sans">
-			<Label class="block text-xs text-slate-500">Security insights</Label>
-			<Value class="block text-2xl font-semibold text-slate-900" value={40} />
-			<Description class="block text-xs text-slate-400">
-				12 high, 28 low
-			</Description>
+		<Root class={style.root}>
+			<Label class={style.label}>Security insights</Label>
+			<Value class={style.value} value={40} />
+			<Description class={style.description}>12 high, 28 low</Description>
 		</Root>
 	),
 });
@@ -48,17 +47,17 @@ export const WithDescription = meta.story({
 export const WithTrend = meta.story({
 	name: "With Trend",
 	render: () => (
-		<Root class="font-sans">
-			<Label class="block text-xs text-slate-500">Cache rate</Label>
+		<Root class={style.root}>
+			<Label class={style.label}>Cache rate</Label>
 			<Value
-				class="inline text-2xl font-semibold text-slate-900"
+				class={style["value-inline"]}
 				value={0.162}
 				formatOptions={{ style: "percent", maximumFractionDigits: 1 }}
 			/>
 			<Trend
 				value={-0.025}
 				formatOptions={{ style: "percent", maximumFractionDigits: 1 }}
-				class="ml-2 inline-flex items-center gap-1 text-sm font-medium text-red-600"
+				class={style.trend}
 			>
 				▼ 2.5%
 			</Trend>
@@ -79,21 +78,12 @@ export const LiveUpdating = meta.story({
 		const bump = () => setValue((v) => v + Math.round(Math.random() * 20 - 10));
 
 		return (
-			<div class="flex flex-col items-start gap-3 font-sans">
+			<div class={style.column}>
 				<Root>
-					<Label class="block text-xs text-slate-500">
-						Workers invocations
-					</Label>
-					<Value
-						class="block text-2xl font-semibold text-slate-900"
-						value={value()}
-					/>
+					<Label class={style.label}>Workers invocations</Label>
+					<Value class={style.value} value={value()} />
 				</Root>
-				<button
-					type="button"
-					class="rounded-md border border-slate-200 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
-					onClick={bump}
-				>
+				<button type="button" class={style.button} onClick={bump}>
 					Simulate update
 				</button>
 			</div>
@@ -105,14 +95,14 @@ export const LiveUpdating = meta.story({
 export const Group = meta.story({
 	name: "Group",
 	render: () => (
-		<div class="flex gap-6 font-sans">
+		<div class={style.row}>
 			<Root>
-				<Label class="block text-xs text-slate-500">Security insights</Label>
-				<Value class="block text-2xl font-semibold text-slate-900" value={40} />
+				<Label class={style.label}>Security insights</Label>
+				<Value class={style.value} value={40} />
 			</Root>
 			<Root>
-				<Label class="block text-xs text-slate-500">Logins blocked</Label>
-				<Value class="block text-2xl font-semibold text-slate-900" value={0} />
+				<Label class={style.label}>Logins blocked</Label>
+				<Value class={style.value} value={0} />
 			</Root>
 		</div>
 	),

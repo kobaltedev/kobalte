@@ -1,0 +1,11 @@
+/*
+ * Base typography for every story. The docs examples rendered in stories
+ * expect the docs site to supply a font; without this they fall back to the
+ * browser's serif default.
+ */
+body {
+	font-family:
+		system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+		sans-serif;
+	-webkit-font-smoothing: antialiased;
+}
