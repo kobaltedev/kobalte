@@ -26,6 +26,41 @@ describe("ToggleGroup", () => {
 
 	installPointerEvent();
 
+	it("falls back to the default orientation, id and selection mode when passed as undefined", async () => {
+		const { getByRole } = render(() => (
+			<ToggleGroup.Root
+				orientation={undefined}
+				id={undefined}
+				multiple={undefined}
+			>
+				<ToggleGroup.Item data-testid="item" value="dogs">
+					Dogs
+				</ToggleGroup.Item>
+				<ToggleGroup.Item data-testid="item" value="cats">
+					Cats
+				</ToggleGroup.Item>
+			</ToggleGroup.Root>
+		));
+
+		const toggleGroup = getByRole("group");
+		const toggles = within(toggleGroup).getAllByTestId("item");
+
+		expect(toggleGroup).toHaveAttribute("data-orientation", "horizontal");
+		expect(toggleGroup.id).toMatch(/^group-/);
+
+		toggles[0].focus();
+		await Promise.resolve();
+
+		fireEvent.keyDown(toggles[0], {
+			key: "ArrowRight",
+			code: 39,
+			charCode: 39,
+		});
+		await Promise.resolve();
+
+		expect(toggles[1]).toHaveFocus();
+	});
+
 	it("can have a default value", async () => {
 		const onChangeSpy = vi.fn();
 
