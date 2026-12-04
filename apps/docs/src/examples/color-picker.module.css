@@ -1,0 +1,223 @@
+.root {
+	display: inline-flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.inline {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	width: 220px;
+}
+
+.label {
+	color: hsl(240 6% 10%);
+	font-size: 14px;
+	font-weight: 500;
+	text-transform: capitalize;
+	user-select: none;
+}
+
+.trigger {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	height: 40px;
+	padding: 0 12px 0 6px;
+	border-radius: 6px;
+	border: 1px solid hsl(240 6% 90%);
+	background-color: white;
+	color: hsl(240 4% 16%);
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+	outline: none;
+}
+
+.trigger:focus-visible {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: 2px;
+}
+
+.trigger[data-disabled] {
+	opacity: 0.5;
+}
+
+/*
+ * The swatch paints its color as a background-color, which a background-image
+ * would hide. Repaint the color as the top image layer over a checkerboard, so
+ * transparent colors show it. The custom properties are inherited from the
+ * picker root and the swatch picker item.
+ */
+.value-swatch,
+.swatch {
+	flex-shrink: 0;
+	width: 28px;
+	height: 28px;
+	border-radius: 4px;
+	background-image:
+		linear-gradient(var(--color), var(--color)),
+		repeating-conic-gradient(#e4e4e7 0% 25%, white 0% 50%);
+	background-size:
+		auto,
+		12px 12px;
+}
+
+.value-swatch {
+	--color: var(--kb-color-picker-value);
+}
+
+.swatch {
+	--color: var(--kb-color-swatch-picker-item-color);
+}
+
+.content {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	width: 220px;
+	padding: 12px;
+	border-radius: 8px;
+	border: 1px solid hsl(240 6% 90%);
+	background-color: white;
+	box-shadow:
+		0 10px 15px -3px rgb(0 0 0 / 0.1),
+		0 4px 6px -4px rgb(0 0 0 / 0.1);
+	outline: none;
+	z-index: 50;
+}
+
+.area {
+	position: relative;
+	user-select: none;
+	touch-action: none;
+}
+
+.area-background {
+	position: relative;
+	width: 100%;
+	height: 150px;
+	border-radius: 6px;
+}
+
+.area-thumb,
+.slider-thumb {
+	display: block;
+	width: 16px;
+	height: 16px;
+	border-radius: 9999px;
+	border: 2px solid white;
+	box-shadow: 0 0 0 1px rgb(0 0 0 / 0.3);
+	background: var(--kb-color-current);
+}
+
+.area-thumb:focus-visible,
+.slider-thumb:focus-visible {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: 2px;
+}
+
+.slider {
+	position: relative;
+	user-select: none;
+	touch-action: none;
+}
+
+.slider-track {
+	position: relative;
+	height: 16px;
+	border-radius: 6px;
+}
+
+.field,
+.channel {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+}
+
+.channels {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 6px;
+}
+
+.input,
+.select {
+	width: 100%;
+	min-width: 0;
+	box-sizing: border-box;
+	padding: 4px 8px;
+	border-radius: 6px;
+	border: 1px solid hsl(240 6% 90%);
+	background-color: white;
+	color: hsl(240 4% 16%);
+	font-size: 14px;
+	outline: none;
+}
+
+.input:focus-visible,
+.select:focus-visible {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: -1px;
+}
+
+.row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.button {
+	appearance: none;
+	height: 32px;
+	padding: 0 12px;
+	border-radius: 6px;
+	border: 1px solid hsl(240 6% 90%);
+	background-color: white;
+	color: hsl(240 4% 16%);
+	font-size: 14px;
+	white-space: nowrap;
+}
+
+.button:focus-visible {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: 2px;
+}
+
+.swatches {
+	display: grid;
+	grid-template-columns: repeat(4, 28px);
+	gap: 8px;
+	outline: none;
+}
+
+.swatch-item {
+	border-radius: 6px;
+	outline: none;
+}
+
+.swatch-item[data-highlighted],
+.swatch-item:focus-visible {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: 2px;
+}
+
+.swatch-item[data-selected] {
+	box-shadow:
+		0 0 0 2px white,
+		0 0 0 4px hsl(240 4% 16%);
+}
+
+.form {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+.output {
+	font-size: 14px;
+	margin-top: 16px;
+	margin-bottom: 0;
+}

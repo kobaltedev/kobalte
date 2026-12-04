@@ -1,11 +1,11 @@
-import { clamp } from "@kobalte/utils";
+import { clamp, composeEventHandlers } from "@kobalte/utils";
 import {
 	type Color,
 	type ColorChannel,
 	type ColorSpace,
 	parseColor,
 } from "@solid-primitives/utils/colors";
-import type { ValidComponent } from "@solidjs/web";
+import type { JSX, ValidComponent } from "@solidjs/web";
 import {
 	type Component,
 	createMemo,
@@ -13,6 +13,7 @@ import {
 	merge,
 	omit,
 } from "solid-js";
+import { createColorPickerBinding } from "../color-picker/create-color-picker-binding.ts";
 import * as NumberField from "../number-field/index.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { createControllableSignal } from "../primitives/index.ts";
@@ -46,9 +47,10 @@ export interface ColorChannelFieldRootOptions
 }
 
 export interface ColorChannelFieldRootCommonProps<
-	_T extends HTMLElement = HTMLElement,
+	T extends HTMLElement = HTMLElement,
 > {
 	id: string;
+	onFocusOut: JSX.EventHandlerUnion<T, FocusEvent>;
 }
 
 export interface ColorChannelFieldRootRenderProps
@@ -79,13 +81,22 @@ export function ColorChannelFieldRoot<T extends ValidComponent = "div">(
 		"onChange",
 		"channel",
 		"colorSpace",
+		"onFocusOut",
 	);
 
-	const [value, setValue] = createControllableSignal<Color>({
+	// Inside a ColorPicker, a channel field with no value of its own reads and
+	// writes the picker's color.
+	const binding = createColorPickerBinding({
 		value: () => mergedProps.value,
+		defaultValue: () => mergedProps.defaultValue,
+		onChange: (value) => mergedProps.onChange?.(value),
+	});
+
+	const [value, setValue] = createControllableSignal<Color>({
+		value: binding.value,
 		defaultValue: () =>
 			mergedProps.defaultValue ?? parseColor("hsl(0, 100%, 50%)"),
-		onChange: (value) => mergedProps.onChange?.(value),
+		onChange: binding.onChange,
 	});
 
 	const color = createMemo(() =>
@@ -96,15 +107,45 @@ export function ColorChannelFieldRoot<T extends ValidComponent = "div">(
 
 	const range = createMemo(() => color()!.getChannelRange(mergedProps.channel));
 
-	const formatOptions = createMemo(() =>
-		color()!.getChannelFormatOptions(mergedProps.channel),
+	// `getChannelFormatOptions` returns a new object on every call. Compare by
+	// content, or every color change would rebuild NumberField's parser and
+	// make it report the previous (stale) text as a new raw value.
+	const formatOptions = createMemo(
+		() => color()!.getChannelFormatOptions(mergedProps.channel),
+		{
+			equals: (prev, next) => JSON.stringify(prev) === JSON.stringify(next),
+		},
 	);
 
 	const multiplier = createMemo(() =>
 		formatOptions().style === "percent" && range().maxValue === 100 ? 100 : 1,
 	);
 
+	const roundChannelValue = (value: number) => {
+		const digits = formatOptions().maximumFractionDigits ?? 0;
+
+		return Math.round(value * 10 ** digits) / 10 ** digits;
+	};
+
 	const onRawValueChange = (value: number) => {
+		if (binding.bound()) {
+			// NumberField reports its raw value from an effect, including on
+			// mount. Don't write an unchanged channel (or a cleared field) back to
+			// the picker: that would fire onChange and convert its color space.
+			if (Number.isNaN(value)) {
+				return;
+			}
+
+			const next = roundChannelValue(
+				clamp(value * multiplier(), range().minValue, range().maxValue),
+			);
+			const current = color()!.getChannelValue(mergedProps.channel);
+
+			if (next === current || next === roundChannelValue(current)) {
+				return;
+			}
+		}
+
 		if (Number.isNaN(value)) {
 			setValue(color()!.withChannelValue(mergedProps.channel, Number.NaN));
 			return;
@@ -121,6 +162,16 @@ export function ColorChannelFieldRoot<T extends ValidComponent = "div">(
 		const roundedValue = Math.round(clampedValue * 10 ** digits) / 10 ** digits;
 
 		setValue(color()!.withChannelValue(mergedProps.channel, roundedValue));
+	};
+
+	// Commit to the picker when focus leaves the field, if the color changed.
+	const onFocusOut = (e: FocusEvent) => {
+		if (
+			binding.bound() &&
+			!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)
+		) {
+			binding.picker!.commitValue();
+		}
 	};
 
 	return (
@@ -142,6 +193,7 @@ export function ColorChannelFieldRoot<T extends ValidComponent = "div">(
 			step={range().step / multiplier()}
 			formatOptions={formatOptions()}
 			onRawValueChange={onRawValueChange}
+			onFocusOut={composeEventHandlers([mergedProps.onFocusOut, onFocusOut])}
 			{...others}
 		/>
 	);

@@ -12,6 +12,7 @@ export interface ColorFieldInputCommonProps<
 	T extends HTMLElement = HTMLInputElement,
 > {
 	onBlur: JSX.EventHandlerUnion<T, FocusEvent>;
+	onKeyDown: JSX.EventHandlerUnion<T, KeyboardEvent>;
 }
 
 export interface ColorFieldInputRenderProps
@@ -31,7 +32,7 @@ export function ColorFieldInput<T extends ValidComponent = "input">(
 ) {
 	const context = useColorFieldContext();
 
-	const others = omit(props, "onBlur");
+	const others = omit(props, "onBlur", "onKeyDown");
 
 	return (
 		<TextField.Input<
@@ -46,6 +47,10 @@ export function ColorFieldInput<T extends ValidComponent = "input">(
 			autocorrect="off"
 			spellcheck="false"
 			onBlur={composeEventHandlers([props.onBlur, context.onBlur] as any)}
+			onKeyDown={composeEventHandlers([
+				props.onKeyDown,
+				context.onKeyDown,
+			] as any)}
 			{...others}
 		/>
 	);

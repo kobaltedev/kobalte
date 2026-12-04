@@ -9,6 +9,7 @@ import {
 } from "@solid-primitives/utils/colors";
 import type { ValidComponent } from "@solidjs/web";
 import { createSignal, createUniqueId, merge, omit, type Ref } from "solid-js";
+import { createColorPickerBinding } from "../color-picker/create-color-picker-binding.ts";
 import {
 	createFormControl,
 	FORM_CONTROL_PROP_NAMES,
@@ -151,18 +152,33 @@ export function ColorAreaRoot<T extends ValidComponent = "div">(
 	const [backgroundRef, setBackgroundRef] = createSignal<HTMLElement>();
 	const [thumbRef, setThumbRef] = createSignal<HTMLElement>();
 
-	const state = createColorAreaState({
+	// Inside a ColorPicker, a color area with no value of its own reads and
+	// writes the picker's color. The binding sits at the state level, so the
+	// stale second onChange call during a drag (below) never reaches the picker.
+	const binding = createColorPickerBinding({
 		value: () => mergedProps.value,
+		defaultValue: () => (props as ColorAreaRootProps).defaultValue,
+		onChange: (value) => mergedProps.onChange?.(value),
+		onChangeEnd: (value) => mergedProps.onChangeEnd?.(value),
+	});
+
+	const state = createColorAreaState({
+		value: binding.value,
 		defaultValue: () => mergedProps.defaultValue,
-		onChange: mergedProps.onChange,
-		onChangeEnd: mergedProps.onChangeEnd,
+		onChange: binding.onChange,
+		onChangeEnd: binding.onChangeEnd,
 		colorSpace: () => mergedProps.colorSpace,
 		xChannel: () => mergedProps.xChannel,
 		yChannel: () => mergedProps.yChannel,
 		isDisabled: () => formControlContext.isDisabled() ?? false,
 	});
 
-	createFormResetListener(ref, () => state.resetValue());
+	// A bound component leaves the form reset to the picker.
+	createFormResetListener(ref, () => {
+		if (!binding.bound()) {
+			state.resetValue();
+		}
+	});
 
 	const isLTR = () => direction() === "ltr";
 
@@ -194,6 +210,9 @@ export function ColorAreaRoot<T extends ValidComponent = "div">(
 
 	const onDragEnd = () => {
 		state.setIsDragging(false);
+		if (binding.bound()) {
+			binding.picker!.commitValue();
+		}
 		thumbRef()?.focus();
 	};
 
@@ -225,7 +244,7 @@ export function ColorAreaRoot<T extends ValidComponent = "div">(
 		}
 	};
 
-	const onStepKeyDown = (event: KeyboardEvent) => {
+	const handleStepKeyDown = (event: KeyboardEvent) => {
 		if (!formControlContext.isDisabled()) {
 			switch (event.key) {
 				case "Left":
@@ -285,6 +304,15 @@ export function ColorAreaRoot<T extends ValidComponent = "div">(
 					state.decrementY(state.yPageSize());
 					break;
 			}
+		}
+	};
+
+	// Standalone, keyboard steps never fire onChangeEnd. Inside a picker they
+	// commit, so the picker's onChangeEnd covers keyboard input too.
+	const onStepKeyDown = (event: KeyboardEvent) => {
+		handleStepKeyDown(event);
+		if (binding.bound() && event.defaultPrevented) {
+			binding.picker!.commitValue();
 		}
 	};
 

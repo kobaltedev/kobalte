@@ -1,3 +1,4 @@
+import { createFormResetListener } from "@solid-primitives/form";
 import { parseColor } from "@solid-primitives/utils/colors";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -7,7 +8,11 @@ import {
 	createUniqueId,
 	merge,
 	omit,
+	type Ref,
+	untrack,
+	useContext,
 } from "solid-js";
+import { ColorPickerContext } from "../color-picker/color-picker-context.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { createControllableSignal } from "../primitives/index.ts";
 import * as TextField from "../text-field/index.tsx";
@@ -19,9 +24,10 @@ import {
 export interface ColorFieldRootOptions extends TextField.TextFieldRootOptions {}
 
 export interface ColorFieldRootCommonProps<
-	_T extends HTMLElement = HTMLElement,
+	T extends HTMLElement = HTMLElement,
 > {
 	id: string;
+	ref: Ref<T>;
 }
 
 export interface ColorFieldRootRenderProps
@@ -39,7 +45,20 @@ export function ColorFieldRoot<T extends ValidComponent = "div">(
 
 	const mergedProps = merge({ id: defaultId }, props as ColorFieldRootProps);
 
-	const others = omit(mergedProps, "value", "defaultValue", "onChange");
+	const others = omit(mergedProps, "ref", "value", "defaultValue", "onChange");
+
+	const [ref, setRef] = createSignal<HTMLElement | undefined>(undefined, {
+		ownedWrite: true,
+	});
+
+	// Inside a ColorPicker, a color field with no value of its own edits a
+	// draft of the picker's color as hex. Typing edits the draft only; blur and
+	// Enter commit it to the picker.
+	const picker = useContext(ColorPickerContext);
+	const bound = () => picker != null && mergedProps.value === undefined;
+	const [draft, setDraft] = createSignal(() =>
+		picker ? picker.value().toString("hex") : "",
+	);
 
 	const defaultValue = createMemo(() => {
 		let defaultValue = mergedProps.defaultValue;
@@ -54,10 +73,61 @@ export function ColorFieldRoot<T extends ValidComponent = "div">(
 	});
 
 	const [value, setValue] = createControllableSignal<string>({
-		value: () => mergedProps.value,
+		value: () => (bound() ? draft() : mergedProps.value),
 		defaultValue,
-		onChange: (value) => mergedProps.onChange?.(value),
+		onChange: (value) => {
+			if (bound()) {
+				setDraft(value);
+			}
+			mergedProps.onChange?.(value);
+		},
 	});
+
+	// The TextField resets itself to its own default on form reset, which
+	// would leave the draft empty. Re-derive it once the picker has reset.
+	createFormResetListener(ref, () => {
+		if (bound()) {
+			queueMicrotask(() => setDraft(picker!.value().toString("hex")));
+		}
+	});
+
+	const commitDraft = () => {
+		const text = untrack(value) ?? "";
+		const current = untrack(() => picker!.value());
+		const currentHex = current.toString("hex");
+
+		let parsed: ReturnType<typeof parseColor>;
+		try {
+			parsed = parseColor(text.startsWith("#") ? text : `#${text}`);
+		} catch {
+			// Invalid (or empty): revert to the picker's color.
+			setValue(currentHex);
+			return;
+		}
+
+		const nextHex = parsed.toString("hex");
+
+		if (nextHex !== text) {
+			setValue(nextHex);
+		}
+
+		// An unchanged hex keeps the picker's color (and its hue at saturation 0).
+		if (nextHex === currentHex) {
+			return;
+		}
+
+		picker!.setAndCommit(
+			parsed
+				.toFormat(current.getColorSpace())
+				.withChannelValue("alpha", current.getChannelValue("alpha")),
+		);
+	};
+
+	const onKeyDown = (e: KeyboardEvent) => {
+		if (e.key === "Enter" && bound()) {
+			commitDraft();
+		}
+	};
 
 	const [prevValue, setPrevValue] = createSignal(value());
 
@@ -68,6 +138,10 @@ export function ColorFieldRoot<T extends ValidComponent = "div">(
 	};
 
 	const onBlur: JSX.EventHandlerUnion<HTMLInputElement, FocusEvent> = (_e) => {
+		if (bound()) {
+			commitDraft();
+			return;
+		}
 		if (!value()!.length) {
 			setPrevValue("");
 			return;
@@ -91,6 +165,7 @@ export function ColorFieldRoot<T extends ValidComponent = "div">(
 
 	const context: ColorFieldContextValue = {
 		onBlur,
+		onKeyDown,
 	};
 
 	return (
@@ -103,6 +178,7 @@ export function ColorFieldRoot<T extends ValidComponent = "div">(
 					>
 				>
 			>
+				ref={[setRef, mergedProps.ref]}
 				value={value()}
 				defaultValue={defaultValue()}
 				onChange={onChange}

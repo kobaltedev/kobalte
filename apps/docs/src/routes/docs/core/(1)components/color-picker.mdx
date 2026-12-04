@@ -1,0 +1,405 @@
+---
+title: Color Picker
+badges:
+  - icon: npm
+    label: "Since v2.1.0"
+  - label: "@kobalte/core/color-picker"
+  - icon: source
+    label: "Source"
+    url: "https://github.com/kobaltedev/kobalte/tree/main/packages/core/src/color-picker"
+status: new
+---
+
+import {
+	BasicExample,
+	ControlledValueExample,
+	DefaultValueExample,
+	FormatExample,
+	HTMLFormExample,
+	InlineExample,
+	SwatchesExample,
+} from "../../../../examples/color-picker";
+
+# Color Picker
+
+Combines color controls into one picker that shares a single value, optionally inside a popover.
+
+## Import
+
+```ts
+import { ColorPicker } from "@kobalte/core/color-picker";
+// or
+import { Root, Label, Trigger, Content, ValueSwatch, ... } from "@kobalte/core/color-picker";
+```
+
+## Features
+
+- Shares one color between the existing color components. A `ColorArea`, `ColorWheel`, `ColorSlider`, `ColorField`, `ColorChannelField`, `ColorSwatch` or `ColorSwatchPicker` placed inside a picker with no `value` of its own reads and writes the picker's color.
+- Renders in a popover with `Trigger` and `Content`, or inline without them.
+- Fires `onChange` while the color changes and `onChangeEnd` when an interaction ends, keyboard steps included.
+- Display formats (`hex`, `rgb`, `hsl`, `hsb`) with a native select or a cycling button. Changing the format never converts the stored color.
+- An eye dropper button where the browser supports the `EyeDropper` API.
+- Submits the color with a form through a hidden input, and restores the default color on form reset.
+- Disabled and read-only state propagate to every control inside the picker, and a disabled `Fieldset` disables the picker.
+
+## Anatomy
+
+The color picker consists of:
+
+- **ColorPicker:** The root container. It provides the color to the controls inside it.
+- **ColorPicker.Label:** The label of the picker. It labels the trigger and the content.
+- **ColorPicker.Trigger:** The button that opens the popover.
+- **ColorPicker.Portal:** Portals its children into the `body`.
+- **ColorPicker.Content:** The popover that holds the controls.
+- **ColorPicker.Arrow:** An optional arrow pointing at the trigger.
+- **ColorPicker.CloseButton:** An optional button that closes the popover.
+- **ColorPicker.ValueSwatch:** A swatch of the current color.
+- **ColorPicker.ValueText:** The current color as text, in the current format.
+- **ColorPicker.FormatSelect:** A native select that changes the display format.
+- **ColorPicker.FormatTrigger:** A button that moves to the next display format.
+- **ColorPicker.EyeDropperTrigger:** A button that picks a color from the screen.
+- **ColorPicker.HiddenInput:** A hidden input that submits the color with a form.
+- **ColorPicker.Description:** A description of the picker.
+- **ColorPicker.ErrorMessage:** An error message for the picker.
+
+```tsx
+<ColorPicker>
+	<ColorPicker.Label />
+	<ColorPicker.Trigger>
+		<ColorPicker.ValueSwatch />
+		<ColorPicker.ValueText />
+	</ColorPicker.Trigger>
+	<ColorPicker.HiddenInput />
+	<ColorPicker.Portal>
+		<ColorPicker.Content>
+			<ColorPicker.Arrow />
+			<ColorArea />
+			<ColorSlider channel="hue" />
+			<ColorPicker.FormatSelect />
+			<ColorPicker.EyeDropperTrigger />
+			<ColorSwatchPicker />
+		</ColorPicker.Content>
+	</ColorPicker.Portal>
+	<ColorPicker.Description />
+	<ColorPicker.ErrorMessage />
+</ColorPicker>
+```
+
+## Example
+
+:::preview
+
+<BasicExample />
+
+---
+
+```tsx title="index.tsx" tab file="../../../../examples/color-picker.tsx#L1-L88"
+
+```
+
+```css title="style.css" tab file="../../../../examples/color-picker.module.css"
+
+```
+
+:::
+
+## Usage
+
+### Default value
+
+Pass an uncontrolled color with `defaultValue`. Prefer an `hsb` or `hsl` color: an `rgb` color loses its hue when its saturation reaches 0.
+
+:::preview
+
+<DefaultValueExample />
+
+---
+
+```tsx
+<ColorPicker defaultValue={parseColor("hsb(200, 80%, 90%)")}>
+	<ColorPicker.Label>Fill</ColorPicker.Label>
+	<ColorPicker.Trigger>
+		<ColorPicker.ValueSwatch />
+		<ColorPicker.ValueText />
+	</ColorPicker.Trigger>
+	<ColorPicker.Portal>
+		<ColorPicker.Content>
+			<ColorArea>...</ColorArea>
+			<ColorSlider channel="hue">...</ColorSlider>
+		</ColorPicker.Content>
+	</ColorPicker.Portal>
+</ColorPicker>
+```
+
+:::
+
+### Controlled value
+
+Use `value` and `onChange` to control the color. `onChangeEnd` fires once when a drag ends, a key is pressed, a swatch is picked or a field is committed, which suits saving the color.
+
+:::preview
+
+<ControlledValueExample />
+
+---
+
+```tsx
+const [value, setValue] = createSignal(parseColor("hsb(280, 70%, 80%)"));
+
+<ColorPicker value={value()} onChange={setValue}>
+	...
+</ColorPicker>
+<p>Color: {value().toString("hsb")}</p>
+```
+
+:::
+
+### Binding controls
+
+Any color component inside the picker with no `value` of its own reads and writes the picker's color. Give a component its own `value` to keep it independent. A `defaultValue` on a bound component is ignored; set it on the picker instead.
+
+### Formats
+
+`ColorPicker.ValueText` shows the color in the current format, with an alpha channel added when the color is not opaque. Change the format with `ColorPicker.FormatSelect`, `ColorPicker.FormatTrigger`, or the `format`, `defaultFormat` and `onFormatChange` props.
+
+Changing the format does not convert the stored color. `useColorPickerContext().colorSpace()` gives the color space of the current format, so you can render channel fields that match it.
+
+:::preview
+
+<FormatExample />
+
+---
+
+```tsx
+function ChannelFields() {
+	const context = useColorPickerContext();
+
+	return (
+		<For each={parseColor("#000").toFormat(context.colorSpace()).getColorChannels()}>
+			{(channel) => (
+				<ColorChannelField channel={channel} colorSpace={context.colorSpace()}>
+					<ColorChannelField.Label>{channel}</ColorChannelField.Label>
+					<ColorChannelField.Input />
+				</ColorChannelField>
+			)}
+		</For>
+	);
+}
+
+<ColorPicker defaultFormat="rgb">
+	...
+	<ColorPicker.Content>
+		<ColorPicker.FormatSelect />
+		<ColorPicker.FormatTrigger>Next format</ColorPicker.FormatTrigger>
+		<ChannelFields />
+	</ColorPicker.Content>
+</ColorPicker>
+```
+
+:::
+
+### Swatches
+
+A [`ColorSwatchPicker`](/docs/core/components/color-swatch-picker) inside the picker selects the picker's color. Set `closeOnSelect` to close the popover when a swatch is picked.
+
+:::preview
+
+<SwatchesExample />
+
+---
+
+```tsx
+<ColorPicker defaultValue={parseColor("#3b82f6")} closeOnSelect>
+	...
+	<ColorPicker.Content>
+		<ColorSwatchPicker aria-label="Presets">
+			<For each={PRESETS}>
+				{(color) => (
+					<ColorSwatchPicker.Item value={color}>
+						<ColorSwatch />
+					</ColorSwatchPicker.Item>
+				)}
+			</For>
+		</ColorSwatchPicker>
+	</ColorPicker.Content>
+</ColorPicker>
+```
+
+:::
+
+### Inline
+
+Leave out `Trigger` and `Content` to render the controls inline.
+
+`ColorPicker.EyeDropperTrigger` renders only once the browser is known to support the `EyeDropper` API, after hydration. Set `forceMount` to render a disabled button with `data-unsupported` instead.
+
+:::preview
+
+<InlineExample />
+
+---
+
+```tsx
+<ColorPicker defaultValue={parseColor("hsb(160, 70%, 70%)")}>
+	<ColorPicker.Label>Fill</ColorPicker.Label>
+	<ColorArea>...</ColorArea>
+	<ColorSlider channel="hue">...</ColorSlider>
+	<ColorPicker.ValueSwatch />
+	<ColorPicker.ValueText />
+	<ColorPicker.EyeDropperTrigger>Pick</ColorPicker.EyeDropperTrigger>
+</ColorPicker>
+```
+
+:::
+
+### HTML forms
+
+Set `name` and render `ColorPicker.HiddenInput` to submit the color. It is submitted as hex, or hexa when the color is not opaque, whatever the display format. Set the input's `format` prop to change that. A form reset restores `defaultValue` and, when the format is uncontrolled, `defaultFormat`.
+
+:::preview
+
+<HTMLFormExample />
+
+---
+
+```tsx
+<form onSubmit={onSubmit}>
+	<ColorPicker name="fill" defaultValue={parseColor("hsb(20, 90%, 95%)")}>
+		<ColorPicker.Label>Fill</ColorPicker.Label>
+		<ColorPicker.Trigger>...</ColorPicker.Trigger>
+		<ColorPicker.HiddenInput />
+		...
+	</ColorPicker>
+	<button type="reset">Reset</button>
+	<button type="submit">Submit</button>
+</form>
+```
+
+:::
+
+## API Reference
+
+### ColorPicker
+
+`ColorPicker` is equivalent to the `Root` import from `@kobalte/core/color-picker`.
+
+| Prop            | Description                                                                                                                                                                   |
+| :-------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| value           | `Color` <br/> The controlled color.                                                                                                                                           |
+| defaultValue    | `Color` <br/> The color when initially rendered. Defaults to `hsb(0, 100%, 100%)`.                                                                                            |
+| onChange        | `(value: Color) => void` <br/> Event handler called when the color changes.                                                                                                   |
+| onChangeEnd     | `(value: Color) => void` <br/> Event handler called when an interaction that changes the color ends.                                                                          |
+| format          | `"hex" \| "rgb" \| "hsl" \| "hsb"` <br/> The controlled display format.                                                                                                       |
+| defaultFormat   | `"hex" \| "rgb" \| "hsl" \| "hsb"` <br/> The display format when initially rendered. Defaults to `"hex"`.                                                                     |
+| onFormatChange  | `(format: ColorPickerFormat) => void` <br/> Event handler called when the display format changes.                                                                             |
+| closeOnSelect   | `boolean` <br/> Whether picking a color in a `ColorSwatchPicker` closes the popover. Defaults to `false`.                                                                      |
+| open            | `boolean` <br/> The controlled open state of the popover.                                                                                                                     |
+| defaultOpen     | `boolean` <br/> The open state of the popover when initially rendered.                                                                                                        |
+| onOpenChange    | `(isOpen: boolean) => void` <br/> Event handler called when the open state of the popover changes.                                                                            |
+| modal           | `boolean` <br/> Whether the popover is modal. Defaults to `false`.                                                                                                            |
+| placement       | `Placement` <br/> The placement of the popover. Defaults to `"bottom-start"`.                                                                                                 |
+| gutter          | `number` <br/> The distance between the popover and the trigger. Defaults to `8`.                                                                                             |
+| id              | `string` <br/> A unique identifier for the component. The id is used to generate id attributes for nested components. If no id prop is provided, a generated id will be used. |
+| name            | `string` <br/> The name submitted by `ColorPicker.HiddenInput`.                                                                                                               |
+| validationState | `'valid' \| 'invalid'` <br/> Whether the picker should display its "valid" or "invalid" visual styling.                                                                       |
+| required        | `boolean` <br/> Whether the user must pick a color before the owning form can be submitted.                                                                                   |
+| disabled        | `boolean` <br/> Whether the picker and every control inside it is disabled.                                                                                                   |
+| readOnly        | `boolean` <br/> Whether the picker and every control inside it is read only.                                                                                                  |
+| translations    | [`ColorPickerIntlTranslations`](https://github.com/kobaltedev/kobalte/blob/main/packages/core/src/color-picker/color-picker.intl.ts) <br/> Localization strings.               |
+
+The root also accepts the positioning props of [`Popover`](/docs/core/components/popover): `shift`, `flip`, `slide`, `overlap`, `sameWidth`, `fitViewport`, `hideWhenDetached`, `detachedPadding`, `arrowPadding`, `overflowPadding`, `getAnchorRect`, `preventScroll` and `forceMount`.
+
+| Data attribute | Description                                |
+| :------------- | :----------------------------------------- |
+| data-valid     | Present when the picker is valid.          |
+| data-invalid   | Present when the picker is invalid.        |
+| data-required  | Present when the picker is required.       |
+| data-disabled  | Present when the picker is disabled.       |
+| data-readonly  | Present when the picker is read only.      |
+
+The root sets the `--kb-color-picker-value` CSS custom property to the current color.
+
+`ColorPicker.Label`, `ColorPicker.Trigger`, `ColorPicker.Description` and `ColorPicker.ErrorMessage` share the same data attributes. `ColorPicker.Trigger` also has `data-expanded` while the popover is open.
+
+### ColorPicker.Content, ColorPicker.Arrow, ColorPicker.CloseButton and ColorPicker.Portal
+
+These take the props of the matching [`Popover`](/docs/core/components/popover) parts.
+
+### ColorPicker.ValueSwatch
+
+| Prop         | Description                                                                                          |
+| :----------- | :--------------------------------------------------------------------------------------------------- |
+| respectAlpha | `boolean` <br/> Whether the swatch shows the alpha channel. Defaults to `true`.                      |
+| colorName    | `string` <br/> A localized accessible name for the color. Defaults to a generated color name.       |
+
+### ColorPicker.ValueText
+
+| Prop   | Description                                                                                                              |
+| :----- | :----------------------------------------------------------------------------------------------------------------------- |
+| format | `ColorFormat \| "css"` <br/> The format of the text. Defaults to the picker's format, with alpha when the color has it. |
+
+### ColorPicker.FormatSelect
+
+| Prop    | Description                                                                                                |
+| :------ | :--------------------------------------------------------------------------------------------------------- |
+| formats | `ColorPickerFormat[]` <br/> The formats to choose from. Defaults to all four. Ignored when it has children. |
+
+### ColorPicker.FormatTrigger
+
+| Prop    | Description                                                                         |
+| :------ | :---------------------------------------------------------------------------------- |
+| formats | `ColorPickerFormat[]` <br/> The formats to cycle through. Defaults to all four.     |
+
+| Data attribute | Description          |
+| :------------- | :------------------- |
+| data-format    | The current format.  |
+
+### ColorPicker.EyeDropperTrigger
+
+| Prop       | Description                                                                                                       |
+| :--------- | :---------------------------------------------------------------------------------------------------------------- |
+| forceMount | `boolean` <br/> Render a disabled button when the `EyeDropper` API is unsupported, instead of rendering nothing. |
+
+| Data attribute   | Description                                        |
+| :--------------- | :------------------------------------------------- |
+| data-unsupported | Present when the `EyeDropper` API is unsupported. |
+
+### ColorPicker.HiddenInput
+
+| Prop   | Description                                                                                                         |
+| :----- | :------------------------------------------------------------------------------------------------------------------ |
+| format | `ColorFormat` <br/> The format of the submitted value. Defaults to `"hex"`, or `"hexa"` when the color is not opaque. |
+
+## Rendered elements
+
+| Component                        | Default rendered element |
+| :------------------------------- | :----------------------- |
+| `ColorPicker`                    | `div`                    |
+| `ColorPicker.Label`              | `span`                   |
+| `ColorPicker.Trigger`            | `button`                 |
+| `ColorPicker.Portal`             | `Portal`                 |
+| `ColorPicker.Content`            | `div`                    |
+| `ColorPicker.Arrow`              | `div`                    |
+| `ColorPicker.CloseButton`        | `button`                 |
+| `ColorPicker.ValueSwatch`        | `div`                    |
+| `ColorPicker.ValueText`          | `span`                   |
+| `ColorPicker.FormatSelect`       | `select`                 |
+| `ColorPicker.FormatTrigger`      | `button`                 |
+| `ColorPicker.EyeDropperTrigger`  | `button`                 |
+| `ColorPicker.HiddenInput`        | `input`                  |
+| `ColorPicker.Description`        | `div`                    |
+| `ColorPicker.ErrorMessage`       | `div`                    |
+
+## Accessibility
+
+### Keyboard Interactions
+
+| Key                                | Description                                                              |
+| :--------------------------------- | :----------------------------------------------------------------------- |
+| <kbd>Space</kbd> / <kbd>Enter</kbd> | When focus is on the trigger, opens the popover and moves focus into it. |
+| <kbd>Esc</kbd>                     | Closes the popover and moves focus back to the trigger.                  |
+| <kbd>Enter</kbd>                   | When focus is on a bound `ColorField`, commits the typed color.          |
+
+The controls inside the picker keep their own keyboard interactions.
+
+The trigger is named by the color, together with the label when there is one ("Fill, vibrant red"). Without a label it reads "Select color, vibrant red".
