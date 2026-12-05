@@ -1,7 +1,7 @@
 import { useNavigate } from "@solidjs/router";
 import { onSettled } from "solid-js";
 
-const target = "./2-0-x";
+const target = "./2-1-x";
 
 export default function Redirect() {
 	const navigate = useNavigate();
