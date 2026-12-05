@@ -124,7 +124,7 @@ Set `layout="stack"` for a vertical list. Only the up and down arrows move focus
 ```tsx
 <ColorSwatchPicker layout="stack" aria-label="Colors">
 	<For each={colors}>
-		{(color) => (
+		{color => (
 			<ColorSwatchPicker.Item value={color}>
 				<ColorSwatch />
 				<span>{color}</span>
@@ -167,39 +167,39 @@ Disabled items can't be picked, and the keyboard skips them.
 | onChange        | `(value: Color) => void` <br/> Event handler called when the selected color changes.                                                                                          |
 | layout          | `"grid" \| "stack"` <br/> How the swatches are laid out. Defaults to `"grid"`.                                                                                                |
 | id              | `string` <br/> A unique identifier for the component. The id is used to generate id attributes for nested components. If no id prop is provided, a generated id will be used. |
-| validationState | `'valid' \| 'invalid'` <br/> Whether the swatch picker should display its "valid" or "invalid" visual styling.                                                                 |
+| validationState | `'valid' \| 'invalid'` <br/> Whether the swatch picker should display its "valid" or "invalid" visual styling.                                                                |
 | disabled        | `boolean` <br/> Whether the swatch picker is disabled.                                                                                                                        |
 | readOnly        | `boolean` <br/> Whether the swatch picker is read only: swatches can be focused but not picked.                                                                               |
 
-| Data attribute | Description                                    |
-| :------------- | :--------------------------------------------- |
-| data-layout    | The layout, `grid` or `stack`.                 |
-| data-valid     | Present when the swatch picker is valid.       |
-| data-invalid   | Present when the swatch picker is invalid.     |
-| data-disabled  | Present when the swatch picker is disabled.    |
-| data-readonly  | Present when the swatch picker is read only.   |
+| Data attribute | Description                                  |
+| :------------- | :------------------------------------------- |
+| data-layout    | The layout, `grid` or `stack`.               |
+| data-valid     | Present when the swatch picker is valid.     |
+| data-invalid   | Present when the swatch picker is invalid.   |
+| data-disabled  | Present when the swatch picker is disabled.  |
+| data-readonly  | Present when the swatch picker is read only. |
 
 ### ColorSwatchPicker.Item
 
-| Prop      | Description                                                                                      |
-| :-------- | :----------------------------------------------------------------------------------------------- |
-| value     | `Color \| string` <br/> The color of the item. A string is parsed with `parseColor`.             |
-| colorName | `string` <br/> The accessible name of the color. Defaults to a generated color name.             |
-| disabled  | `boolean` <br/> Whether the item is disabled.                                                    |
+| Prop      | Description                                                                          |
+| :-------- | :----------------------------------------------------------------------------------- |
+| value     | `Color \| string` <br/> The color of the item. A string is parsed with `parseColor`. |
+| colorName | `string` <br/> The accessible name of the color. Defaults to a generated color name. |
+| disabled  | `boolean` <br/> Whether the item is disabled.                                        |
 
-| Data attribute   | Description                                     |
-| :--------------- | :---------------------------------------------- |
-| data-selected    | Present when the item is selected.              |
-| data-disabled    | Present when the item is disabled.              |
-| data-highlighted | Present when the item has keyboard focus.       |
+| Data attribute   | Description                               |
+| :--------------- | :---------------------------------------- |
+| data-selected    | Present when the item is selected.        |
+| data-disabled    | Present when the item is disabled.        |
+| data-highlighted | Present when the item has keyboard focus. |
 
 The item sets the `--kb-color-swatch-picker-item-color` CSS custom property to its color.
 
 ### ColorSwatchPicker.ItemIndicator
 
-| Prop       | Description                                                                                         |
-| :--------- | :-------------------------------------------------------------------------------------------------- |
-| forceMount | `boolean` <br/> Used to force mounting when more control is needed, for example with animations.    |
+| Prop       | Description                                                                                      |
+| :--------- | :----------------------------------------------------------------------------------------------- |
+| forceMount | `boolean` <br/> Used to force mounting when more control is needed, for example with animations. |
 
 ## Rendered elements
 
@@ -213,10 +213,10 @@ The item sets the `--kb-color-swatch-picker-item-color` CSS custom property to i
 
 ### Keyboard Interactions
 
-| Key                                    | Description                                                                         |
-| :------------------------------------- | :---------------------------------------------------------------------------------- |
-| <kbd>Tab</kbd>                         | Moves focus to the selected item, or the first enabled item.                        |
-| <kbd>ArrowRight</kbd> / <kbd>ArrowLeft</kbd> | In a grid, moves focus to the next or previous item. Does not wrap.            |
+| Key                                          | Description                                                                                           |
+| :------------------------------------------- | :---------------------------------------------------------------------------------------------------- |
+| <kbd>Tab</kbd>                               | Moves focus to the selected item, or the first enabled item.                                          |
+| <kbd>ArrowRight</kbd> / <kbd>ArrowLeft</kbd> | In a grid, moves focus to the next or previous item. Does not wrap.                                   |
 | <kbd>ArrowDown</kbd> / <kbd>ArrowUp</kbd>    | Moves focus to the closest item in the next or previous row, or the next or previous item in a stack. |
-| <kbd>Home</kbd> / <kbd>End</kbd>       | Moves focus to the first or last enabled item.                                      |
-| <kbd>Space</kbd> / <kbd>Enter</kbd>    | Picks the focused color.                                                            |
+| <kbd>Home</kbd> / <kbd>End</kbd>             | Moves focus to the first or last enabled item.                                                        |
+| <kbd>Space</kbd> / <kbd>Enter</kbd>          | Picks the focused color.                                                                              |
