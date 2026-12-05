@@ -5,19 +5,23 @@ sidebarTitle: v2.1.x
 
 # {frontmatter.sidebarTitle}
 
-## v2.1.0
+## v2.1.0 (December 5, 2026)
 
 **New features**
 
-- [New `CheckboxGroup` component](/docs/core/components/checkbox-group): manages a shared array value for a set of `Checkbox`es, with group label, description and error message, form submission under one name, and an optional select-all parent checkbox.
-- [New `PasswordInput` component](/docs/core/components/password-input): a text field with a show/hide password toggle.
-- [New `ColorPicker` component](/docs/core/components/color-picker): shares one color between the color components inside it, in a popover or inline, with display formats, an eye dropper and form support.
-- [New `ColorSwatchPicker` component](/docs/core/components/color-swatch-picker): a listbox of color swatches with two-dimensional keyboard navigation.
-- New `createRovingCollection` and `createTreeCollection` primitives.
+- [New `CheckboxGroup` component](/docs/core/components/checkbox-group) ([#832](https://github.com/kobaltedev/kobalte/pull/832))
+- [New `PasswordInput` component](/docs/core/components/password-input) ([#832](https://github.com/kobaltedev/kobalte/pull/832))
+- [New `ColorPicker` component](/docs/core/components/color-picker) ([#832](https://github.com/kobaltedev/kobalte/pull/832))
+- [New `ColorSwatchPicker` component](/docs/core/components/color-swatch-picker) ([#832](https://github.com/kobaltedev/kobalte/pull/832))
 
 **Bug fixes**
 
-- `FileField` now reads its disabled state from the form control context.
-- `DateField` no longer clears the other segments when one segment is cleared.
-- `TimeField` shows midnight and noon correctly with a 12-hour cycle, and pads minutes and seconds.
-- Dragging works again in `Slider`, `ColorSlider` and `ColorArea` when they are controlled, and `onChangeEnd` fires when a drag ends.
+- Select: respect read only on the trigger ([#800](https://github.com/kobaltedev/kobalte/pull/800))
+- Menu: keep hover from moving focus into closing content ([#801](https://github.com/kobaltedev/kobalte/pull/801))
+- Select: keep hover from moving focus into closing content ([#803](https://github.com/kobaltedev/kobalte/pull/803))
+- Selection: keep focus on item focused from outside its list ([#827](https://github.com/kobaltedev/kobalte/pull/827))
+- Combobox: announcement for all option counts ([#830](https://github.com/kobaltedev/kobalte/pull/830))
+- FileField: disabled state from the form control context ([#832](https://github.com/kobaltedev/kobalte/pull/832))
+- DateField: nolonger clears the other segments when one segment is cleared ([#832](https://github.com/kobaltedev/kobalte/pull/832))
+- TimeField: shows midnight and noon correctly with a 12-hour cycle, and pads minutes and seconds ([#832](https://github.com/kobaltedev/kobalte/pull/832))
+- Dragging works again in `Slider`, `ColorSlider` and `ColorArea` when they are controlled, and `onChangeEnd` fires when a drag ends ([#832](https://github.com/kobaltedev/kobalte/pull/832))
