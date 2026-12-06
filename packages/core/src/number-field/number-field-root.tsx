@@ -347,10 +347,11 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 				return;
 			}
 
-			if (context.minValue())
-				rawValue = Math.max(rawValue, context.minValue()!);
-			if (context.maxValue())
-				rawValue = Math.min(rawValue, context.maxValue()!);
+			// A limit of 0 is a limit.
+			if (context.minValue() != null)
+				rawValue = Math.max(rawValue, context.minValue());
+			if (context.maxValue() != null)
+				rawValue = Math.min(rawValue, context.maxValue());
 
 			const formattedValue = context.formatNumber(rawValue);
 
@@ -405,6 +406,18 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 					max,
 					localStep,
 				);
+			}
+
+			// Like HTML `stepUp()`/`stepDown()`: from a value in range, a step never
+			// moves the other way, e.g. ArrowUp at a max that is off the step grid.
+			// A typed value outside the range is still brought back inside it.
+			const isInRange = !(rawValue < min) && !(rawValue > max);
+			if (
+				isInRange &&
+				((operation === "+" && newValue < rawValue) ||
+					(operation === "-" && newValue > rawValue))
+			) {
+				newValue = rawValue;
 			}
 
 			context.setValue(newValue);
