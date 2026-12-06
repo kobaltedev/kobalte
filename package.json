@@ -28,6 +28,7 @@
 		"format": "biome check --write && prettier . --write",
 		"check": "biome check",
 		"test": "pnpm --filter @kobalte/tests --filter @kobalte/utils run build && pnpm -r run test",
+		"test:oracle": "pnpm -r run test:oracle",
 		"typecheck": "pnpm -r run typecheck",
 		"jsr:sync": "node scripts/sync-jsr.mjs",
 		"jsr:sync:check": "node scripts/sync-jsr.mjs --check"

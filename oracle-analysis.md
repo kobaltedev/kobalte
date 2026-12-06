@@ -175,7 +175,7 @@ All laws below were approved by David Di Biase (GitHub davedbase) on 2026-12-05 
 | `packages/utils/src/number.oracle.ts`                             | `snapValueToStep`                                                        | The helper directly                                                                                                     |
 | `packages/core/src/number-field/number-field-stepping.oracle.tsx` | `varyValue`, `format`, `handleDecimalOperation`, the input's `onKeyDown` | A real `NumberField`: arrow, page, Home and End keys, the increment/decrement buttons, typing, blur                     |
 
-They are named `*.oracle.{ts,tsx}`, so the packages' own `vitest run` does not pick them up; each package has a `vitest.oracle.config.ts`. Run one with `pnpm exec vitest run --config vitest.oracle.config.ts` inside the package, or gap-check it from the repository root:
+They are named `*.oracle.{ts,tsx}`, so the packages' own `vitest run` does not pick them up; each package has a `vitest.oracle.config.ts`. `pnpm test:oracle` runs them all (about 6 s), and CI runs it as its own step in `test.yml`, without retries: besides the fixed seeds, each run tries a fresh random seed, and a failure prints the counterexample and the command that replays it. To gap-check one, run from the repository root:
 
 ```sh
 VITE_CONFIG_NATIVE_IGNORE_WARNING=true pnpm exec oracle-gaps --package packages/core \
@@ -228,7 +228,7 @@ VITE_CONFIG_NATIVE_IGNORE_WARNING=true pnpm exec oracle-gaps --package packages/
 
 - Each oracle failed on the unchanged code under the law of its finding (A2, A4, A6, B1, B2, B3, B4) and passes on the fixes: 129 tests in `packages/core`, 40 in `packages/utils`.
 - Existing suites: Listbox, Select, Combobox, Menu, selection, list and TagsInput pass (174), as do NumberField, Slider and the color components (132). Typecheck and Biome are clean.
-- The full `packages/core` suite passes apart from 5 Slider/ColorSlider drag tests that depend on test-file order. They fail on `main`'s code too when `button.test.tsx` runs before `slider.test.tsx` in one worker: `installPointerEvent()` (`packages/tests/src/utils.ts`) stubs `PointerEvent` with `vi.stubGlobal` but its `afterAll` only reassigns `globalThis.PointerEvent`. Not fixed here.
+- The full `packages/core` suite passes (988). An earlier local run showed 5 Slider/ColorSlider drag tests failing depending on test-file order. The cause was a stale `packages/tests/dist` from before #832, whose `installPointerEvent()` set `PointerEvent` to `undefined` after its file, not this change. CI was unaffected because the root `pnpm test` rebuilds `@kobalte/tests` first. `packages/core/vite.config.ts` now resolves `@kobalte/tests` to its source, as it already did for `@kobalte/utils`, so a stale build can't affect local runs. Checked by deliberately breaking `dist`: the suite still passes 988/988.
 
 ### Gap checks
 
@@ -243,8 +243,7 @@ VITE_CONFIG_NATIVE_IGNORE_WARNING=true pnpm exec oracle-gaps --package packages/
 1. **Off-grid start:** from a value between grid points (3.5 with step 1), should ArrowUp go to the nearest grid point above (4, as HTML `stepUp()` snaps to the step base, and as the code does today)? As a law it would close 5 NumberField gaps.
 2. **`preventDefault`:** should a law judge that a Space during a search, and NumberField's arrow, page, Home and End keys, don't scroll the page? The driver can observe it.
 3. **Hidden form input:** should B1 also judge the value NumberField submits with a form?
-4. **Test-helper leak:** fix `installPointerEvent()` here or separately?
-5. **Still undecided from the first pass:** the midpoint tie direction; whether `bb` should match an option named `Bbq` or cycle to the next `B` option; whether End at an off-grid max goes to max (today) or to the last grid point under it (React Aria).
+4. **Still undecided from the first pass:** the midpoint tie direction; whether `bb` should match an option named `Bbq` or cycle to the next `B` option; whether End at an off-grid max goes to max (today) or to the last grid point under it (React Aria).
 
 ## Method notes
 
