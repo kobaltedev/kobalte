@@ -692,6 +692,9 @@ describe("TextField error message", () => {
 			);
 		}
 
+		// The DOM settles by the end of each flush with or without the fix, so
+		// the assertions above can't catch the regression. Only the relay
+		// diagnostic below does.
 		const relays = capture
 			.stop()
 			.filter((event) => event.code === "EFFECT_RELAY_TEAR")
