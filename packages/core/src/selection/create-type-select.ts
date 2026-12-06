@@ -86,14 +86,11 @@ export function createTypeSelect(props: CreateTypeSelectProps) {
 			);
 		};
 
-		const isRepeat = isAllSameLetter(newSearch);
-		let key = find(newSearch, !isRepeat);
-
-		// If no key is found and the search is one letter repeated (e.g "aaa"),
-		// cycle through the first-letter matches.
-		if (key == null && isRepeat) {
-			key = find(newSearch[0], false);
-		}
+		// One letter repeated (e.g "aaa") cycles through the first-letter
+		// matches, even past an option named "aardvark", as native browsers do.
+		const key = isAllSameLetter(newSearch)
+			? find(newSearch[0], false)
+			: find(newSearch, true);
 
 		if (key != null) {
 			manager.setFocusedKey(key);

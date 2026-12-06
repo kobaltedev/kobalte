@@ -38,7 +38,10 @@
  * does, wrapping; with no match, focus stays.
  * A3 repeated letter cycles: for every run of one letter, each press moves
  * focus to the next enabled option after the anchor starting with that letter,
- * wrapping (create-type-select.ts: "cycle through first-letter matches").
+ * wrapping, even when an option's name starts with the repeated letters ("bb"
+ * cycles past "bbq"). Decision by David Di Biase, 2026-12-06: React Aria,
+ * Radix, Zag and Chromium always cycle on a repeated letter (React Aria:
+ * "matching native browser behavior").
  * A4 Space outside a search: for every Space typed with no search active, the
  * search stays empty, so the next letter follows A1 (create-type-select.ts:
  * with no search, Space cycles "the selection/deselection of the focused item").
@@ -53,6 +56,10 @@
  * A8 non-text keys: a Ctrl or Meta chord, or a named key such as Shift or F2,
  * neither moves focus nor changes the search. Decision by David Di Biase,
  * 2026-12-06.
+ * A10 Space in a search doesn't scroll: a Space typed during a search has its
+ * default prevented, so the page does not scroll (the original comment: "Do
+ * not propagate the Space bar event if it's meant to be part of the search";
+ * React Aria prevents it too). Decision by David Di Biase, 2026-12-06.
  * A9 mixed-case run is a search: a run of one letter typed in mixed case
  * ("b", "B") is a search for that text ("bb"), not a repeated letter, so it
  * does not cycle. Decision by David Di Biase, 2026-12-06, keeping today's
@@ -70,16 +77,13 @@
  * disabled and grouped into sections.
  *
  * Limits: the first option is always enabled, because which option takes focus
- * when the list receives it is outside this oracle. No option name starts with
- * the same letter twice, because whether a typed "bb" matches an option named
- * "bbq" or cycles to the next "b" option is undecided. Timing is modelled as
+ * when the list receives it is outside this oracle. Timing is modelled as
  * keys 50 ms or 450 ms apart, or a pause of 600 ms; the 500 ms boundary itself
  * is not varied. Select's closed trigger and Combobox share the owned code but
  * are not driven here. A keyboard delegate without `getKeyForSearch`, or one
  * built without a collator, turns typeahead off silently; that is outside this
  * oracle (decision, 2026-12-06). Select's closed trigger is owned by
- * select/select-trigger-typeahead.oracle.tsx. Open, not yet a law: whether a Space inside a
- * search also prevents the page from scrolling (its preventDefault).
+ * select/select-trigger-typeahead.oracle.tsx.
  */
 import { fireEvent, render } from "@solidjs/testing-library";
 import {
@@ -104,6 +108,7 @@ const LAW = {
 	A7: "A7 typeahead off",
 	A8: "A8 non-text keys",
 	A9: "A9 mixed-case run is a search",
+	A10: "A10 Space in a search doesn't scroll",
 	setup: "setup: initial focus",
 } as const;
 type LawName = (typeof LAW)[keyof typeof LAW];
@@ -146,7 +151,19 @@ const NAMES: string[] = (() => {
 			for (const z of abc) out.push(x + y + z);
 		}
 	}
-	return [...out, "Bca", "Bab", "ác", "á c", "b a", "c ab"];
+	// Names that start with a doubled letter: a repeated letter still cycles.
+	return [
+		...out,
+		"Bca",
+		"Bab",
+		"ác",
+		"á c",
+		"b a",
+		"c ab",
+		"bba",
+		"Bbc",
+		"aab",
+	];
 })();
 const LETTERS = ["a", "b", "c", "B", "á", "d"] as const;
 const WORDS = [...NAMES.filter((n) => n.length > 1), "abd", "b c", "Ba", "ác"];
@@ -228,6 +245,8 @@ const STATES = {
 	nonTextInSearch: "non-text key typed inside an active search",
 	chord: "Ctrl or Meta chord typed",
 	mixedCaseRun: "a run of one letter typed in mixed case",
+	cycledPastDoubled:
+		"a repeated letter cycled past a name starting with it twice",
 } as const;
 const ALL_STATES = Object.values(STATES);
 
@@ -298,6 +317,11 @@ function model(plan: Plan): Expected {
 				states.add(law === LAW.A1 ? STATES.wrapped : STATES.cycleWrapped);
 			if (law === LAW.A3 && focus !== undefined && focus !== anchor)
 				states.add(STATES.cycled);
+			if (
+				law === LAW.A3 &&
+				items.some((it) => !it.disabled && startsWith(it.name, next))
+			)
+				states.add(STATES.cycledPastDoubled);
 			if (law === LAW.A1 && focus !== undefined) {
 				for (
 					let k = (anchor + 1) % items.length;
@@ -348,6 +372,8 @@ type Seen = {
 	ariaDisabled: boolean;
 	/** Indices of the options with aria-selected="true". */
 	selected: number[];
+	/** Whether the last key's default was prevented. */
+	prevented?: boolean;
 };
 
 /** Renders a real Listbox, focuses it, types the plan with fake timers, and records focus after every key. */
@@ -418,6 +444,7 @@ async function driver(
 		flush();
 		await Promise.resolve();
 		observe("initial focus", seen());
+		let prevented: boolean | undefined;
 		for (const [i, a] of plan.actions.entries()) {
 			if (a.kind === "pause") {
 				await elapse(600);
@@ -431,7 +458,7 @@ async function driver(
 				// Like a browser: a capital letter comes with Shift held, and the
 				// Shift and Alt keydowns carry their own modifier.
 				const upper = a.key.length === 1 && a.key !== a.key.toLowerCase();
-				fireEvent.keyDown(target, {
+				prevented = !fireEvent.keyDown(target, {
 					key: a.key,
 					ctrlKey: a.mod === "ctrl",
 					metaKey: a.mod === "meta",
@@ -443,7 +470,7 @@ async function driver(
 			} catch (error) {
 				observe(`error ${i}`, String(error));
 			}
-			observe(checkpointOf(i, a), seen());
+			observe(checkpointOf(i, a), { ...seen(), prevented });
 			await elapse(a.gap ?? 50);
 			// A6 holds after the gap too: a selection change may land later.
 			observe(`${checkpointOf(i, a)} settled`, seen());
@@ -492,6 +519,14 @@ function checkFocus(
 				const s = differs(at, LAW.A6, valueAt(trace, at)?.selected, before);
 				if (s) return s;
 			}
+			// A10: that Space is text, so it must not scroll the page either.
+			const p = differs(
+				step.checkpoint,
+				LAW.A10,
+				valueAt(trace, step.checkpoint)?.prevented,
+				true,
+			);
+			if (p) return p;
 		}
 	}
 	return pass;
@@ -563,8 +598,7 @@ oracleProperty({
 			"For every list, focused option and letter typed with no search active, focus moves to the next enabled option after the focused one whose name starts with the letter (ignoring case and accents), wrapping; with no match, focus stays.",
 		authority:
 			'WAI-ARIA APG Listbox pattern, cited by select.mdx ("Type a character: focus moves to the next item with a name that starts with the typed character"); select.mdx:48 "Typeahead to allow selecting options by typing text".',
-		limits:
-			"The first option is always enabled. Option names never start with the same letter twice.",
+		limits: "The first option is always enabled.",
 	},
 	histories: {
 		arbitrary: fc.record({
@@ -642,7 +676,7 @@ oracleProperty({
 		authority:
 			"Decision by David Di Biase (GitHub davedbase), 2026-12-05: a longer search keeps a focused option that still matches. Matches native <select> (Chromium type_ahead.cc), Radix, Zag and Headless UI.",
 		limits:
-			"The first option is always enabled. Option names never start with the same letter twice. Keys are typed 50 ms or 450 ms apart; the 500 ms boundary itself is not varied.",
+			"The first option is always enabled. Keys are typed 50 ms or 450 ms apart; the 500 ms boundary itself is not varied.",
 	},
 	histories: {
 		arbitrary: fc.record({
@@ -736,11 +770,10 @@ oracleProperty({
 	id: "typeahead.repeated-letter-cycles",
 	law: {
 		statement:
-			"For every run of one letter typed without a pause, each press moves focus to the next enabled option after the focused one whose name starts with that letter (ignoring case and accents), wrapping.",
+			"For every run of one letter typed without a pause, each press moves focus to the next enabled option after the focused one whose name starts with that letter (ignoring case and accents), wrapping, even when an option's name starts with the repeated letters.",
 		authority:
-			'create-type-select.ts (as of 4103ef51): "If not key found, and the search is multiple iterations of the same letter (e.g "aaa"), then cycle through first-letter matches".',
-		limits:
-			"Option names never start with the same letter twice, so a repeated run never matches a name literally.",
+			'create-type-select.ts (as of 4103ef51): "the search is multiple iterations of the same letter (e.g "aaa"), then cycle through first-letter matches". Decision by David Di Biase (GitHub davedbase), 2026-12-06: cycle even when a name starts with the repeated letters, as React Aria (useTypeSelect: "matching native browser behavior"), Radix, Zag and Chromium type_ahead.cc do.',
+		limits: "Runs of one exact character; mixed case is A9.",
 	},
 	histories: {
 		arbitrary: fc.record({
@@ -751,7 +784,11 @@ oracleProperty({
 			),
 		}),
 		...budget,
-		...statesFor([STATES.cycled, STATES.cycleWrapped]),
+		...statesFor([
+			STATES.cycled,
+			STATES.cycleWrapped,
+			STATES.cycledPastDoubled,
+		]),
 		constructed: [
 			{
 				name: "cycle and wrap",
@@ -764,6 +801,19 @@ oracleProperty({
 						{ name: "bc", disabled: false },
 					],
 					runs: [{ letter: "b", times: 3 }],
+				}),
+			},
+			{
+				name: '"bb" cycles past "bba"',
+				enters: [STATES.cycled, STATES.cycledPastDoubled],
+				build: (g): A3History => ({
+					...g,
+					first: "ab",
+					rest: [
+						{ name: "bba", disabled: false },
+						{ name: "bc", disabled: false },
+					],
+					runs: [{ letter: "b", times: 2 }],
 				}),
 			},
 		],
@@ -944,7 +994,7 @@ oracleProperty({
 	id: "typeahead.space-in-search-keeps-selection",
 	law: {
 		statement:
-			"For every Space typed while a search is active, in single and multiple selection, the set of selected options does not change.",
+			"For every Space typed while a search is active, in single and multiple selection, the set of selected options does not change (A6) and the key's default is prevented, so the page does not scroll (A10).",
 		authority:
 			'create-type-select.ts (as of 4103ef51): "Do not propagate the Space bar event if it\'s meant to be part of the search". Approved by David Di Biase (GitHub davedbase), 2026-12-06.',
 		limits:
@@ -1166,11 +1216,10 @@ oracleProperty({
 	id: "typeahead.mixed-case-run",
 	law: {
 		statement:
-			'For every run of one letter typed without a pause in mixed case (e.g. "b" then "B"), the run is a search for that text, not a repeated letter: focus follows A2 for the search "bB" (which no option name matches, see Limits) and does not cycle.',
+			'For every run of one letter typed without a pause in mixed case (e.g. "b" then "B"), the run is a search for that text, not a repeated letter: focus follows A2 for the search "bB" (landing on a name that starts with "bb" if there is one) and does not cycle.',
 		authority:
 			"Decision by David Di Biase (GitHub davedbase), 2026-12-06, keeping today's behavior: React Aria (useTypeSelect), Radix, Zag, Base UI and Chromium's type_ahead.cc all detect a repeated letter by comparing raw characters, and match case-insensitively.",
-		limits:
-			"Option names never start with the same letter twice, so a mixed-case run never matches a name and focus stays where its first letter put it.",
+		limits: "Runs of two or three presses of a, b or c.",
 	},
 	histories: {
 		arbitrary: fc.record({

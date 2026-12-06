@@ -45,8 +45,8 @@
  * timers 50 ms apart (600 ms for a pause) and reads the selection from the
  * hidden native <select> and the listbox state from aria-expanded.
  *
- * Limits: option names come from a small alphabet, never start with the same
- * letter twice, and include disabled options; there are no sections. A Space
+ * Limits: option names come from a small alphabet and include disabled
+ * options; there are no sections. A Space
  * with no search active is typed only as the last key, since it opens the
  * listbox. The trigger's other keys (Enter, the arrows), and disabled or
  * read-only Selects, are not driven: they are keyboard navigation, not
@@ -100,7 +100,7 @@ const NAMES: string[] = (() => {
 			for (const z of abc) out.push(x + y + z);
 		}
 	}
-	return [...out, "Bca", "b a", "c ab"];
+	return [...out, "Bca", "b a", "c ab", "bba", "aab"];
 })();
 const LETTERS = ["a", "b", "c", "B", "d"] as const;
 const WORDS = [...NAMES.filter((n) => n.length > 1), "b c", "Ba"];
@@ -473,7 +473,7 @@ oracleProperty({
 		authority:
 			'select.mdx:48 "Typeahead to allow selecting options by typing text, even without opening the listbox". Decision by David Di Biase (GitHub davedbase), 2026-12-06: match React Aria, Radix, Zag, Base UI and Chromium <select>, which replace the selection, search from the selected option, and treat a Space during a search as text.',
 		limits:
-			"No sections. A Space with no search active is typed only as the last key. Option names never start with the same letter twice.",
+			"No sections. A Space with no search active is typed only as the last key.",
 	},
 	histories: {
 		arbitrary: historyArb,
