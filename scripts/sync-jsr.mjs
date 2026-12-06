@@ -97,6 +97,10 @@ function syncPackage(name, deriveExports) {
 
 // Minimal reader for the top-level `catalog:` map of pnpm-workspace.yaml
 // ("name": version entries, optional quotes and comments).
+// Not a YAML parser: named `catalogs:` are ignored and ranges containing spaces
+// (e.g. ">=1 <2") throw. That is fine while the catalog stays exact-pinned, and
+// it fails loudly rather than syncing a wrong value; swap in a YAML parser if
+// either is ever needed.
 function pnpmCatalog() {
 	const catalog = {};
 	let inCatalog = false;
