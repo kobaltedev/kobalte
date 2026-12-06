@@ -53,6 +53,11 @@
  * A8 non-text keys: a Ctrl or Meta chord, or a named key such as Shift or F2,
  * neither moves focus nor changes the search. Decision by David Di Biase,
  * 2026-12-06.
+ * A9 mixed-case run is a search: a run of one letter typed in mixed case
+ * ("b", "B") is a search for that text ("bb"), not a repeated letter, so it
+ * does not cycle. Decision by David Di Biase, 2026-12-06, keeping today's
+ * behavior: React Aria, Radix, Zag, Base UI and Chromium's <select> all detect
+ * a repeat by comparing raw characters.
  *
  * The model is a step function over (anchor, search) that reads only the plan.
  * It folds case and accents with Unicode decomposition, not with Intl.Collator,
@@ -72,7 +77,8 @@
  * is not varied. Select's closed trigger and Combobox share the owned code but
  * are not driven here. A keyboard delegate without `getKeyForSearch`, or one
  * built without a collator, turns typeahead off silently; that is outside this
- * oracle (decision, 2026-12-06). Open, not yet a law: whether a Space inside a
+ * oracle (decision, 2026-12-06). Select's closed trigger is owned by
+ * select/select-trigger-typeahead.oracle.tsx. Open, not yet a law: whether a Space inside a
  * search also prevents the page from scrolling (its preventDefault).
  */
 import { fireEvent, render } from "@solidjs/testing-library";
@@ -97,6 +103,7 @@ const LAW = {
 	A6: "A6 Space inside a search keeps the selection",
 	A7: "A7 typeahead off",
 	A8: "A8 non-text keys",
+	A9: "A9 mixed-case run is a search",
 	setup: "setup: initial focus",
 } as const;
 type LawName = (typeof LAW)[keyof typeof LAW];
@@ -220,6 +227,7 @@ const STATES = {
 	typeaheadOff: "letter typed with typeahead off",
 	nonTextInSearch: "non-text key typed inside an active search",
 	chord: "Ctrl or Meta chord typed",
+	mixedCaseRun: "a run of one letter typed in mixed case",
 } as const;
 const ALL_STATES = Object.values(STATES);
 
@@ -301,8 +309,12 @@ function model(plan: Plan): Expected {
 				}
 			}
 		} else {
-			// A2: keep the anchor while it still matches.
-			law = LAW.A2;
+			// A2: keep the anchor while it still matches. A9: a run of one letter
+			// in mixed case ("bB") lands here too: it is a search, not a repeat.
+			const folded = fold(next);
+			const mixedRun = [...folded].every((c) => c === folded[0]);
+			if (mixedRun) states.add(STATES.mixedCaseRun);
+			law = mixedRun ? LAW.A9 : LAW.A2;
 			if (startsWith(items[anchor]!.name, next)) {
 				focus = anchor;
 				const later = nextAfter(items, anchor, (n) => startsWith(n, next));
@@ -416,10 +428,15 @@ async function driver(
 				const target = listbox.contains(document.activeElement)
 					? (document.activeElement as HTMLElement)
 					: listbox;
+				// Like a browser: a capital letter comes with Shift held, and the
+				// Shift and Alt keydowns carry their own modifier.
+				const upper = a.key.length === 1 && a.key !== a.key.toLowerCase();
 				fireEvent.keyDown(target, {
 					key: a.key,
 					ctrlKey: a.mod === "ctrl",
 					metaKey: a.mod === "meta",
+					shiftKey: upper || a.key === "Shift",
+					altKey: a.key === "Alt",
 				});
 				flush();
 				await Promise.resolve();
@@ -428,6 +445,8 @@ async function driver(
 			}
 			observe(checkpointOf(i, a), seen());
 			await elapse(a.gap ?? 50);
+			// A6 holds after the gap too: a selection change may land later.
+			observe(`${checkpointOf(i, a)} settled`, seen());
 		}
 	} finally {
 		r.unmount();
@@ -468,13 +487,11 @@ function checkFocus(
 		);
 		if (d) return d;
 		if (step.keepsSelectionSince !== undefined) {
-			const s = differs(
-				step.checkpoint,
-				LAW.A6,
-				valueAt(trace, step.checkpoint)?.selected,
-				valueAt(trace, step.keepsSelectionSince)?.selected,
-			);
-			if (s) return s;
+			const before = valueAt(trace, step.keepsSelectionSince)?.selected;
+			for (const at of [step.checkpoint, `${step.checkpoint} settled`]) {
+				const s = differs(at, LAW.A6, valueAt(trace, at)?.selected, before);
+				if (s) return s;
+			}
 		}
 	}
 	return pass;
@@ -721,7 +738,7 @@ oracleProperty({
 		statement:
 			"For every run of one letter typed without a pause, each press moves focus to the next enabled option after the focused one whose name starts with that letter (ignoring case and accents), wrapping.",
 		authority:
-			'create-type-select.ts:69-70: "the search is multiple iterations of the same letter (e.g "aaa"), then cycle through first-letter matches".',
+			'create-type-select.ts (as of 4103ef51): "If not key found, and the search is multiple iterations of the same letter (e.g "aaa"), then cycle through first-letter matches".',
 		limits:
 			"Option names never start with the same letter twice, so a repeated run never matches a name literally.",
 	},
@@ -781,7 +798,7 @@ oracleProperty({
 		statement:
 			"For every Space typed with no search active, the search stays empty, so the next letter typed without a pause moves focus as a first letter does.",
 		authority:
-			'create-type-select.ts:52-55: with an empty search, Space "should cycle through the selection/deselection of the focused item".',
+			'create-type-select.ts (as of 4103ef51): with an empty search, pressing Space "should cycle through the selection/deselection of the focused item".',
 		limits:
 			"The first option is always enabled. Only a Space followed by one letter is generated.",
 	},
@@ -929,7 +946,7 @@ oracleProperty({
 		statement:
 			"For every Space typed while a search is active, in single and multiple selection, the set of selected options does not change.",
 		authority:
-			'create-type-select.ts: during a search, Space "is part of the text, so do not let it reach selection" (originally: "Do not propagate the Space bar event if it\'s meant to be part of the search"). Approved by David Di Biase (GitHub davedbase), 2026-12-06.',
+			'create-type-select.ts (as of 4103ef51): "Do not propagate the Space bar event if it\'s meant to be part of the search". Approved by David Di Biase (GitHub davedbase), 2026-12-06.',
 		limits:
 			"Only Spaces inside a word typed without a pause are generated; the option may already be selected by a Space typed before the search.",
 	},
@@ -1140,6 +1157,69 @@ oracleProperty({
 						: o,
 				);
 			},
+		},
+	],
+});
+
+type A9History = Base & { runs: { letter: string; upper: boolean[] }[] };
+oracleProperty({
+	id: "typeahead.mixed-case-run",
+	law: {
+		statement:
+			'For every run of one letter typed without a pause in mixed case (e.g. "b" then "B"), the run is a search for that text, not a repeated letter: focus follows A2 for the search "bB" (which no option name matches, see Limits) and does not cycle.',
+		authority:
+			"Decision by David Di Biase (GitHub davedbase), 2026-12-06, keeping today's behavior: React Aria (useTypeSelect), Radix, Zag, Base UI and Chromium's type_ahead.cc all detect a repeated letter by comparing raw characters, and match case-insensitively.",
+		limits:
+			"Option names never start with the same letter twice, so a mixed-case run never matches a name and focus stays where its first letter put it.",
+	},
+	histories: {
+		arbitrary: fc.record({
+			...baseFields,
+			runs: fc.array(
+				fc.record({
+					letter: fc.constantFrom("a", "b", "c"),
+					upper: fc.array(fc.boolean(), { minLength: 2, maxLength: 3 }),
+				}),
+				{ minLength: 1, maxLength: 2 },
+			),
+		}),
+		...budget,
+		...statesFor([STATES.mixedCaseRun]),
+		constructed: [
+			{
+				name: '"b" then "B"',
+				enters: [STATES.mixedCaseRun],
+				build: (g): A9History => ({
+					...g,
+					first: "ab",
+					rest: [
+						{ name: "ba", disabled: false },
+						{ name: "bc", disabled: false },
+					],
+					runs: [{ letter: "b", upper: [false, true] }],
+				}),
+			},
+		],
+	},
+	resolve: (h: A9History): Plan =>
+		planOf(
+			h,
+			h.runs.flatMap((r) => [
+				...r.upper.map((up) => key(up ? r.letter.toUpperCase() : r.letter)),
+				PAUSE,
+			]),
+		),
+	owns: [
+		"src/list/list-keyboard-delegate.ts#ListKeyboardDelegate.getKeyForSearch",
+		"src/selection/create-type-select.ts#createTypeSelect",
+	],
+	...shared,
+	calibrations: [
+		{
+			name: "a mixed-case run cycles",
+			law: LAW.A9,
+			history: { constructed: '"b" then "B"' },
+			corrupt: shiftFirst(LAW.A9),
 		},
 	],
 });

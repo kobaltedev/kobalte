@@ -33,9 +33,14 @@
  *
  * Limits: an exact midpoint between two grid points is not judged, because the
  * tie direction is undecided. Values and limits have at most four decimals and
- * steps at most two, and stay within ±60. B5 alone draws arbitrary doubles.
- * Calls with an undefined min or max (NumberField without limits) are outside
- * B1 and B2.
+ * steps at most two, and stay within ±60, except fine plans: counts of
+ * 0.00000001 within ±0.004, with steps such as 1e-7 written in exponent
+ * notation. B5 alone draws arbitrary doubles.
+ *
+ * An undefined min or max is how NumberField calls the helper without limits.
+ * B1 and B2 cover those calls too: a missing limit bounds nothing on its side,
+ * and without a min the grid is every whole multiple of step, starting at 0
+ * (number-field-root.tsx: a missing limit is NaN, "which will use 0 instead").
  */
 import {
 	differs,
