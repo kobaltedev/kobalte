@@ -2,7 +2,7 @@
 
 Findings from exploring Kobalte with [`@tanstack/oracles`](https://tanstack.com/blog/introducing-tanstack-oracles). Each finding comes from a probe: a small script that calls the real code with chosen inputs. Every finding below was reproduced through a public component (`Listbox`, `NumberField`, `Slider`) under the repository's own Vitest + jsdom setup, except where noted.
 
-No production code changes yet. The plan is oracle first: for each finding confirmed as a bug, write a property-based oracle that fails on it, then make the fix and show the oracle pass.
+All findings below were confirmed as bugs and are fixed on this branch, oracle first: each fix went in only after a property-based oracle failed on the unchanged code, and the same oracle passes on the fix. See [Oracles, laws and fixes](#oracles-laws-and-fixes) for the laws, the fixes, two further bugs the oracles found, the gap-check results and the open questions.
 
 ## Summary
 
@@ -14,7 +14,7 @@ No production code changes yet. The plan is oracle first: for each finding confi
 | 4   | NumberField       | `maxValue={0}` (and `minValue={0}`) is ignored when formatting on blur                  | `packages/core/src/number-field/number-field-root.tsx:350-353`                                       | React Aria and Zag treat 0 as a limit.                                                    |
 | 5   | `snapValueToStep` | Snapped values can land one step _above_ `max` when max sits just under a step boundary | `packages/utils/src/number.ts:65` and `:68`                                                          | React Stately has the same code (still unfixed). Zag fixed it (#3562).                    |
 
-Also noted, not yet shown through a component:
+Also noted in the first pass (finding 6 has since been shown through NumberField too, as `aria-valuenow="-10.809999999999999"` after ArrowUp from -17.81 with step 7):
 
 - **6. `snapValueToStep` floating-point noise:** when `min` has more decimals than `step`, the result can carry float noise (`6.720000000000001`), and snapping it again gives a slightly different number. 10,772 of 183,084 random helper cases. The Slider and NumberField paths tried so far came out clean.
 - **Design question, midpoint ties:** a value exactly halfway between two steps rounds down 152 times and up 222 times out of 374, depending on float noise. The JSDoc ("the closest valid step") doesn't settle which way it should go.
@@ -163,9 +163,88 @@ snapValueToStep(1e6, 0, 0.1999, 0.1)   // 0.2
 - `snapValueToStep` results always stayed in `[min, max]` (apart from #5), always landed on the `min + k·step` grid, and were the nearest step whenever the value wasn't an exact midpoint.
 - Non-zero NumberField limits clamp correctly on blur.
 
-## Open questions for review
+## Oracles, laws and fixes
 
-For each of 1–5: is it a bug, or intended? Once decided, the next step is to propose the oracle laws (one oracle for typeahead, one for step snapping and NumberField stepping), build them so they fail on the unchanged code, then fix.
+All laws below were approved by David Di Biase (GitHub davedbase) on 2026-12-05 and 2026-12-06; the approvals are recorded in each law's `authority`.
+
+### Oracle files
+
+| File                                                              | Owns                                                                     | Drives                                                                                                                  |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `packages/core/src/selection/typeahead.oracle.tsx`                | `ListKeyboardDelegate.getKeyForSearch`, `createTypeSelect`               | A real `Listbox`: keys with fake timers, single and multiple selection, sections, disabled options, `disallowTypeAhead` |
+| `packages/utils/src/number.oracle.ts`                             | `snapValueToStep`                                                        | The helper directly                                                                                                     |
+| `packages/core/src/number-field/number-field-stepping.oracle.tsx` | `varyValue`, `format`, `handleDecimalOperation`, the input's `onKeyDown` | A real `NumberField`: arrow, page, Home and End keys, the increment/decrement buttons, typing, blur                     |
+
+They are named `*.oracle.{ts,tsx}`, so the packages' own `vitest run` does not pick them up; each package has a `vitest.oracle.config.ts`. Run one with `pnpm exec vitest run --config vitest.oracle.config.ts` inside the package, or gap-check it from the repository root:
+
+```sh
+VITE_CONFIG_NATIVE_IGNORE_WARNING=true pnpm exec oracle-gaps --package packages/core \
+  --source src/list/list-keyboard-delegate.ts,src/selection/create-type-select.ts \
+  --config vitest.oracle.config.ts --seed 20261205
+```
+
+`@tanstack/oracles` and `fast-check` are added as root dev dependencies.
+
+### Laws
+
+**Typeahead (oracle A)**
+
+- **A1 first letter:** a letter typed with no search active moves focus to the next enabled option after the focused one that starts with it, wrapping; no match, no move.
+- **A2 longer search keeps a match:** a search of two or more keys (not all the same letter) keeps focus on the focused option while it still matches; otherwise it moves to the next match after it, wrapping. _(Finding 1)_
+- **A3 repeated letter cycles:** each press of a repeated letter moves to the next option starting with it, wrapping.
+- **A4 Space outside a search:** a Space with no search active leaves the search empty, so the next letter is a first letter. _(Finding 2)_
+- **A5 focus is an option:** focus is always on an enabled option, and no key throws.
+- **A6 Space inside a search keeps the selection:** in single and multiple selection. _(Finding 7)_
+- **A7 typeahead off:** with `disallowTypeAhead`, no key moves focus.
+- **A8 non-text keys:** Ctrl/Meta chords and named keys (Shift, F2, …) neither move focus nor change the search.
+
+**Step snapping and NumberField (oracle B)**
+
+- **B1 in range:** `snapValueToStep` returns a value in `[min, max]`; a NumberField's value after every key press, button press or blur is in `[minValue, maxValue]`, including limits of 0. Only clearing the field, or committing text it refuses, may leave it empty. _(Findings 4, 5)_
+- **B2 nearest step:** away from exact midpoints, `snapValueToStep` returns the nearest grid point `min + k·step` in range, as the exact decimal. _(Findings 5, 6, 8)_
+- **B3 direction:** from a value in range, up actions never lower the value and down actions never raise it; at the limit it stays. _(Finding 3)_ Narrowed on 2026-12-06 to values in range: when a typed value is outside the range, B1 wins and a step brings it back inside, as in React Aria and Zag.
+- **B4 step size and ends:** from a value on the grid with a whole step to spare, arrows and buttons move exactly `step`; from the `largeStep` grid, page keys move exactly `largeStep`; Home and End set `minValue` and `maxValue`.
+- **B5 no throw.**
+
+### Further bugs the oracles found
+
+- **7. Typeahead: a Space typed during a search selects the focused option**, in single and multiple selection. The key reaches the option's own Enter/Space handler before the list's typeahead. Shrunk counterexample: options `[a]`, type `á`, Space → `a` is selected. React Aria handles typeahead in the capture phase; Radix's item checks for an active search; Headless UI sends the Space to the search.
+- **8. `snapValueToStep`: a `min` with more decimals than `step` is rounded away.** The final `roundToStepPrecision` rounds to the step's decimals, so `snapValueToStep(-19.46, 8.8437, 38.08, 2.5)` returns `8.84`, below min and off the grid. In 300,000 random helper cases with up to four decimals in min, this class accounted for about 68,000 failures; it never occurs when min has no more decimals than step. The same oracle also showed the mirror of finding 5, one step _short_ of an on-grid max (`(25.54, -16.9, -9.9, 7)` → `-16.9`), and float noise above max (`0.3000000000000007` for max `0.3`).
+
+### Fixes
+
+| Finding | Fix                                                                                                                                                                                                                                                                  |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1       | `create-type-select.ts`: a longer search starts at the focused option, so it stays while it matches; a first letter starts after it.                                                                                                                                 |
+| 2       | `create-type-select.ts`: a Space with an empty search returns before touching the search.                                                                                                                                                                            |
+| 7       | `create-selectable-collection.ts`: typeahead listens for `keydown` in the capture phase on the collection element, before the focused item. `isTypeAheadActive` (returned but never read) is removed.                                                                |
+| 5, 6, 8 | `utils/src/number.ts`: `snapValueToStep` counts in whole units of the finest decimal among step, min and max and returns `(min + k·step) / scale` exactly, the approach Zag took in #3562. Midpoints still round away from min (or from 0 without a min), as before. |
+| 4       | `number-field-root.tsx` `format()`: clamps with `!= null` checks, so a limit of 0 is a limit.                                                                                                                                                                        |
+| 3       | `number-field-root.tsx` `varyValue()`: from a value in range, a step that would move the wrong way leaves the value as it is, like HTML `stepUp()`/`stepDown()`.                                                                                                     |
+
+`list-keyboard-delegate.ts`: a redundant `if (item)` guard is removed; the gap check showed it could never be false.
+
+### Verification
+
+- Each oracle failed on the unchanged code under the law of its finding (A2, A4, A6, B1, B2, B3, B4) and passes on the fixes: 129 tests in `packages/core`, 40 in `packages/utils`.
+- Existing suites: Listbox, Select, Combobox, Menu, selection, list and TagsInput pass (174), as do NumberField, Slider and the color components (132). Typecheck and Biome are clean.
+- The full `packages/core` suite passes apart from 5 Slider/ColorSlider drag tests that depend on test-file order. They fail on `main`'s code too when `button.test.tsx` runs before `slider.test.tsx` in one worker: `installPointerEvent()` (`packages/tests/src/utils.ts`) stubs `PointerEvent` with `vi.stubGlobal` but its `afterAll` only reassigns `globalThis.PointerEvent`. Not fixed here.
+
+### Gap checks
+
+| Oracle            | Mutants         | Gaps        | What the remaining gaps are                                                                                                                                                                                                                                                                        |
+| ----------------- | --------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Typeahead         | 157             | 6 (from 24) | Delegates without a collator or `getKeyForSearch` (outside the oracle, by decision); `getKeyBelow` returning section headers (arrow-key navigation, a future oracle); `onTypeSelect` (Select's closed trigger, a separate spot); one equivalent mutant; Space's `preventDefault` (open question 2) |
+| `snapValueToStep` | 56              | 5 (from 17) | Equivalent mutants: comparisons whose operands can never be equal, and the integer-tolerance edge                                                                                                                                                                                                  |
+| NumberField       | 374 (121 owned) | 51          | Off-grid starts (open question 1); keys' `preventDefault` (open question 2); hidden form input (open question 3); modifier keys, `format={false}` and fields without limits (stated limits); equivalent mutants in `handleDecimalOperation`, now redundant behind the exact snap                   |
+
+### Open questions
+
+1. **Off-grid start:** from a value between grid points (3.5 with step 1), should ArrowUp go to the nearest grid point above (4, as HTML `stepUp()` snaps to the step base, and as the code does today)? As a law it would close 5 NumberField gaps.
+2. **`preventDefault`:** should a law judge that a Space during a search, and NumberField's arrow, page, Home and End keys, don't scroll the page? The driver can observe it.
+3. **Hidden form input:** should B1 also judge the value NumberField submits with a form?
+4. **Test-helper leak:** fix `installPointerEvent()` here or separately?
+5. **Still undecided from the first pass:** the midpoint tie direction; whether `bb` should match an option named `Bbq` or cycle to the next `B` option; whether End at an off-grid max goes to max (today) or to the last grid point under it (React Aria).
 
 ## Method notes
 
