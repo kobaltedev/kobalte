@@ -174,7 +174,7 @@ export function NavigationMenuRoot<T extends ValidComponent = "ul">(
 
 	const { isMounted: viewportPresent } = createPresence(
 		() => mergedProps.forceMount || show() || expanded() || undefined,
-		{ transitionDuration: 0 },
+		{ transitionDuration: 0, animations: true, element: viewportRef },
 	);
 
 	createEffect(

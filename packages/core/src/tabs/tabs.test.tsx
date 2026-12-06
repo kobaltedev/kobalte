@@ -6,10 +6,10 @@
  * https://github.com/adobe/react-spectrum/blob/703ab7b4559ecd4fc611e7f2c0e758867990fe01/packages/@react-spectrum/tabs/test/Tabs.test.js
  */
 
-import { createPointerEvent } from "@kobalte/tests";
+import { createPointerEvent, installAnimationsMock } from "@kobalte/tests";
 import { fireEvent, render, within } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
-import { flush } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { vi } from "vitest";
 
 import * as Tabs from ".";
@@ -660,5 +660,40 @@ describe("Tabs", () => {
 		flush();
 
 		expect(scrollIntoViewSpy).not.toHaveBeenCalled();
+	});
+});
+
+describe("Tabs exit animation", () => {
+	const animations = installAnimationsMock();
+
+	const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+
+	it("should keep the content mounted until its exit animation finishes", async () => {
+		const [value, setValue] = createSignal("one");
+
+		const { getByTestId, queryByTestId } = render(() => (
+			<Tabs.Root value={value()}>
+				<Tabs.List>
+					<Tabs.Trigger value="one">One</Tabs.Trigger>
+					<Tabs.Trigger value="two">Two</Tabs.Trigger>
+				</Tabs.List>
+				<Tabs.Content value="one" data-testid="content">
+					One
+				</Tabs.Content>
+				<Tabs.Content value="two">Two</Tabs.Content>
+			</Tabs.Root>
+		));
+
+		const finish = animations.animate(getByTestId("content"));
+
+		setValue("two");
+		await wait();
+
+		expect(queryByTestId("content")).toBeInTheDocument();
+
+		finish();
+		await wait();
+
+		expect(queryByTestId("content")).not.toBeInTheDocument();
 	});
 });

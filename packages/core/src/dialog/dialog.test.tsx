@@ -6,7 +6,9 @@
  * https://github.com/adobe/react-spectrum/blob/810579b671791f1593108f62cdc1893de3a220e3/packages/@react-spectrum/dialog/test/Dialog.test.js
  */
 
+import { installAnimationsMock } from "@kobalte/tests";
 import { render } from "@solidjs/testing-library";
+import { createSignal } from "solid-js";
 
 import * as Dialog from ".";
 
@@ -41,5 +43,59 @@ describe("Dialog", () => {
 		const description = getByTestId("description");
 
 		expect(panel).toHaveAttribute("aria-describedby", description.id);
+	});
+
+	describe("exit animation", () => {
+		const animations = installAnimationsMock();
+
+		const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+
+		const renderDialog = () => {
+			const [open, setOpen] = createSignal(true);
+
+			const result = render(() => (
+				<Dialog.Root open={open()}>
+					<Dialog.Overlay data-testid="overlay" />
+					<Dialog.Content>content</Dialog.Content>
+				</Dialog.Root>
+			));
+
+			return { ...result, setOpen };
+		};
+
+		it("should keep the content mounted until its exit animation finishes", async () => {
+			const { getByRole, queryByRole, queryByTestId, setOpen } = renderDialog();
+
+			const finish = animations.animate(getByRole("dialog"));
+
+			setOpen(false);
+			await wait();
+
+			expect(queryByRole("dialog")).toBeInTheDocument();
+			expect(queryByTestId("overlay")).not.toBeInTheDocument();
+
+			finish();
+			await wait();
+
+			expect(queryByRole("dialog")).not.toBeInTheDocument();
+		});
+
+		it("should keep the overlay mounted until its exit animation finishes", async () => {
+			const { getByTestId, queryByRole, queryByTestId, setOpen } =
+				renderDialog();
+
+			const finish = animations.animate(getByTestId("overlay"));
+
+			setOpen(false);
+			await wait();
+
+			expect(queryByTestId("overlay")).toBeInTheDocument();
+			expect(queryByRole("dialog")).not.toBeInTheDocument();
+
+			finish();
+			await wait();
+
+			expect(queryByTestId("overlay")).not.toBeInTheDocument();
+		});
 	});
 });

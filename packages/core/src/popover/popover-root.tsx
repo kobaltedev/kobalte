@@ -151,7 +151,7 @@ export function PopoverRoot(props: PopoverRootProps) {
 
 	const { isMounted: contentPresent } = createPresence(
 		() => mergedProps.forceMount || disclosureState.isOpen() || undefined,
-		{ transitionDuration: 0 },
+		{ transitionDuration: 0, animations: true, element: contentRef },
 	);
 
 	const dataset: Accessor<PopoverDataSet> = createMemo(() => ({
