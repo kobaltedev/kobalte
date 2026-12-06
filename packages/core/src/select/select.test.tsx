@@ -6,14 +6,14 @@
  * https://github.com/adobe/react-spectrum/blob/5c1920e50d4b2b80c826ca91aff55c97350bf9f9/packages/@react-spectrum/picker/test/Picker.test.js
  */
 import {
+	captureReactivityDiagnostics,
 	createPointerEvent,
 	installAnimationsMock,
 	installPointerEvent,
 } from "@kobalte/tests";
 import { fireEvent, render, screen, within } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
-import { createMemo, createSignal, flush, OBSERVE } from "solid-js";
-import { attribution } from "solid-js/attribution";
+import { createMemo, createSignal, flush } from "solid-js";
 import { vi } from "vitest";
 
 import * as Select from ".";
@@ -4465,24 +4465,3 @@ describe("Select label reactivity diagnostics", () => {
 		}
 	});
 });
-
-// The EFFECT_* findings come from the attribution engine, so it is enabled for
-// the capture. Returns the messages of the reactivity diagnostics so far.
-function captureReactivityDiagnostics() {
-	const release = attribution.enable({ log: false });
-	const capture = OBSERVE!.diagnostics.capture();
-	return {
-		messages: () =>
-			capture.events
-				.filter((event) =>
-					/^(STRICT_READ_UNTRACKED|EFFECT_WRITES_OWN_SOURCE|EFFECT_RELAY_TEAR)$/.test(
-						event.code,
-					),
-				)
-				.map((event) => event.message),
-		stop: () => {
-			capture.stop();
-			release();
-		},
-	};
-}

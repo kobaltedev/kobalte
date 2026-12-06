@@ -6,11 +6,14 @@
  * https://github.com/adobe/react-spectrum/blob/703ab7b4559ecd4fc611e7f2c0e758867990fe01/packages/@react-spectrum/tabs/test/Tabs.test.js
  */
 
-import { createPointerEvent, installAnimationsMock } from "@kobalte/tests";
+import {
+	captureReactivityDiagnostics,
+	createPointerEvent,
+	installAnimationsMock,
+} from "@kobalte/tests";
 import { fireEvent, render, within } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
-import { createSignal, flush, OBSERVE } from "solid-js";
-import { attribution } from "solid-js/attribution";
+import { createSignal, flush } from "solid-js";
 import { vi } from "vitest";
 
 import * as Tabs from ".";
@@ -746,25 +749,3 @@ describe("Tabs reactivity diagnostics", () => {
 		}
 	});
 });
-
-// The EFFECT_* findings come from the attribution engine, so it is enabled for
-// the capture. Returns the messages of the reactivity diagnostics so far.
-function captureReactivityDiagnostics() {
-	const release = attribution.enable({ log: false });
-	const capture = OBSERVE!.diagnostics.capture();
-	return {
-		messages: () =>
-			capture.events
-				.filter((event) =>
-					/^(STRICT_READ_UNTRACKED|EFFECT_WRITES_OWN_SOURCE|EFFECT_RELAY_TEAR)$/.test(
-						event.code,
-					),
-				)
-				.map((event) => event.message),
-		clear: () => capture.clear(),
-		stop: () => {
-			capture.stop();
-			release();
-		},
-	};
-}

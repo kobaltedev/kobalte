@@ -6,10 +6,13 @@
  * https://github.com/adobe/react-spectrum/blob/810579b671791f1593108f62cdc1893de3a220e3/packages/@react-spectrum/radio/test/Radio.test.js
  */
 
-import { installAnimationsMock, installPointerEvent } from "@kobalte/tests";
+import {
+	captureReactivityDiagnostics,
+	installAnimationsMock,
+	installPointerEvent,
+} from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
-import { createSignal, flush, OBSERVE } from "solid-js";
-import { attribution } from "solid-js/attribution";
+import { createSignal, flush } from "solid-js";
 import { vi } from "vitest";
 
 import * as RadioGroup from ".";
@@ -1650,24 +1653,3 @@ describe("RadioGroup reactivity diagnostics", () => {
 		}
 	});
 });
-
-// The EFFECT_* findings come from the attribution engine, so it is enabled for
-// the capture. Returns the messages of the reactivity diagnostics so far.
-function captureReactivityDiagnostics() {
-	const release = attribution.enable({ log: false });
-	const capture = OBSERVE!.diagnostics.capture();
-	return {
-		messages: () =>
-			capture.events
-				.filter((event) =>
-					/^(STRICT_READ_UNTRACKED|EFFECT_WRITES_OWN_SOURCE|EFFECT_RELAY_TEAR)$/.test(
-						event.code,
-					),
-				)
-				.map((event) => event.message),
-		stop: () => {
-			capture.stop();
-			release();
-		},
-	};
-}
