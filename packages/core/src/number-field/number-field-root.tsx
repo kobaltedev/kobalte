@@ -355,8 +355,17 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 
 			const formattedValue = context.formatNumber(rawValue);
 
+			// Rounding to the display can cross a limit: a max of 0.0199 shows as
+			// "0.02". Then the value stays the clamped number and only the text
+			// shows the rounding, as in Base UI; otherwise the text is the value.
+			const shown = numberParser().parse(formattedValue);
+			const crossesLimit =
+				(context.minValue() != null && shown < context.minValue()) ||
+				(context.maxValue() != null && shown > context.maxValue());
+			const nextValue = crossesLimit ? rawValue : formattedValue;
+
 			// biome-ignore lint/suspicious/noDoubleEquals: loose comparison
-			if (value() != formattedValue) setValue(formattedValue);
+			if (value() != nextValue) setValue(nextValue);
 			if (inputRef()) inputRef()!.value = formattedValue;
 
 			if (hiddenInputRef()) hiddenInputRef()!.value = String(rawValue);

@@ -25,6 +25,14 @@
  * maxValue (Spinbutton pattern).
  * B5 no throw: no action throws.
  *
+ * B1 covers a limit with more decimals than the display shows (decided by
+ * David Di Biase, 2026-12-06). With maxValue 0.0199 and the default format (3
+ * fraction digits), typing 0.02 used to commit 0.02: the clamp gave 0.0199,
+ * the display rounded it to "0.02", and the text became the value. The value
+ * now stays the clamped number while the text shows the rounding, as in Base
+ * UI, which clamps again after rounding and never takes its value from the
+ * display. React Aria has the same bug; Zag has it only with formatOptions.
+ *
  * Each law is a relation between the value before and after one action, so the
  * check walks the observed values pairwise and needs no prediction of the
  * whole run; the model only names what a plan is about to exercise. Exact
@@ -95,11 +103,15 @@ type Limits =
 	| { kind: "free"; min: number; span: number }
 	| { kind: "zeroMax"; span: number }
 	| { kind: "zeroMin"; span: number }
-	| { kind: "under"; min: number; k: number };
+	| { kind: "under"; min: number; k: number; eps: number };
 type History = {
 	limits: Limits;
 	step: number;
-	largeMultiple: number | undefined;
+	/** largeStep: a whole multiple of step, any number of cents, or the default. */
+	large:
+		| { kind: "multiple"; m: number }
+		| { kind: "free"; units: number }
+		| undefined;
 	/** Where the start value sits in the range, as a fraction of 1000. */
 	at: number;
 	actions: Action[];
@@ -125,6 +137,8 @@ const limitsArb: fc.Arbitrary<Limits> = fc.oneof(
 		kind: fc.constant("under" as const),
 		min: cents(-20, 20),
 		k: fc.integer({ min: 1, max: 12 }),
+		/** How far under the grid point max sits, in units of 0.0001. */
+		eps: fc.constantFrom(1, 10, 100),
 	}),
 );
 const keyArb = fc.record({
@@ -158,9 +172,19 @@ const historyOf = (action: fc.Arbitrary<Action>) =>
 	fc.record({
 		limits: limitsArb,
 		step: fc.constantFrom(...STEPS),
-		largeMultiple: fc.option(fc.integer({ min: 2, max: 5 }), {
-			nil: undefined,
-		}),
+		large: fc.option(
+			fc.oneof(
+				fc.record({
+					kind: fc.constant("multiple" as const),
+					m: fc.integer({ min: 2, max: 5 }),
+				}),
+				fc.record({
+					kind: fc.constant("free" as const),
+					units: cents(0.05, 8),
+				}),
+			),
+			{ nil: undefined },
+		),
 		at: fc.integer({ min: 0, max: 1000 }),
 		actions: fc.array(action, { minLength: 1, maxLength: 8 }),
 	});
@@ -186,7 +210,7 @@ function resolve(h: History): Plan {
 			break;
 		case "under":
 			M = h.limits.min;
-			X = M + Math.max(h.limits.k * S - 100, S);
+			X = M + Math.max(h.limits.k * S - h.limits.eps, S);
 			break;
 	}
 	// The start value is a whole count of cents inside the range.
@@ -196,7 +220,11 @@ function resolve(h: History): Plan {
 		max: X / UNIT,
 		step: h.step,
 		largeStep:
-			h.largeMultiple === undefined ? undefined : (S * h.largeMultiple) / UNIT,
+			h.large === undefined
+				? undefined
+				: h.large.kind === "multiple"
+					? (S * h.large.m) / UNIT
+					: h.large.units / UNIT,
 		start: Math.min(Math.max(start, M), X) / UNIT,
 		actions: h.actions,
 	};
@@ -209,6 +237,7 @@ const STATES = {
 	commitOutside: "typed a value outside the range, then blurred",
 	stepFromOutside: "stepped from a typed value outside the range",
 	stepFromEmpty: "stepped from an empty field",
+	finerLimit: "committed past a limit with more decimals than the display",
 	offGridMax: "max off the step grid",
 	upAtMax: "an up action at max",
 	downAtMin: "a down action at min",
@@ -231,6 +260,13 @@ function model(plan: Plan): Expected {
 	for (const a of plan.actions) {
 		if (a.kind === "commit") {
 			const v = Number(a.text);
+			// Intl.NumberFormat shows at most 3 fraction digits by default.
+			const finer = (x: number) => u(x) % 10 !== 0;
+			if (
+				(v > plan.max && finer(plan.max)) ||
+				(v < plan.min && finer(plan.min))
+			)
+				states.add(STATES.finerLimit);
 			if (v < plan.min || v > plan.max) states.add(STATES.commitOutside);
 		}
 		if (a.kind === "button") states.add(STATES.button);
@@ -406,6 +442,8 @@ function checkDirection(plan: Plan, trace: ReadonlyArray<Observation>) {
 	if (error) return error;
 	for (const p of pairs(plan, trace)) {
 		if (p.before === null || p.after === null) continue;
+		// From a typed value outside the range, B1 decides (see the law).
+		if (p.before < plan.min || p.before > plan.max) continue;
 		const up = isUp(p.action);
 		const down = isDown(p.action);
 		if (!up && !down) continue;
@@ -524,6 +562,7 @@ oracleProperty({
 			STATES.commitOutside,
 			STATES.stepFromOutside,
 			STATES.stepFromEmpty,
+			STATES.finerLimit,
 		]),
 		constructed: [
 			{
@@ -544,6 +583,16 @@ oracleProperty({
 						limits: { kind: "free", min: 0, span: 100_000 },
 						step: 1,
 						actions: [{ kind: "type", text: "50" }, key("ArrowUp")],
+					}),
+			},
+			{
+				name: "type past a max with four decimals",
+				enters: [STATES.finerLimit, STATES.commitOutside],
+				build: (g: History) =>
+					at(g, {
+						limits: { kind: "under", min: 0, k: 2, eps: 1 },
+						step: 0.01,
+						actions: [{ kind: "commit", text: "0.02" }],
 					}),
 			},
 			{
@@ -594,6 +643,8 @@ oracleProperty({
 			fc.oneof(
 				{ weight: 3, arbitrary: keyArb },
 				{ weight: 1, arbitrary: buttonArb },
+				{ weight: 1, arbitrary: commitArb },
+				{ weight: 1, arbitrary: typeArb },
 			),
 		),
 		...budget,
@@ -661,6 +712,8 @@ oracleProperty({
 			fc.oneof(
 				{ weight: 4, arbitrary: keyArb },
 				{ weight: 1, arbitrary: buttonArb },
+				{ weight: 1, arbitrary: commitArb },
+				{ weight: 1, arbitrary: typeArb },
 			),
 		),
 		...budget,
@@ -673,7 +726,7 @@ oracleProperty({
 					at(g, {
 						limits: { kind: "free", min: 0, span: 300_000 },
 						step: 2.5,
-						largeMultiple: undefined,
+						large: undefined,
 						actions: [
 							key("Home"),
 							key("ArrowUp"),
@@ -689,7 +742,7 @@ oracleProperty({
 					at(g, {
 						limits: { kind: "free", min: 0, span: 300_000 },
 						step: 0.1,
-						largeMultiple: 3,
+						large: { kind: "multiple", m: 3 },
 						actions: [key("Home"), key("PageUp"), key("PageUp")],
 					}),
 			},
