@@ -70,9 +70,9 @@ export function snapValueToStep(
 	const stepUnits = units(step);
 	const baseUnits = units(base);
 
-	// The nearest grid point; a midpoint rounds away from `min` (or from 0).
-	const steps = (units(value) - baseUnits) / stepUnits;
-	let k = Math.sign(steps) * Math.round(Math.abs(steps));
+	// The nearest grid point; at an exact midpoint, the one nearer positive
+	// infinity, as HTML asks of number and range inputs (`Math.round`).
+	let k = Math.round((units(value) - baseUnits) / stepUnits);
 
 	// Above max, the last grid point at or below it; below min, min.
 	if (!Number.isNaN(max)) {

@@ -19,10 +19,13 @@
  * between them, the result is in [min, max] (number.ts JSDoc: "forces it to
  * the closest min/max if it's outside"; number-field.mdx and slider.mdx:
  * "The largest value allowed" / "The maximum slider value").
- * B2 nearest step: for every value that is not exactly halfway between two grid
- * points, the result is the grid point nearest to it, written as that exact
- * decimal, so snapping a snapped value returns it unchanged (JSDoc: "forces it
- * to the closest valid step").
+ * B2 nearest step: for every value, the result is the grid point nearest to
+ * it, written as that exact decimal, so snapping a snapped value returns it
+ * unchanged (JSDoc: "forces it to the closest valid step"). A value exactly
+ * halfway between two grid points goes to the one nearer positive infinity
+ * (HTML: for type=number user agents "are encouraged to pick the one nearest
+ * positive infinity", for type=range they "must"; decision by David Di Biase,
+ * 2026-12-06).
  * B5 no throw: for every finite value, min ≤ max and step > 0, the call
  * returns without throwing.
  *
@@ -31,8 +34,7 @@
  * writing that decimal. Nearest and in-range are integer arithmetic on the
  * counts, so the model shares no floating-point step with the code.
  *
- * Limits: an exact midpoint between two grid points is not judged, because the
- * tie direction is undecided. Values and limits have at most four decimals and
+ * Limits: values and limits have at most four decimals and
  * steps at most two, and stay within ±60, except fine plans: counts of
  * 0.00000001 within ±0.004, with steps such as 1e-7 written in exponent
  * notation. B5 alone draws arbitrary doubles.
@@ -176,8 +178,8 @@ const STATES = {
 const ALL_STATES = Object.values(STATES);
 
 type Expected = {
-	/** The nearest grid point; undefined at an exact midpoint (see Limits). */
-	nearest: number | undefined;
+	/** The nearest grid point; at an exact midpoint, the one nearer +∞. */
+	nearest: number;
 	states: string[];
 };
 
@@ -217,16 +219,12 @@ function model(plan: Plan): Expected {
 	const k0 = Math.floor(r / S);
 	const rem = r - k0 * S;
 	const inRange = (k: number) => k >= kLo && k <= kHi;
-	let k: number | undefined;
 	if (rem !== 0 && inRange(k0) && inRange(k0 + 1)) states.add(STATES.between);
-	if (2 * rem === S && inRange(k0) && inRange(k0 + 1)) {
-		states.add(STATES.tie);
-		k = undefined;
-	} else {
-		k = Math.min(Math.max(2 * rem >= S ? k0 + 1 : k0, kLo), kHi);
-	}
+	if (2 * rem === S && inRange(k0) && inRange(k0 + 1)) states.add(STATES.tie);
+	// Nearest, and at an exact midpoint the grid point nearer +∞ (k0 + 1).
+	const k = Math.min(Math.max(2 * rem >= S ? k0 + 1 : k0, kLo), kHi);
 	return {
-		nearest: k === undefined ? undefined : (B + k * S) / unit,
+		nearest: (B + k * S) / unit,
 		states: [...states],
 	};
 }
@@ -347,11 +345,11 @@ oracleProperty({
 	id: "snap.nearest-step",
 	law: {
 		statement:
-			"For every value that is not exactly halfway between two grid points, snapValueToStep returns the grid point min + k·step in [min, max] nearest to it, as the exact decimal (the double nearest that decimal).",
+			"For every value, snapValueToStep returns the grid point min + k·step in [min, max] nearest to it, as the exact decimal (the double nearest that decimal); a value exactly halfway between two grid points goes to the one nearer positive infinity.",
 		authority:
 			'number.ts JSDoc: "Also forces it to the closest valid step". Approved by David Di Biase (GitHub davedbase), 2026-12-05. The grid is based at min even when min has more decimals than step; confirmed 2026-12-06 after the oracle found such a min rounded away.',
 		limits:
-			"Exact midpoints are not judged: the tie direction is undecided. A result of -0 counts as 0. Values and limits have at most four decimals and stay within ±60.",
+			"A result of -0 counts as 0. Values and limits have at most four decimals and stay within ±60.",
 	},
 	histories: {
 		arbitrary: historyArb,
@@ -361,6 +359,7 @@ oracleProperty({
 			STATES.offGridMax,
 			STATES.above,
 			STATES.below,
+			STATES.tie,
 		]),
 		constructed: [
 			constructed("value between grid points", [STATES.between], {
@@ -368,6 +367,12 @@ oracleProperty({
 				min: 0,
 				step: 2.5,
 				shape: { kind: "span", span: 10 * UNIT },
+			}),
+			constructed("negative midpoint without a min", [STATES.tie], {
+				value: -25_000,
+				min: 0,
+				step: 1,
+				shape: { kind: "noMin", span: 10 * UNIT },
 			}),
 			constructed("tenth steps", [STATES.between], {
 				value: 3_100,
@@ -402,7 +407,6 @@ oracleProperty({
 		const error = thrown(trace);
 		if (error)
 			return violation("error", `threw: ${String(error.value)}`, LAW.B5);
-		if (expected.nearest === undefined) return pass;
 		const got = result(trace);
 		return (
 			differs(
