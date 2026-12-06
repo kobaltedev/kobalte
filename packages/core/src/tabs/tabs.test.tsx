@@ -9,7 +9,8 @@
 import { createPointerEvent } from "@kobalte/tests";
 import { fireEvent, render, within } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
-import { flush } from "solid-js";
+import { flush, OBSERVE } from "solid-js";
+import { attribution } from "solid-js/attribution";
 import { vi } from "vitest";
 
 import * as Tabs from ".";
@@ -662,3 +663,73 @@ describe("Tabs", () => {
 		expect(scrollIntoViewSpy).not.toHaveBeenCalled();
 	});
 });
+
+describe("Tabs reactivity diagnostics", () => {
+	it("tracks the selected tab without relaying it through an effect", () => {
+		let selectedTab!: () => HTMLElement | undefined;
+
+		const SelectedTabProbe = () => {
+			selectedTab = Tabs.useTabsContext().selectedTab;
+			return null;
+		};
+
+		// Enabled before mount, so the selection change is not the first write
+		// the engine sees.
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			const { getByRole } = render(() => (
+				<Tabs.Root defaultValue="one">
+					<Tabs.List>
+						<Tabs.Trigger value="one">One</Tabs.Trigger>
+						<Tabs.Trigger value="two">Two</Tabs.Trigger>
+					</Tabs.List>
+					<SelectedTabProbe />
+					<Tabs.Content value="one">Body 1</Tabs.Content>
+					<Tabs.Content value="two">Body 2</Tabs.Content>
+				</Tabs.Root>
+			));
+			flush();
+
+			const tabs = within(getByRole("tablist")).getAllByRole("tab");
+			expect(selectedTab()).toBe(tabs[0]);
+
+			// Mount still relays the initial focused key through the root's
+			// selection effect, which is out of scope here.
+			diagnostics.clear();
+
+			tabs[0].focus();
+			flush();
+			fireEvent.keyDown(tabs[0], { key: "ArrowRight" });
+			flush();
+
+			expect(tabs[1]).toHaveAttribute("aria-selected", "true");
+			expect(selectedTab()).toBe(tabs[1]);
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+		}
+	});
+});
+
+// The EFFECT_* findings come from the attribution engine, so it is enabled for
+// the capture. Returns the messages of the reactivity diagnostics so far.
+function captureReactivityDiagnostics() {
+	const release = attribution.enable({ log: false });
+	const capture = OBSERVE!.diagnostics.capture();
+	return {
+		messages: () =>
+			capture.events
+				.filter((event) =>
+					/^(STRICT_READ_UNTRACKED|EFFECT_WRITES_OWN_SOURCE|EFFECT_RELAY_TEAR)$/.test(
+						event.code,
+					),
+				)
+				.map((event) => event.message),
+		clear: () => capture.clear(),
+		stop: () => {
+			capture.stop();
+			release();
+		},
+	};
+}
