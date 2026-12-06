@@ -3873,4 +3873,64 @@ describe("Combobox derived state", () => {
 			"Banana",
 		]);
 	});
+
+	it("passes recreated option groups with equal fields to sectionComponent", async () => {
+		type Group = { label: string; items: string[] };
+		const items = ["Banana", "Mango"];
+		const [options, setOptions] = createSignal<Group[]>([
+			{ label: "Fruits", items },
+		]);
+		const rendered: Group[] = [];
+		const renderSection = (group: Group) => {
+			rendered.push(group);
+			return group.label;
+		};
+
+		render(() => (
+			<Combobox.Root<string, Group>
+				options={options()}
+				optionGroupChildren="items"
+				itemComponent={(props) => (
+					<Combobox.Item item={props.item}>
+						<Combobox.ItemLabel>{props.item.rawValue}</Combobox.ItemLabel>
+					</Combobox.Item>
+				)}
+				sectionComponent={(props) => (
+					<Combobox.Section>
+						{renderSection(props.section.rawValue)}
+					</Combobox.Section>
+				)}
+			>
+				<Combobox.Control>
+					<Combobox.Input />
+					<Combobox.Trigger aria-label="Show all" />
+				</Combobox.Control>
+				<Combobox.Portal>
+					<Combobox.Content>
+						<Combobox.Listbox />
+					</Combobox.Content>
+				</Combobox.Portal>
+			</Combobox.Root>
+		));
+		flush();
+
+		// Show all options, which passes the app's groups through uncopied.
+		await userEvent.click(screen.getByLabelText("Show all"));
+		flush();
+		expect(screen.getByText("Fruits")).toBeInTheDocument();
+
+		// Same fields and the same children, but a different group object.
+		const recreated = { label: "Fruits", items };
+		setOptions([recreated]);
+		flush();
+
+		expect(rendered.at(-1)).toBe(recreated);
+
+		// Filtering the recreated groups keeps the diagnostics quiet.
+		await userEvent.type(screen.getByRole("combobox"), "an");
+		flush();
+		expect(screen.getAllByRole("option")).toHaveLength(2);
+		expect(rendered.at(-1)).toEqual(recreated);
+		expect(relayDiagnostics()).toEqual([]);
+	});
 });

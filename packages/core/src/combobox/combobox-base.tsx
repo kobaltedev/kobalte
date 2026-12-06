@@ -533,10 +533,12 @@ export function ComboboxBase<
 			).filter(filterFn);
 			if (filteredChildrenOptions.length === 0) continue;
 
-			filteredGroups.push({
+			const filteredGroup = {
 				...optGroup,
 				[optionGroupChildren]: filteredChildrenOptions,
-			});
+			} as OptGroup;
+			filteredGroupSources.set(filteredGroup as object, optGroup as object);
+			filteredGroups.push(filteredGroup);
 		}
 
 		return filteredGroups;
@@ -946,9 +948,22 @@ export function ComboboxBase<
 }
 
 /**
+ * The option group each filtered group copy was made from. Lets
+ * `keepSameOptions` tell a fresh copy of the same group (which filtering makes
+ * on every run) from a different group that only has equal fields.
+ */
+const filteredGroupSources = new WeakMap<object, object>();
+
+const groupSource = (group: object) => filteredGroupSources.get(group) ?? group;
+
+/**
  * Returns `prev` when `next` lists the same options (and option groups with the
  * same options), so a change that leaves the list as it was, like typing a
  * character that matches the same options, keeps the memo's output stable.
+ *
+ * Two groups that aren't the same object only count as the same when they come
+ * from the same source group and list the same children, so groups the app
+ * recreates with equal fields still reach `sectionComponent` as new objects.
  */
 function keepSameOptions<T extends unknown[]>(
 	prev: T | undefined,
@@ -962,20 +977,14 @@ function keepSameOptions<T extends unknown[]>(
 	const isSameItem = (a: any, b: any) => {
 		if (a === b) return true;
 		if (optionGroupChildren == null || a == null || b == null) return false;
+		if (groupSource(a) !== groupSource(b)) return false;
 
-		const keys = Object.keys(a);
-		if (keys.length !== Object.keys(b).length) return false;
-
-		return keys.every((key) => {
-			if (key !== optionGroupChildren) return a[key] === b[key];
-
-			const aChildren = a[key] as unknown[];
-			const bChildren = b[key] as unknown[];
-			return (
-				aChildren.length === bChildren.length &&
-				aChildren.every((child, index) => child === bChildren[index])
-			);
-		});
+		const aChildren = a[optionGroupChildren] as unknown[];
+		const bChildren = b[optionGroupChildren] as unknown[];
+		return (
+			aChildren.length === bChildren.length &&
+			aChildren.every((child, index) => child === bChildren[index])
+		);
 	};
 
 	return prev.every((item, index) => isSameItem(item, next[index]))
