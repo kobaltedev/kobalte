@@ -174,6 +174,7 @@ All laws below were approved by David Di Biase (GitHub davedbase) on 2026-12-05 
 | `packages/core/src/selection/typeahead.oracle.tsx`                | `ListKeyboardDelegate.getKeyForSearch`, `createTypeSelect`               | A real `Listbox`: keys with fake timers, single and multiple selection, sections, disabled options, `disallowTypeAhead` |
 | `packages/utils/src/number.oracle.ts`                             | `snapValueToStep`                                                        | The helper directly                                                                                                     |
 | `packages/core/src/number-field/number-field-stepping.oracle.tsx` | `varyValue`, `format`, `handleDecimalOperation`, the input's `onKeyDown` | A real `NumberField`: arrow, page, Home and End keys, the increment/decrement buttons, typing, blur                     |
+| `packages/core/src/select/select-trigger-typeahead.oracle.tsx`    | The trigger's `onKeyDown`, `onTypeSelect` and `searchFromKey`            | A real `Select` with the listbox closed: letters, Spaces, `disallowTypeAhead`, multiple selection                       |
 
 They are named `*.oracle.{ts,tsx}`, so the packages' own `vitest run` does not pick them up; each package has a `vitest.oracle.config.ts`. `pnpm test:oracle` runs them all (about 6 s), and CI runs it as its own step in `test.yml`, without retries: besides the fixed seeds, each run tries a fresh random seed, and a failure prints the counterexample and the command that replays it. To gap-check one, run from the repository root:
 
@@ -226,7 +227,7 @@ VITE_CONFIG_NATIVE_IGNORE_WARNING=true pnpm exec oracle-gaps --package packages/
 
 ### Verification
 
-- Each oracle failed on the unchanged code under the law of its finding (A2, A4, A6, B1, B2, B3, B4) and passes on the fixes: 129 tests in `packages/core`, 40 in `packages/utils`.
+- Each oracle failed on the unchanged code under the law of its finding (A2, A4, A6, B1, B2, B3, B4) and passes on the fixes. The Select-trigger oracle did the same under S1, S3, S4 and S5, and the NumberField oracle under B1 for F9. Today that is 178 tests in `packages/core` and 40 in `packages/utils`; `pnpm test:oracle` runs them all.
 - Existing suites: Listbox, Select, Combobox, Menu, selection, list and TagsInput pass (174), as do NumberField, Slider and the color components (132). Typecheck and Biome are clean.
 - The full `packages/core` suite passes (988). An earlier local run showed 5 Slider/ColorSlider drag tests failing depending on test-file order. The cause was a stale `packages/tests/dist` from before #832, whose `installPointerEvent()` set `PointerEvent` to `undefined` after its file, not this change. CI was unaffected because the root `pnpm test` rebuilds `@kobalte/tests` first. `packages/core/vite.config.ts` now resolves `@kobalte/tests` to its source, as it already did for `@kobalte/utils`, so a stale build can't affect local runs. Checked by deliberately breaking `dist`: the suite still passes 988/988.
 
@@ -238,12 +239,78 @@ VITE_CONFIG_NATIVE_IGNORE_WARNING=true pnpm exec oracle-gaps --package packages/
 | `snapValueToStep` | 56              | 5 (from 17) | Equivalent mutants: comparisons whose operands can never be equal, and the integer-tolerance edge                                                                                                                                                                                                  |
 | NumberField       | 374 (121 owned) | 51          | Off-grid starts (open question 1); keys' `preventDefault` (open question 2); hidden form input (open question 3); modifier keys, `format={false}` and fields without limits (stated limits); equivalent mutants in `handleDecimalOperation`, now redundant behind the exact snap                   |
 
+## Select's closed trigger, display rounding and mixed-case runs
+
+These came after the first two spots. The T findings came from probing Select's closed-trigger typeahead, the next spot. F9 came from the independent review of the oracles, which pushed the NumberField generator to limits with four decimals. All of them were on `main` before this branch (checked against a worktree at `origin/main`).
+
+### Findings
+
+| #   | Finding                                                                                                                   | Example                                                                                                                                                      |
+| --- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| T1  | Typing on the closed trigger **deselects** the option it lands on when that option is already selected (single selection) | Banana selected, type `b` → nothing selected. Over `[Boston, New Jersey, New York]`, typing `new` goes New Jersey → nothing → New Jersey                     |
+| T2  | Every closed-trigger search starts from the **top**, not the selected option, so a repeated letter can't cycle            | `b`, `b` → Banana, then nothing (expected Blueberry). Each typed selection runs `close()` through `closeOnSelection`, which clears the focused key           |
+| T3  | A **Space during a search opens the listbox**                                                                             | `n`, `e`, `w`, Space → the listbox opens and the selection is cleared                                                                                        |
+| T4  | **`disallowTypeAhead` is ignored** by the trigger                                                                         | With it set, typing `b` still selects Banana                                                                                                                 |
+| T5  | In **multiple selection**, typing on the closed trigger toggles options in and out                                        | `b`, `b`, `b` → Banana → Banana + Blueberry → Blueberry                                                                                                      |
+| F9  | NumberField: a **limit with more decimals than the display** can be exceeded on blur                                      | `maxValue={0.0199}`, type `0.02`, blur → `0.02`. The clamp gives 0.0199, the default format (3 fraction digits) shows "0.02", and that text became the value |
+
+### What other libraries do
+
+Read from each library's current default branch: React Spectrum `944367b8`, Radix `25b1c1f2`, Zag `d722f29f`, Base UI `c89b3130`, Headless UI `eea57cf4` and Chromium `e6cb6f51`. A second reader re-opened every citation; 35 of 36 held, and the one correction is folded in.
+
+|                                          | React Aria                                                                       | Radix                     | Zag / Ark                                                         | Base UI                                                                              | Headless UI                       | Chromium `<select>`                                     |
+| ---------------------------------------- | -------------------------------------------------------------------------------- | ------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------- | ------------------------------------------------------- |
+| T1: match on the selected option         | Stays selected (`setSelectedKey`, a plain set)                                   | Stays (`setValue`)        | Stays (`context.set("value", [value])`)                           | Stays (`setValue`)                                                                   | No closed-trigger typeahead       | Stays (`SelectOption` with `kDeselectOtherOptionsFlag`) |
+| T2: search start / repeat cycles         | The focused item, which follows each match / yes                                 | The selected option / yes | The selected option / yes                                         | The selected option / yes                                                            | n/a                               | The selected option / yes                               |
+| T3: Space during a search                | Part of the search (capture phase; the menu trigger checks `isDefaultPrevented`) | Part of the search        | Part of the search                                                | Part of the search                                                                   | Space always opens                | Part of the search                                      |
+| T4: option to turn trigger typeahead off | None                                                                             | None                      | None                                                              | None                                                                                 | n/a                               | None                                                    |
+| T5: closed multi-select                  | Typeahead removed (`typeSelectProps = {}`)                                       | Single only               | Ignored (`not("multiple")`)                                       | Ignored (`!multiple`)                                                                | Does nothing                      | No closed multi-select                                  |
+| F9: limit finer than the display         | **Same bug**: snap → format → re-parse, no second clamp                          | No number field           | Only with `formatOptions` (the default formats with `toString()`) | **Correct**: snap → clamp → round → clamp again; the display never becomes the value | No number field                   | No clamping of typed values; reported through validity  |
+| `b`, `B`                                 | Raw-character repeat check → search "bb"                                         | Same                      | Same                                                              | Same                                                                                 | Search "bb" (no repeat detection) | Same                                                    |
+
+### Decisions and rationale
+
+Decided by David Di Biase, 2026-12-06, after the comparison above.
+
+- **T1–T3 are bugs; match the consensus.** select.mdx promises "Typeahead to allow selecting options by typing text, even without opening the listbox". Every library with closed-trigger typeahead (React Aria, Radix, Zag, Base UI, Chromium) does three things the same way. It replaces the selection rather than toggling it. It starts from the selected option, so a repeated letter cycles. It treats a Space during a search as text. Kobalte's open listbox already treats Space that way (law A6).
+- **T4 is a bug: `disallowTypeAhead` covers the trigger.** No other library has a prop to compare with, but the prop's JSDoc says "Whether typeahead is disabled", without exception.
+- **T5: no trigger typeahead in multiple selection**, as in React Aria, Zag and Base UI. A closed multi-select has no focused option to show, and toggling options in and out by typing is surprising.
+- **F9 is a bug; fix it as Base UI does.** B1 says the value stays in `[minValue, maxValue]`. Base UI is the only library that gets this right: it clamps again after rounding and never takes the value from the display text. React Aria has the identical bug.
+- **`b`, `B` stays a search for "bb"** (new law A9). Every library detects a repeat by comparing raw characters, which is what Kobalte already does.
+
+### Laws added
+
+- **S1, typing never deselects:** in single selection, an option that typeahead lands on from the closed trigger is selected, never toggled off.
+- **S2, search from the selected option:** the closed trigger follows A1–A3 with the selected option as the anchor.
+- **S3, Space opens only outside a search:** no letter, and no Space during a search, opens the listbox. A Space with no search active does open it (select.mdx keyboard table).
+- **S4, typeahead off:** with `disallowTypeAhead`, typing on the closed trigger never changes the selection.
+- **S5, multiple selection:** typing on the closed trigger never changes the selection.
+- **A9, a mixed-case run is a search:** `b`, `B` is the search "bb", not a repeat.
+- **B1** now also covers limits with more decimals than the display (F9). Its statement is unchanged.
+
+S1–S5 live in `packages/core/src/select/select-trigger-typeahead.oracle.tsx`, which drives a real `Select` and reads the selection from its hidden native `<select>`. Before the fix, it failed under S1, S3, S4 and S5; S2's failures were hidden behind S1, which is checked first. F9 failed under B1 on a constructed history. S3's half about opening was added after the gap check showed that a mutant where Space never opens went unnoticed; the oracle now catches it with 11 failures.
+
+### Fixes
+
+| Finding | Fix                                                                                                                                                                                                                                                                                                               |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T1      | `select-trigger.tsx`: a match calls `replaceSelection(key)` instead of the toggling `select(key)`.                                                                                                                                                                                                                |
+| T2      | `create-type-select.ts` takes an optional `searchFromKey`. The trigger passes the selected key, so a search starts from it and a repeated letter cycles.                                                                                                                                                          |
+| T3      | `select-trigger.tsx`: Space opens the listbox only when typeahead hasn't already handled it as part of a search (`e.defaultPrevented`).                                                                                                                                                                           |
+| T4, T5  | `select-trigger.tsx`: the trigger's typeahead is disabled when `disallowTypeAhead` is set or the Select is multiple.                                                                                                                                                                                              |
+| F9      | `number-field-root.tsx` `format()`: if the formatted text would read past a limit, the value stays the clamped number and only the text shows the rounding. One caveat: a consumer that feeds the formatted `onChange` string back in as `value` would still round-trip the display text. `rawValue` stays exact. |
+
+### Gap check
+
+The Select-trigger oracle leaves the trigger's other keys (Enter, the arrows) and disabled or read-only Selects undriven, and its Limits say so. They are keyboard navigation, not typeahead, and would belong to a separate oracle.
+
 ### Open questions
 
 1. **Off-grid start:** from a value between grid points (3.5 with step 1), should ArrowUp go to the nearest grid point above (4, as HTML `stepUp()` snaps to the step base, and as the code does today)? As a law it would close 5 NumberField gaps.
 2. **`preventDefault`:** should a law judge that a Space during a search, and NumberField's arrow, page, Home and End keys, don't scroll the page? The driver can observe it.
 3. **Hidden form input:** should B1 also judge the value NumberField submits with a form?
 4. **Still undecided from the first pass:** the midpoint tie direction; whether `bb` should match an option named `Bbq` or cycle to the next `B` option; whether End at an off-grid max goes to max (today) or to the last grid point under it (React Aria).
+5. **Upstream:** finding 5 (snap overshoot) and F9 also exist in React Spectrum. Issues are drafted but not posted.
 
 ## Method notes
 
