@@ -40,3 +40,12 @@ jobs:
         env:
           CI: true
           NODE_OPTIONS: "--max_old_space_size=4096"
+
+      # Property-based oracles (*.oracle.ts[x]). Not retried: besides the fixed
+      # seeds, each run tries a fresh random seed, and a failure prints the
+      # counterexample with the command that replays it.
+      - name: Oracles
+        run: pnpm test:oracle
+        env:
+          CI: true
+          NODE_OPTIONS: "--max_old_space_size=4096"

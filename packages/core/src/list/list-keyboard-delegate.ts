@@ -145,14 +145,14 @@ export class ListKeyboardDelegate implements KeyboardDelegate {
 		let key = fromKey != null ? this.getKeyBelow(fromKey) : this.getFirstKey();
 
 		while (key != null) {
-			const item = this.collection().getItem(key);
+			// `getFirstKey` and `getKeyBelow` only return keys of enabled items.
+			const { textValue } = this.collection().getItem(key)!;
 
-			if (item) {
-				const substring = item.textValue.slice(0, search.length);
-
-				if (item.textValue && collator.compare(substring, search) === 0) {
-					return key;
-				}
+			if (
+				textValue &&
+				collator.compare(textValue.slice(0, search.length), search) === 0
+			) {
+				return key;
 			}
 
 			key = this.getKeyBelow(key);

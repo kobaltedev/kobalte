@@ -6,7 +6,7 @@
  * https://github.com/adobe/react-spectrum/blob/8f2f2acb3d5850382ebe631f055f88c704aa7d17/packages/@react-aria/selection/src/useSelectableCollection.ts
  */
 
-import { callHandler, type Orientation, scrollIntoView } from "@kobalte/utils";
+import { type Orientation, scrollIntoView } from "@kobalte/utils";
 import { createEventListener } from "@solid-primitives/event-listener";
 import { getFocusableTreeWalker } from "@solid-primitives/focus";
 import { access, type MaybeAccessor } from "@solid-primitives/utils";
@@ -140,17 +140,21 @@ export function createSelectableCollection<
 		},
 	);
 
-	const { typeSelectHandlers, isTypeAheadActive } = createTypeSelect({
+	const { typeSelectHandlers } = createTypeSelect({
 		isDisabled: () => access(mergedProps.disallowTypeAhead),
 		keyboardDelegate: () => access(mergedProps.keyboardDelegate),
 		selectionManager: () => access(mergedProps.selectionManager),
 	});
 
+	// Typeahead listens in the capture phase, before the focused item sees the
+	// key: a Space typed during a search is text and must not select the item.
+	createEventListener(ref, "keydown", typeSelectHandlers.onKeyDown, {
+		capture: true,
+	});
+
 	const orientation = () => access(mergedProps.orientation) ?? "vertical";
 
 	const onKeyDown: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent> = (e) => {
-		callHandler(e, typeSelectHandlers.onKeyDown);
-
 		// Prevent option + tab from doing anything since it doesn't move focus to the cells, only buttons/checkboxes
 		if (e.altKey && e.key === "Tab") {
 			e.preventDefault();
@@ -574,7 +578,6 @@ export function createSelectableCollection<
 
 	return {
 		tabIndex,
-		isTypeAheadActive,
 		onKeyDown,
 		onMouseDown,
 		onFocusIn,
