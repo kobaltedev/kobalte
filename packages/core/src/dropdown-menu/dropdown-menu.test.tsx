@@ -130,7 +130,9 @@ describe("DropdownMenu", () => {
 				(event.code === "EFFECT_WRITES_OWN_SOURCE" ||
 					event.code === "EFFECT_RELAY_TEAR") &&
 				// The focused key reset in `createListState` is tracked in #828.
-				!event.message.includes("focusedKey"),
+				!event.message.includes(
+					're-ran because of its own write: it wrote "focusedKey"',
+				),
 		);
 
 		expect(relays.map((event) => event.message)).toEqual([]);
