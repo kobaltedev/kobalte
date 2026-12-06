@@ -101,6 +101,53 @@ describe("HoverCard", () => {
 		expect(diagnostics).toEqual([]);
 	});
 
+	it("removes the document pointermove listener once closed", async () => {
+		const onOpenChange = vi.fn();
+
+		const { getByTestId } = render(() => (
+			<>
+				<div data-testid="outside">Outside</div>
+				<HoverCard.Root
+					openDelay={100}
+					closeDelay={100}
+					ignoreSafeArea
+					onOpenChange={onOpenChange}
+				>
+					<HoverCard.Trigger href="#" data-testid="trigger">
+						Trigger
+					</HoverCard.Trigger>
+					<HoverCard.Portal>
+						<HoverCard.Content data-testid="content">Content</HoverCard.Content>
+					</HoverCard.Portal>
+				</HoverCard.Root>
+			</>
+		));
+
+		const trigger = getByTestId("trigger");
+		const outside = getByTestId("outside");
+
+		firePointer(trigger, "pointerenter");
+		vi.advanceTimersByTime(100);
+		flush();
+		await Promise.resolve();
+		flush();
+
+		firePointer(trigger, "pointerleave");
+		firePointer(outside, "pointermove", { clientX: 500, clientY: 500 });
+		vi.runAllTimers();
+		flush();
+		await Promise.resolve();
+		flush();
+
+		expect(onOpenChange).toHaveBeenLastCalledWith(false);
+		const timersAfterClose = vi.getTimerCount();
+
+		// A leaked listener would schedule another close timer on this move.
+		firePointer(outside, "pointermove", { clientX: 500, clientY: 500 });
+
+		expect(vi.getTimerCount()).toBe(timersAfterClose);
+	});
+
 	it("stays open while the pointer moves over the trigger", async () => {
 		const onOpenChange = vi.fn();
 
