@@ -65,7 +65,12 @@ export function FormControlLabel<T extends ValidComponent = "label">(
 	// `merge` treats an explicit `undefined` as a value, so fall back to the default when reading.
 	const id = () => mergedProps.id ?? defaultId;
 
-	const tagName = createTagName(ref, () => "label");
+	// Seed the tag name from the rendered tag, so a part that renders another
+	// element (`as="span"`) does not start as "label" and correct it after mount.
+	const tagName = createTagName(
+		ref,
+		() => (mergedProps as { as?: ValidComponent }).as ?? "label",
+	);
 
 	// Register while rendering, so the field rendered after the label can read
 	// the id in the same pass. The effect keeps the registration in sync when

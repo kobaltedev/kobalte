@@ -203,7 +203,7 @@ export function SliderRoot<T extends ValidComponent = "div">(
 		isDisabled: () => formControlContext.isDisabled() ?? false,
 		orientation: () => mergedProps.orientation!,
 		step: () => mergedProps.step!,
-		numberFormatter: defaultFormatter(),
+		numberFormatter: defaultFormatter,
 		onChange: mergedProps.onChange,
 		onChangeEnd: mergedProps.onChangeEnd,
 	});

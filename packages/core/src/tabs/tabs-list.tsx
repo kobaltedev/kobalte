@@ -8,7 +8,7 @@
 
 import { composeEventHandlers, type Orientation } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createEffect, createSignal, omit, type Ref } from "solid-js";
+import { createSignal, omit, type Ref } from "solid-js";
 
 import { useLocale } from "../i18n/index.tsx";
 import {
@@ -78,20 +78,6 @@ export function TabsList<T extends ValidComponent = "div">(
 			disallowEmptySelection: true,
 		},
 		ref,
-	);
-
-	createEffect(
-		() => {
-			if (ref() == null) return null;
-			return ref()!.querySelector(
-				`[data-key="${context.listState().selectedKey()}"]`,
-			) as HTMLElement | null;
-		},
-		(selectedTab) => {
-			if (selectedTab != null) {
-				context.setSelectedTab(selectedTab);
-			}
-		},
 	);
 
 	return (
