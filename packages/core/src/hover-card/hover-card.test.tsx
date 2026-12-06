@@ -28,6 +28,9 @@ describe("HoverCard", () => {
 	afterEach(() => {
 		vi.clearAllTimers();
 		vi.useRealTimers();
+		// Restored here rather than at the end of a test body so a failing
+		// assertion can't leak console spies into other files (isolate: false).
+		vi.restoreAllMocks();
 	});
 
 	it("opens on pointer enter and closes when the pointer moves away", async () => {
@@ -96,9 +99,6 @@ describe("HoverCard", () => {
 			.map(String)
 			.filter((message) => /PRIMITIVE_IN_EFFECT_CALLBACK/.test(message));
 		expect(diagnostics).toEqual([]);
-
-		consoleError.mockRestore();
-		consoleWarn.mockRestore();
 	});
 
 	it("stays open while the pointer moves over the trigger", async () => {
