@@ -4,35 +4,35 @@ import {
 	type StatisticDescriptionOptions,
 	type StatisticDescriptionProps,
 	type StatisticDescriptionRenderProps,
-} from "./statistic-description";
+} from "./statistic-description.tsx";
 import {
 	StatisticLabel as Label,
 	type StatisticLabelCommonProps,
 	type StatisticLabelOptions,
 	type StatisticLabelProps,
 	type StatisticLabelRenderProps,
-} from "./statistic-label";
+} from "./statistic-label.tsx";
 import {
 	StatisticRoot as Root,
 	type StatisticRootCommonProps,
 	type StatisticRootOptions,
 	type StatisticRootProps,
 	type StatisticRootRenderProps,
-} from "./statistic-root";
+} from "./statistic-root.tsx";
 import {
 	type StatisticTrendCommonProps,
 	type StatisticTrendOptions,
 	type StatisticTrendProps,
 	type StatisticTrendRenderProps,
 	StatisticTrend as Trend,
-} from "./statistic-trend";
+} from "./statistic-trend.tsx";
 import {
 	type StatisticValueCommonProps,
 	type StatisticValueOptions,
 	type StatisticValueProps,
 	type StatisticValueRenderProps,
 	StatisticValue as Value,
-} from "./statistic-value";
+} from "./statistic-value.tsx";
 
 export type {
 	StatisticDescriptionCommonProps,
@@ -69,8 +69,8 @@ export const Statistic = Object.assign(Root, {
 export {
 	STATISTIC_INTL_TRANSLATIONS,
 	type StatisticIntlTranslations,
-} from "./statistic.intl";
+} from "./statistic.intl.ts";
 export {
 	type StatisticContextValue,
 	useStatisticContext,
-} from "./statistic-context";
+} from "./statistic-context.tsx";

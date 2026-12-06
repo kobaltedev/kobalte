@@ -4,6 +4,10 @@
 // sees the same public subpaths as the tsdown build (packages/core/tsdown.config.ts
 // entry glob: src/index.tsx, src/*/index.tsx, src/primitives/*/index.ts).
 //
+// It also mirrors the `catalog:` block of pnpm-workspace.yaml into the root
+// deno.jsonc "catalog". The packages declare dependencies as `"catalog:"`, which
+// Deno only resolves from its own catalog, not from pnpm-workspace.yaml.
+//
 // Usage:
 //   node scripts/sync-jsr.mjs          # write the fix
 //   node scripts/sync-jsr.mjs --check  # exit 1 if anything is out of sync, don't write
@@ -19,6 +23,8 @@ const rootDir = path.resolve(
 const packagesDir = path.join(rootDir, "packages");
 
 const JSR_PACKAGES = ["core", "utils", "tailwindcss", "vanilla-extract"];
+const rootDenoPath = path.join(rootDir, "deno.jsonc");
+const pnpmWorkspacePath = path.join(rootDir, "pnpm-workspace.yaml");
 
 let mismatches = 0;
 
@@ -89,15 +95,78 @@ function syncPackage(name, deriveExports) {
 	}
 }
 
+// Minimal reader for the top-level `catalog:` map of pnpm-workspace.yaml
+// ("name": version entries, optional quotes and comments).
+function pnpmCatalog() {
+	const catalog = {};
+	let inCatalog = false;
+
+	for (const line of fs.readFileSync(pnpmWorkspacePath, "utf8").split("\n")) {
+		if (/^catalog:\s*$/.test(line)) {
+			inCatalog = true;
+			continue;
+		}
+		if (!inCatalog) continue;
+		if (/^\S/.test(line)) break; // next top-level key
+		if (/^\s*(#.*)?$/.test(line)) continue;
+
+		const match = line.match(
+			/^\s+["']?([^"':\s]+)["']?:\s*["']?([^"'\s#]+)["']?\s*(?:#.*)?$/,
+		);
+		if (!match) {
+			throw new Error(
+				`Unrecognized catalog entry in pnpm-workspace.yaml: ${line}`,
+			);
+		}
+		catalog[match[1]] = match[2];
+	}
+
+	return catalog;
+}
+
+// Rewrites only the "catalog" block of the root deno.jsonc (inserting it before
+// "nodeModulesDir" when missing) so the rest of the file keeps its formatting.
+function syncRootCatalog() {
+	const next = pnpmCatalog();
+	const source = fs.readFileSync(rootDenoPath, "utf8");
+	const current = JSON.stringify(readJson(rootDenoPath).catalog ?? {});
+
+	if (current === JSON.stringify(next)) return;
+
+	console.log("root: deno.jsonc catalog out of date with pnpm-workspace.yaml");
+	mismatches++;
+	if (check) return;
+
+	const body = Object.entries(next)
+		.map(
+			([name, version]) =>
+				`\t\t${JSON.stringify(name)}: ${JSON.stringify(version)}`,
+		)
+		.join(",\n");
+	const block = `"catalog": {\n${body}\n\t}`;
+	const existing = /"catalog": \{[^}]*\}/;
+
+	fs.writeFileSync(
+		rootDenoPath,
+		existing.test(source)
+			? source.replace(existing, block)
+			: source.replace(
+					/(\t)"nodeModulesDir"/,
+					`$1${block},\n\t"nodeModulesDir"`,
+				),
+	);
+}
+
 for (const name of JSR_PACKAGES) {
 	syncPackage(name, name === "core" ? coreExports : undefined);
 }
+syncRootCatalog();
 
 if (mismatches === 0) {
 	console.log("All deno.jsonc files are in sync.");
 } else if (check) {
 	console.error(
-		`\n${mismatches} package(s) have a deno.jsonc out of sync with package.json/src. Run 'pnpm jsr:sync' to fix.`,
+		`\n${mismatches} package(s) are out of sync (deno.jsonc vs package.json/src/pnpm-workspace.yaml). Run 'pnpm jsr:sync' to fix.`,
 	);
 	process.exit(1);
 }
