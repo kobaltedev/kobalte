@@ -7,7 +7,7 @@
  */
 
 import { access } from "@solid-primitives/utils";
-import { type Accessor, createEffect } from "solid-js";
+import { type Accessor, createSignal } from "solid-js";
 
 import {
 	type Collection,
@@ -62,18 +62,25 @@ export function createListState(props: CreateListStateProps): ListState {
 		[() => props.filter],
 	);
 
-	const selectionManager = new SelectionManager(collection, selectionState);
-
-	// Reset focused key if that item is deleted from the collection.
-	createEffect(
-		() => {
-			const focusedKey = selectionState.focusedKey();
-			return focusedKey != null && !collection().getItem(focusedKey);
-		},
-		(shouldReset) => {
-			if (shouldReset) selectionState.setFocusedKey(undefined);
+	// The focused key is derived from the collection: when the collection
+	// changes, a key whose item has left it resets to `undefined`. The reset
+	// sticks (the key does not come back with its item) because each
+	// recomputation starts from the current value, including one set through
+	// `setFocusedKey`.
+	const [focusedKey, setFocusedKey] = createSignal<string | undefined>(
+		(prev) => {
+			const items = collection();
+			return prev != null && items.getItem(prev) ? prev : undefined;
 		},
 	);
+
+	const selectionManager = new SelectionManager(collection, {
+		...selectionState,
+		focusedKey,
+		setFocusedKey: (key?: string) => {
+			setFocusedKey(key);
+		},
+	});
 
 	return {
 		collection,
