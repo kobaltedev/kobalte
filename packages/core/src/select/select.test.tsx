@@ -12,7 +12,8 @@ import {
 } from "@kobalte/tests";
 import { fireEvent, render, screen, within } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
-import { createMemo, createSignal, flush } from "solid-js";
+import { createMemo, createSignal, flush, OBSERVE } from "solid-js";
+import { attribution } from "solid-js/attribution";
 import { vi } from "vitest";
 
 import * as Select from ".";
@@ -4432,3 +4433,56 @@ describe("Select exit animation", () => {
 		expect(queryByTestId("content")).not.toBeInTheDocument();
 	});
 });
+
+describe("Select label reactivity diagnostics", () => {
+	it("renders the label as a span without correcting its tag name after mount", () => {
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			const { getByText } = render(() => (
+				<Select.Root
+					options={["Apple", "Banana"]}
+					itemComponent={(props) => (
+						<Select.Item item={props.item}>{props.item.rawValue}</Select.Item>
+					)}
+				>
+					<Select.Label>Fruit</Select.Label>
+					<Select.Trigger>
+						<Select.Value<string>>
+							{(state) => state.selectedOption()}
+						</Select.Value>
+					</Select.Trigger>
+				</Select.Root>
+			));
+			flush();
+
+			const label = getByText("Fruit");
+			expect(label.tagName).toBe("SPAN");
+			expect(label).not.toHaveAttribute("for");
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+		}
+	});
+});
+
+// The EFFECT_* findings come from the attribution engine, so it is enabled for
+// the capture. Returns the messages of the reactivity diagnostics so far.
+function captureReactivityDiagnostics() {
+	const release = attribution.enable({ log: false });
+	const capture = OBSERVE!.diagnostics.capture();
+	return {
+		messages: () =>
+			capture.events
+				.filter((event) =>
+					/^(STRICT_READ_UNTRACKED|EFFECT_WRITES_OWN_SOURCE|EFFECT_RELAY_TEAR)$/.test(
+						event.code,
+					),
+				)
+				.map((event) => event.message),
+		stop: () => {
+			capture.stop();
+			release();
+		},
+	};
+}

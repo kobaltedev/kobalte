@@ -113,8 +113,10 @@ export function SliderThumb<T extends ValidComponent = "span">(
 		}),
 	});
 
-	const index = () =>
-		ref() ? context.thumbs().findIndex((v) => v.ref() === ref()) : -1;
+	// Match the registered item by its `ref` accessor rather than by the
+	// element: reading `ref()` here would make the element's own render effect,
+	// which sets the ref, depend on its own write.
+	const index = () => context.thumbs().findIndex((v) => v.ref === ref);
 	const value = () =>
 		context.state.getThumbValue(index()) as number | undefined;
 

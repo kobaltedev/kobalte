@@ -8,7 +8,8 @@
 
 import { installAnimationsMock, installPointerEvent } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
-import { createSignal } from "solid-js";
+import { createSignal, flush, OBSERVE } from "solid-js";
+import { attribution } from "solid-js/attribution";
 import { vi } from "vitest";
 
 import * as RadioGroup from ".";
@@ -1623,3 +1624,50 @@ describe("RadioGroup indicator exit animation", () => {
 		expect(queryByTestId("indicator")).not.toBeInTheDocument();
 	});
 });
+
+describe("RadioGroup reactivity diagnostics", () => {
+	it("renders the label as a span without correcting its tag name after mount", () => {
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			const { getByText } = render(() => (
+				<RadioGroup.Root>
+					<RadioGroup.Label>Favorite pet</RadioGroup.Label>
+					<RadioGroup.Item value="cats">
+						<RadioGroup.ItemInput />
+						<RadioGroup.ItemLabel>Cats</RadioGroup.ItemLabel>
+					</RadioGroup.Item>
+				</RadioGroup.Root>
+			));
+			flush();
+
+			const label = getByText("Favorite pet");
+			expect(label.tagName).toBe("SPAN");
+			expect(label).not.toHaveAttribute("for");
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+		}
+	});
+});
+
+// The EFFECT_* findings come from the attribution engine, so it is enabled for
+// the capture. Returns the messages of the reactivity diagnostics so far.
+function captureReactivityDiagnostics() {
+	const release = attribution.enable({ log: false });
+	const capture = OBSERVE!.diagnostics.capture();
+	return {
+		messages: () =>
+			capture.events
+				.filter((event) =>
+					/^(STRICT_READ_UNTRACKED|EFFECT_WRITES_OWN_SOURCE|EFFECT_RELAY_TEAR)$/.test(
+						event.code,
+					),
+				)
+				.map((event) => event.message),
+		stop: () => {
+			capture.stop();
+			release();
+		},
+	};
+}
