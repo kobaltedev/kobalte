@@ -42,8 +42,6 @@ export interface ListState {
  * Handles building a collection of items from props, and manages multiple selection state.
  */
 export function createListState(props: CreateListStateProps): ListState {
-	const selectionState = createMultipleSelectionState(props);
-
 	const factory = (nodes: Iterable<CollectionNode>) => {
 		return props.filter
 			? new ListCollection(props.filter(nodes))
@@ -74,13 +72,18 @@ export function createListState(props: CreateListStateProps): ListState {
 		},
 	);
 
-	const selectionManager = new SelectionManager(collection, {
-		...selectionState,
-		focusedKey,
-		setFocusedKey: (key?: string) => {
-			setFocusedKey(key);
-		},
+	// Injected so the selection state owns no focused key signal of its own;
+	// this derived one is the single source of truth.
+	const selectionState = createMultipleSelectionState(props, {
+		focusedKey: [
+			focusedKey,
+			(key?: string) => {
+				setFocusedKey(key);
+			},
+		],
 	});
+
+	const selectionManager = new SelectionManager(collection, selectionState);
 
 	return {
 		collection,

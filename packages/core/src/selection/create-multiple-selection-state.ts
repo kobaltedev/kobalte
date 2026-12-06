@@ -7,7 +7,13 @@
  */
 
 import { access, type MaybeAccessor } from "@solid-primitives/utils";
-import { createEffect, createMemo, createSignal, merge } from "solid-js";
+import {
+	type Accessor,
+	createEffect,
+	createMemo,
+	createSignal,
+	merge,
+} from "solid-js";
 
 import { createControllableSelectionSignal } from "./create-controllable-selection-signal.ts";
 import {
@@ -26,11 +32,23 @@ export interface CreateMultipleSelectionStateProps extends MultipleSelection {
 	allowDuplicateSelectionEvents?: MaybeAccessor<boolean | undefined>;
 }
 
+export interface CreateMultipleSelectionStateOptions {
+	/**
+	 * A focused key signal owned by the caller, used instead of an internal one
+	 * (e.g. when the focused key must be derived from a collection).
+	 */
+	focusedKey?: [
+		focusedKey: Accessor<string | undefined>,
+		setFocusedKey: (key?: string) => void,
+	];
+}
+
 /**
  * Manages state for multiple selection and focus in a collection.
  */
 export function createMultipleSelectionState(
 	props: CreateMultipleSelectionStateProps,
+	options: CreateMultipleSelectionStateOptions = {},
 ): MultipleSelectionState {
 	const mergedProps = merge(
 		{
@@ -41,7 +59,8 @@ export function createMultipleSelectionState(
 	);
 
 	const [isFocused, setFocused] = createSignal(false);
-	const [focusedKey, setFocusedKey] = createSignal<string>();
+	const [focusedKey, setFocusedKey] =
+		options.focusedKey ?? createSignal<string>();
 
 	const selectedKeysProp = createMemo(() => {
 		const selection = access(mergedProps.selectedKeys);
