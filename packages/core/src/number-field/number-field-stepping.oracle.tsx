@@ -24,6 +24,18 @@
  * move exactly largeStep (default 10 × step). Home and End set minValue and
  * maxValue (Spinbutton pattern).
  * B5 no throw: no action throws.
+ * B6 off-grid steps: from a value in range between grid points (typed, or
+ * after End at an off-grid max), ArrowUp and the increment button go to the
+ * nearest grid point min + k·step above it, ArrowDown and the decrement button
+ * to the nearest one below, and the page keys likewise on the largeStep grid;
+ * with no such grid point inside the range, the value stays (HTML stepUp():
+ * a value off the step base snaps to it, and never moves the wrong way).
+ * B7 keys don't scroll: the arrow, page, Home and End keys have their default
+ * prevented, so the page and the caret don't move.
+ * B1 also covers the value a form submits: the hidden input holds the same
+ * value as the field (empty when the field is empty).
+ * B6, B7 and the hidden-input part of B1 were decided by David Di Biase on
+ * 2026-12-06.
  *
  * B1 covers a limit with more decimals than the display shows (decided by
  * David Di Biase, 2026-12-06). With maxValue 0.0199 and the default format (3
@@ -46,10 +58,7 @@
  * largeStep grid: from elsewhere they first snap to it (as React Aria's do).
  * Wheel and formatting options are not driven.
  *
- * Open, recorded 2026-12-06 and not yet laws: where a step lands from a value
- * between grid points; whether the keys' preventDefault (no page scroll) is
- * judged; whether the hidden form input's value is judged under B1; modifier
- * keys, format={false} and fields without limits are not driven.
+ * Modifier keys, format={false} and fields without limits are not driven.
  */
 import { fireEvent, render } from "@solidjs/testing-library";
 import {
@@ -69,6 +78,8 @@ const LAW = {
 	B3: "B3 direction",
 	B4: "B4 step size and ends",
 	B5: "B5 no throw",
+	B6: "B6 off-grid steps",
+	B7: "B7 keys don't scroll",
 } as const;
 
 // ---------------------------------------------------------------- grammar
@@ -238,6 +249,9 @@ const STATES = {
 	stepFromOutside: "stepped from a typed value outside the range",
 	stepFromEmpty: "stepped from an empty field",
 	finerLimit: "committed past a limit with more decimals than the display",
+	offGridStep: "stepped from a value between grid points",
+	offGridStay: "no grid point in range in the step's direction",
+	keyPressed: "a step key pressed",
 	offGridMax: "max off the step grid",
 	upAtMax: "an up action at max",
 	downAtMin: "a down action at min",
@@ -270,6 +284,7 @@ function model(plan: Plan): Expected {
 			if (v < plan.min || v > plan.max) states.add(STATES.commitOutside);
 		}
 		if (a.kind === "button") states.add(STATES.button);
+		if (a.kind === "key") states.add(STATES.keyPressed);
 		if (a.kind === "key" && (a.key === "Home" || a.key === "End"))
 			states.add(STATES.ends);
 	}
@@ -307,6 +322,7 @@ async function driver(
 				<NumberField.Input />
 				<NumberField.IncrementTrigger data-testid="increment" />
 				<NumberField.DecrementTrigger data-testid="decrement" />
+				<NumberField.HiddenInput data-testid="hidden" />
 			</NumberField.Root>
 		));
 	} catch (error) {
@@ -315,16 +331,20 @@ async function driver(
 	}
 	try {
 		const input = r.getByRole("spinbutton") as HTMLInputElement;
+		const hidden = r.getByTestId("hidden") as HTMLInputElement;
 		const value = () => {
 			const now = input.getAttribute("aria-valuenow");
 			return now === null ? null : Number(now);
 		};
+		let prevented: boolean | undefined;
 		flush();
 		observe("initial", value());
 		for (const [i, a] of plan.actions.entries()) {
 			try {
+				prevented = undefined;
 				if (a.kind === "key") {
-					fireEvent.keyDown(input, { key: a.key });
+					// fireEvent returns false when the default was prevented.
+					prevented = !fireEvent.keyDown(input, { key: a.key });
 					fireEvent.keyUp(input, { key: a.key });
 				} else if (a.kind === "button") {
 					fireEvent.click(r.getByTestId(a.dir));
@@ -346,6 +366,10 @@ async function driver(
 				observe(`error ${i}`, String(error));
 			}
 			observe(checkpointOf(i, a), value());
+			// What a form would submit, and whether the key scrolled the page.
+			observe(`${checkpointOf(i, a)} hidden`, hidden.value);
+			if (prevented !== undefined)
+				observe(`${checkpointOf(i, a)} prevented`, prevented);
 		}
 	} finally {
 		r.unmount();
@@ -380,11 +404,20 @@ const isDown = (a: Action) =>
 	(a.kind === "button" && a.dir === "decrement");
 const largeStepOf = (plan: Plan) => plan.largeStep ?? plan.step * 10;
 
-/** The exact size an action owes under B4, if its starting value qualifies. */
-function owedMove(plan: Plan, p: Pair): number | undefined {
+/**
+ * The value an action owes, in units: B4 from a value on the grid with a whole
+ * step to spare, and Home/End; B6 from any other value in range (the nearest
+ * grid point in the action's direction, or no move when there is none).
+ */
+function owed(
+	plan: Plan,
+	p: Pair,
+): { units: number; law: typeof LAW.B4 | typeof LAW.B6 } | undefined {
 	if (p.before === null) return undefined;
-	if (p.action.kind === "key" && p.action.key === "Home") return u(plan.min);
-	if (p.action.kind === "key" && p.action.key === "End") return u(plan.max);
+	if (p.action.kind === "key" && p.action.key === "Home")
+		return { units: u(plan.min), law: LAW.B4 };
+	if (p.action.kind === "key" && p.action.key === "End")
+		return { units: u(plan.max), law: LAW.B4 };
 	const page =
 		p.action.kind === "key" &&
 		(p.action.key === "PageUp" || p.action.key === "PageDown");
@@ -395,9 +428,20 @@ function owedMove(plan: Plan, p: Pair): number | undefined {
 	if (!page && !arrow) return undefined;
 	const size = u(page ? largeStepOf(plan) : plan.step);
 	const B = u(p.before);
-	if ((B - u(plan.min)) % size !== 0) return undefined;
-	const target = isUp(p.action) ? B + size : B - size;
-	return target >= u(plan.min) && target <= u(plan.max) ? target : undefined;
+	const M = u(plan.min);
+	const X = u(plan.max);
+	// From a typed value outside the range, B1 decides.
+	if (B < M || B > X) return undefined;
+	const up = isUp(p.action);
+	const onGrid = (B - M) % size === 0;
+	const target = up
+		? M + (Math.floor((B - M) / size) + 1) * size
+		: M + (Math.ceil((B - M) / size) - 1) * size;
+	const inRange = target >= M && target <= X;
+	if (onGrid && inRange) return { units: target, law: LAW.B4 };
+	// At a limit B3 decides; elsewhere B6: the nearest grid point, or stay.
+	if (B === (up ? X : M)) return undefined;
+	return { units: inRange ? target : B, law: LAW.B6 };
 }
 
 function firstError(trace: ReadonlyArray<Observation>) {
@@ -434,6 +478,21 @@ function checkInRange(plan: Plan, trace: ReadonlyArray<Observation>) {
 				expected: `a value in [${plan.min}, ${plan.max}]`,
 			});
 	}
+	// The value a form submits is the same value.
+	for (const p of pairs(plan, trace)) {
+		if (p.action.kind === "type") continue;
+		const c = `${p.checkpoint} hidden`;
+		const submitted = trace.find((o) => o.checkpoint === c)?.value as
+			| string
+			| undefined;
+		const d = differs(
+			c,
+			LAW.B1,
+			submitted === "" ? null : Number(submitted),
+			p.after,
+		);
+		if (d) return d;
+	}
 	return pass;
 }
 
@@ -469,9 +528,27 @@ function checkStepSize(plan: Plan, trace: ReadonlyArray<Observation>) {
 	const error = firstError(trace);
 	if (error) return error;
 	for (const p of pairs(plan, trace)) {
-		const owed = owedMove(plan, p);
-		if (owed === undefined) continue;
-		const d = differs(p.checkpoint, LAW.B4, p.after, owed / UNIT);
+		const o = owed(plan, p);
+		if (o === undefined) continue;
+		const d = differs(p.checkpoint, o.law, p.after, o.units / UNIT);
+		if (d) return d;
+	}
+	return pass;
+}
+
+/** B7: the arrow, page, Home and End keys have their default prevented, so the page does not scroll. */
+function checkKeysPrevented(plan: Plan, trace: ReadonlyArray<Observation>) {
+	const error = firstError(trace);
+	if (error) return error;
+	for (const [i, a] of plan.actions.entries()) {
+		if (a.kind !== "key") continue;
+		const c = `${checkpointOf(i, a)} prevented`;
+		const d = differs(
+			c,
+			LAW.B7,
+			trace.find((o) => o.checkpoint === c)?.value,
+			true,
+		);
 		if (d) return d;
 	}
 	return pass;
@@ -499,11 +576,15 @@ function reached(
 			states.add(STATES.stepFromOutside);
 		if ((isUp(p.action) || isDown(p.action)) && p.before === null)
 			states.add(STATES.stepFromEmpty);
-		const owed = owedMove(plan, p);
-		if (owed !== undefined && p.action.kind === "key") {
+		const o = owed(plan, p);
+		if (o?.law === LAW.B4 && p.action.kind === "key") {
 			if (p.action.key.startsWith("Page")) states.add(STATES.interiorPage);
 			else if (p.action.key.startsWith("Arrow"))
 				states.add(STATES.interiorStep);
+		}
+		if (o?.law === LAW.B6) {
+			states.add(STATES.offGridStep);
+			if (o.units === u(p.before!)) states.add(STATES.offGridStay);
 		}
 	}
 	return [...states];
@@ -541,9 +622,9 @@ oracleProperty({
 	id: "number-field.in-range",
 	law: {
 		statement:
-			"For every NumberField with minValue ≤ maxValue, after every key press, button press or blur, aria-valuenow is in [minValue, maxValue], including limits of 0.",
+			"For every NumberField with minValue ≤ maxValue, after every key press, button press or blur, aria-valuenow is in [minValue, maxValue], including limits of 0, and the hidden input a form submits holds that same value.",
 		authority:
-			'number-field.mdx: minValue/maxValue are "The smallest/largest value allowed in the number field". Approved by David Di Biase (GitHub davedbase), 2026-12-05.',
+			'number-field.mdx: minValue/maxValue are "The smallest/largest value allowed in the number field". Approved by David Di Biase (GitHub davedbase), 2026-12-05; the hidden input added 2026-12-06.',
 		limits:
 			"minValue and maxValue are always given. A typed value is committed with the change event a browser fires on blur; until then it is not judged. Only clearing the field, or text it refuses (a minus sign when minValue ≥ 0), may leave it empty. Values stay within ±60.",
 	},
@@ -701,11 +782,11 @@ oracleProperty({
 	id: "number-field.step-size",
 	law: {
 		statement:
-			"For every value on the grid minValue + k·step with a whole step to spare, ArrowUp/ArrowDown and the buttons move exactly step; for every value on the grid minValue + k·largeStep with a whole largeStep to spare, PageUp/PageDown move exactly largeStep (default 10 × step); Home and End set minValue and maxValue.",
+			"For every value on the grid minValue + k·step with a whole step to spare, ArrowUp/ArrowDown and the buttons move exactly step; for every value on the grid minValue + k·largeStep with a whole largeStep to spare, PageUp/PageDown move exactly largeStep (default 10 × step); Home and End set minValue and maxValue (B4). From any other value in range, a step goes to the nearest grid point in its direction, or stays when there is none inside the range (B6).",
 		authority:
-			'WAI-ARIA Spinbutton pattern, followed per number-field.mdx:40; number-field.mdx: step "The amount that the input value changes when incrementing or decrementing", largeStep defaults to 10 × step. Approved by David Di Biase (GitHub davedbase), 2026-12-05.',
+			'WAI-ARIA Spinbutton pattern, followed per number-field.mdx:40; number-field.mdx: step "The amount that the input value changes when incrementing or decrementing", largeStep defaults to 10 × step. Approved by David Di Biase (GitHub davedbase), 2026-12-05. End goes to the exact maxValue even when it is off the step grid, as the WAI-ARIA Spinbutton pattern says ("End: If the spinbutton has a maximum value, sets the value to its maximum"); React Aria goes to the last grid point instead (decision by David Di Biase, 2026-12-06). B6: HTML stepUp()/stepDown() snap a value off the step base onto it; decision by David Di Biase, 2026-12-06.',
 		limits:
-			"Page keys are judged for exact size only from the largeStep grid. Arrow keys are judged only from values on the step grid. minValue and maxValue are always given. Values stay within ±60.",
+			"From a typed value outside the range, B1 decides; at a limit, B3 decides. minValue and maxValue are always given. Values stay within ±60.",
 	},
 	histories: {
 		arbitrary: historyOf(
@@ -717,7 +798,13 @@ oracleProperty({
 			),
 		),
 		...budget,
-		...statesFor([STATES.interiorStep, STATES.interiorPage, STATES.ends]),
+		...statesFor([
+			STATES.interiorStep,
+			STATES.interiorPage,
+			STATES.ends,
+			STATES.offGridStep,
+			STATES.offGridStay,
+		]),
 		constructed: [
 			{
 				name: "steps of 2.5 from min",
@@ -746,6 +833,35 @@ oracleProperty({
 						actions: [key("Home"), key("PageUp"), key("PageUp")],
 					}),
 			},
+			{
+				name: "ArrowUp from a typed value between grid points",
+				enters: [STATES.offGridStep],
+				build: (g: History) =>
+					at(g, {
+						limits: { kind: "free", min: 0, span: 100_000 },
+						step: 1,
+						actions: [
+							{ kind: "type", text: "3.5" },
+							key("ArrowUp"),
+							key("ArrowDown"),
+						],
+					}),
+			},
+			{
+				name: "ArrowDown from an off-grid max",
+				enters: [STATES.offGridStep, STATES.offGridStay],
+				build: (g: History) =>
+					at(g, {
+						limits: { kind: "free", min: 0, span: 100_000 },
+						step: 3,
+						actions: [
+							{ kind: "type", text: "9.5" },
+							key("ArrowUp"),
+							key("End"),
+							key("ArrowDown"),
+						],
+					}),
+			},
 		],
 	},
 	owns: [
@@ -765,6 +881,59 @@ oracleProperty({
 				(p) => p.action.kind === "key" && p.action.key === "ArrowUp",
 				(p, plan) => (p.before ?? 0) + plan.step / 2,
 			),
+		},
+		{
+			name: "a step past the nearest grid point",
+			law: LAW.B6,
+			history: {
+				constructed: "ArrowUp from a typed value between grid points",
+			},
+			corrupt: corruptFirst(
+				(p) => p.action.kind === "key" && p.action.key === "ArrowUp",
+				() => 5,
+			),
+		},
+	],
+});
+
+oracleProperty({
+	id: "number-field.keys-dont-scroll",
+	law: {
+		statement:
+			"For every ArrowUp, ArrowDown, PageUp, PageDown, Home and End key pressed in the input, its default is prevented, so the page and the caret do not move.",
+		authority:
+			"Decision by David Di Biase (GitHub davedbase), 2026-12-06. These keys belong to the spinbutton while it has focus (WAI-ARIA Spinbutton pattern, number-field.mdx:40).",
+		limits: "Only unmodified keys are pressed.",
+	},
+	histories: {
+		arbitrary: historyOf(keyArb),
+		...budget,
+		...statesFor([STATES.keyPressed]),
+		constructed: [
+			{
+				name: "every step key once",
+				enters: [STATES.keyPressed],
+				build: (g: History) => at(g, { actions: KEYS.map((k) => key(k)) }),
+			},
+		],
+	},
+	owns: [
+		"src/number-field/number-field-root.tsx#varyValue",
+		"src/number-field/number-field-root.tsx#format",
+		"src/number-field/number-field-root.tsx#handleDecimalOperation",
+		"src/number-field/number-field-input.tsx#onKeyDown",
+	],
+	...shared,
+	check: checkKeysPrevented,
+	calibrations: [
+		{
+			name: "a key that scrolls",
+			law: LAW.B7,
+			history: { constructed: "every step key once" },
+			corrupt: (trace) =>
+				trace.map((o) =>
+					o.checkpoint.endsWith("prevented") ? { ...o, value: false } : o,
+				),
 		},
 	],
 });
