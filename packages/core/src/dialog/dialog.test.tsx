@@ -97,5 +97,39 @@ describe("Dialog", () => {
 
 			expect(queryByTestId("overlay")).not.toBeInTheDocument();
 		});
+
+		it("should restore body pointer events and scrolling at the right time during the exit animation", async () => {
+			const { getByRole, queryByRole, setOpen } = renderDialog();
+
+			expect(document.body.style.pointerEvents).toBe("none");
+			expect(document.documentElement.style.overflow).toBe("hidden");
+
+			const finish = animations.animate(getByRole("dialog"));
+
+			setOpen(false);
+			await wait();
+
+			// Pointer blocking follows the open state, so it ends when the close starts.
+			expect(queryByRole("dialog")).toBeInTheDocument();
+			expect(document.body.style.pointerEvents).not.toBe("none");
+			// Scroll locking follows the mounted content, so it lasts until the exit ends.
+			expect(document.documentElement.style.overflow).toBe("hidden");
+
+			finish();
+			await wait();
+
+			expect(queryByRole("dialog")).not.toBeInTheDocument();
+			expect(document.documentElement.style.overflow).not.toBe("hidden");
+		});
+
+		it("should unmount the content and overlay when no exit animation runs", async () => {
+			const { queryByRole, queryByTestId, setOpen } = renderDialog();
+
+			setOpen(false);
+			await wait();
+
+			expect(queryByRole("dialog")).not.toBeInTheDocument();
+			expect(queryByTestId("overlay")).not.toBeInTheDocument();
+		});
 	});
 });

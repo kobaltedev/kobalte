@@ -4379,10 +4379,10 @@ describe("Select exit animation", () => {
 
 	const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
-	it("should keep the content mounted until its exit animation finishes", async () => {
+	const renderSelect = () => {
 		const [open, setOpen] = createSignal(true);
 
-		const { getByTestId, queryByTestId } = render(() => (
+		const result = render(() => (
 			<Select.Root
 				open={open()}
 				options={DATA_SOURCE}
@@ -4402,6 +4402,12 @@ describe("Select exit animation", () => {
 			</Select.Root>
 		));
 
+		return { ...result, setOpen };
+	};
+
+	it("should keep the content mounted until its exit animation finishes", async () => {
+		const { getByTestId, queryByTestId, setOpen } = renderSelect();
+
 		const finish = animations.animate(getByTestId("content"));
 
 		setOpen(false);
@@ -4410,6 +4416,17 @@ describe("Select exit animation", () => {
 		expect(queryByTestId("content")).toBeInTheDocument();
 
 		finish();
+		await wait();
+
+		expect(queryByTestId("content")).not.toBeInTheDocument();
+	});
+
+	it("should unmount the content when no exit animation runs", async () => {
+		const { queryByTestId, setOpen } = renderSelect();
+
+		expect(queryByTestId("content")).toBeInTheDocument();
+
+		setOpen(false);
 		await wait();
 
 		expect(queryByTestId("content")).not.toBeInTheDocument();
