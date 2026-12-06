@@ -73,18 +73,14 @@ export function FormControlErrorMessage<T extends ValidComponent = "div">(
 	// when the id changes and unregisters it on unmount. Registration is a
 	// signal write, so it stays client-side: on the server the association
 	// falls back to the part's deterministic id (`${rootId}-error-message`).
-	if (!isServer) {
-		untrack(() => {
-			if (isInvalid()) context.registerErrorMessage(id());
-		});
-	}
+	// The id is registered whatever the validation state: the form control only
+	// exposes it while invalid, so `aria-describedby` follows `validationState`
+	// in the same flush instead of one flush later.
+	if (!isServer) untrack(() => context.registerErrorMessage(id()));
 
 	createEffect(
-		() => (isInvalid() ? id() : undefined),
-		(id) => {
-			if (!id) return;
-			return context.registerErrorMessage(id);
-		},
+		() => id(),
+		(id) => context.registerErrorMessage(id),
 	);
 
 	return (
