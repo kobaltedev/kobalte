@@ -75,7 +75,10 @@ export function FormControlErrorMessage<T extends ValidComponent = "div">(
 	// falls back to the part's deterministic id (`${rootId}-error-message`).
 	// The id is registered whatever the validation state: the form control only
 	// exposes it while invalid, so `aria-describedby` follows `validationState`
-	// in the same flush instead of one flush later.
+	// in the same flush instead of one flush later. While valid and not force
+	// mounted, the underlying registration holds the id of an element that isn't
+	// rendered, so always read it through the form control's gated
+	// `errorMessageId` / `getAriaDescribedBy`, never from the primitive.
 	if (!isServer) untrack(() => context.registerErrorMessage(id()));
 
 	createEffect(
