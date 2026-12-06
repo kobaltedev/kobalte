@@ -78,7 +78,7 @@ export function TabsContent<T extends ValidComponent = "div">(
 
 	const { isMounted: present } = createPresence(
 		() => props.forceMount || isSelected() || undefined,
-		{ transitionDuration: 0 },
+		{ transitionDuration: 0, animations: true, element: ref },
 	);
 
 	createEffect(

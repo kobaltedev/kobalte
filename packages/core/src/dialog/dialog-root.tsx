@@ -110,12 +110,12 @@ export function DialogRoot(props: DialogRootProps) {
 
 	const { isMounted: overlayPresent } = createPresence(
 		() => shouldMount() || undefined,
-		{ transitionDuration: 0 },
+		{ transitionDuration: 0, animations: true, element: overlayRef },
 	);
 
 	const { isMounted: contentPresent } = createPresence(
 		() => shouldMount() || undefined,
-		{ transitionDuration: 0 },
+		{ transitionDuration: 0, animations: true, element: contentRef },
 	);
 
 	const context: DialogContextValue = {

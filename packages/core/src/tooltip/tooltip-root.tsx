@@ -160,7 +160,7 @@ export function TooltipRoot(props: TooltipRootProps) {
 
 	const { isMounted: contentPresent } = createPresence(
 		() => mergedProps.forceMount || disclosureState.isOpen() || undefined,
-		{ transitionDuration: 0 },
+		{ transitionDuration: 0, animations: true, element: contentRef },
 	);
 
 	const ensureTooltipEntry = () => {

@@ -1,4 +1,8 @@
-import { createPointerEvent, installPointerEvent } from "@kobalte/tests";
+import {
+	createPointerEvent,
+	installAnimationsMock,
+	installPointerEvent,
+} from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
 import { vi } from "vitest";
 import { I18nProvider } from "../i18n/index.tsx";
@@ -725,5 +729,47 @@ describe("Toast", () => {
 				//				expect(toast).not.toBeInTheDocument(); // TODO: fix solid-presence vitest
 			},
 		);
+	});
+});
+
+describe("Toast exit animation", () => {
+	const animations = installAnimationsMock();
+
+	const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+
+	beforeEach(() => {
+		toaster.clear();
+	});
+
+	afterEach(() => {
+		toaster.clear();
+	});
+
+	it("should keep the toast mounted until its exit animation finishes", async () => {
+		const { getByTestId, queryByTestId } = render(() => (
+			<Toast.Region>
+				<Toast.List />
+			</Toast.Region>
+		));
+
+		toaster.show((props) => (
+			<Toast.Root toastId={props.toastId} persistent data-testid="toast">
+				<Toast.Title>Title</Toast.Title>
+				<Toast.CloseButton data-testid="close-button" />
+			</Toast.Root>
+		));
+		await wait();
+
+		const finish = animations.animate(getByTestId("toast"));
+
+		fireEvent.click(getByTestId("close-button"));
+		await wait();
+
+		expect(queryByTestId("toast")).toBeInTheDocument();
+
+		finish();
+		await wait();
+
+		expect(queryByTestId("toast")).not.toBeInTheDocument();
 	});
 });

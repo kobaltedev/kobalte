@@ -6,8 +6,9 @@
  * https://github.com/adobe/react-spectrum/blob/810579b671791f1593108f62cdc1893de3a220e3/packages/@react-spectrum/radio/test/Radio.test.js
  */
 
-import { installPointerEvent } from "@kobalte/tests";
+import { installAnimationsMock, installPointerEvent } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
+import { createSignal } from "solid-js";
 import { vi } from "vitest";
 
 import * as RadioGroup from ".";
@@ -1584,5 +1585,41 @@ describe("RadioGroup", () => {
 				}
 			});
 		});
+	});
+});
+
+describe("RadioGroup indicator exit animation", () => {
+	const animations = installAnimationsMock();
+
+	const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+
+	it("should keep the indicator mounted until its exit animation finishes", async () => {
+		const [value, setValue] = createSignal("cats");
+
+		const { getByTestId, queryByTestId } = render(() => (
+			<RadioGroup.Root value={value()}>
+				<RadioGroup.Item value="cats">
+					<RadioGroup.ItemInput />
+					<RadioGroup.ItemControl>
+						<RadioGroup.ItemIndicator data-testid="indicator" />
+					</RadioGroup.ItemControl>
+				</RadioGroup.Item>
+				<RadioGroup.Item value="dogs">
+					<RadioGroup.ItemInput />
+				</RadioGroup.Item>
+			</RadioGroup.Root>
+		));
+
+		const finish = animations.animate(getByTestId("indicator"));
+
+		setValue("dogs");
+		await wait();
+
+		expect(queryByTestId("indicator")).toBeInTheDocument();
+
+		finish();
+		await wait();
+
+		expect(queryByTestId("indicator")).not.toBeInTheDocument();
 	});
 });

@@ -6,9 +6,9 @@
  * https://github.com/adobe/react-spectrum/blob/810579b671791f1593108f62cdc1893de3a220e3/packages/@react-spectrum/checkbox/test/Checkbox.test.js
  */
 
-import { installPointerEvent } from "@kobalte/tests";
+import { installAnimationsMock, installPointerEvent } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
-import { flush } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { vi } from "vitest";
 
 import * as Checkbox from ".";
@@ -790,5 +790,36 @@ describe("Checkbox", () => {
 				expect(el).toHaveAttribute("data-readonly");
 			}
 		});
+	});
+});
+
+describe("Checkbox indicator exit animation", () => {
+	const animations = installAnimationsMock();
+
+	const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+
+	it("should keep the indicator mounted until its exit animation finishes", async () => {
+		const [checked, setChecked] = createSignal(true);
+
+		const { getByTestId, queryByTestId } = render(() => (
+			<Checkbox.Root checked={checked()}>
+				<Checkbox.Input />
+				<Checkbox.Control>
+					<Checkbox.Indicator data-testid="indicator" />
+				</Checkbox.Control>
+			</Checkbox.Root>
+		));
+
+		const finish = animations.animate(getByTestId("indicator"));
+
+		setChecked(false);
+		await wait();
+
+		expect(queryByTestId("indicator")).toBeInTheDocument();
+
+		finish();
+		await wait();
+
+		expect(queryByTestId("indicator")).not.toBeInTheDocument();
 	});
 });

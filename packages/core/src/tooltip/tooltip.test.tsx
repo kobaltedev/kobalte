@@ -1,0 +1,36 @@
+import { installAnimationsMock } from "@kobalte/tests";
+import { render } from "@solidjs/testing-library";
+import { createSignal } from "solid-js";
+
+import * as Tooltip from ".";
+
+const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+
+describe("Tooltip", () => {
+	describe("exit animation", () => {
+		const animations = installAnimationsMock();
+
+		it("should keep the content mounted until its exit animation finishes", async () => {
+			const [open, setOpen] = createSignal(true);
+
+			const { getByTestId, queryByTestId } = render(() => (
+				<Tooltip.Root open={open()}>
+					<Tooltip.Trigger>trigger</Tooltip.Trigger>
+					<Tooltip.Content data-testid="content">content</Tooltip.Content>
+				</Tooltip.Root>
+			));
+
+			const finish = animations.animate(getByTestId("content"));
+
+			setOpen(false);
+			await wait();
+
+			expect(queryByTestId("content")).toBeInTheDocument();
+
+			finish();
+			await wait();
+
+			expect(queryByTestId("content")).not.toBeInTheDocument();
+		});
+	});
+});
