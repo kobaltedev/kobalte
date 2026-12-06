@@ -67,10 +67,12 @@ export function FormControlLabel<T extends ValidComponent = "label">(
 
 	// Seed the tag name from the rendered tag, so a part that renders another
 	// element (`as="span"`) does not start as "label" and correct it after mount.
-	const tagName = createTagName(
-		ref,
-		() => (mergedProps as { as?: ValidComponent }).as ?? "label",
-	);
+	// A component `as` keeps the "label" seed: its tag is only known from the
+	// ref, and the server never gets one, so `for` must not wait for it.
+	const tagName = createTagName(ref, () => {
+		const as = (mergedProps as { as?: ValidComponent }).as;
+		return typeof as === "string" ? as : "label";
+	});
 
 	// Register while rendering, so the field rendered after the label can read
 	// the id in the same pass. The effect keeps the registration in sync when
