@@ -23,6 +23,12 @@ interface CreateTypeSelectProps {
 
 	/** Called when an item is focused by typing. */
 	onTypeSelect?: (key: string) => void;
+
+	/**
+	 * The key a search starts from. Defaults to the focused key; a closed Select
+	 * searches from its selected option, as it has no focused one.
+	 */
+	searchFromKey?: () => string | undefined;
 }
 
 /**
@@ -66,7 +72,9 @@ export function createTypeSelect(props: CreateTypeSelectProps) {
 		// letter starts after the focused item, to move on to the next match; a
 		// longer search starts at it, so focus stays while it still matches.
 		const find = (text: string, includeFocused: boolean) => {
-			const focusedKey = manager.focusedKey();
+			const focusedKey = props.searchFromKey
+				? props.searchFromKey()
+				: manager.focusedKey();
 			const fromKey =
 				focusedKey != null && includeFocused
 					? delegate.getKeyAbove?.(focusedKey)
