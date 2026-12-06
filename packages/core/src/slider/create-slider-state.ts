@@ -178,6 +178,10 @@ export function createSliderState(props: StateOpts): SliderState {
 			return;
 		}
 
+		if (values()[index] === snappedValue) {
+			return;
+		}
+
 		setValues((prev) => [...replaceIndex(prev, index, snappedValue)]);
 	};
 
@@ -185,9 +189,12 @@ export function createSliderState(props: StateOpts): SliderState {
 		if (mergedProps.isDisabled!() || !isThumbEditable(index)) return;
 
 		const wasDragging = isDragging()[index];
-		setIsDragging((p) => [...replaceIndex(p, index, dragging)]);
+		// Read back the array being written: the signal still holds the
+		// previous one until the next flush.
+		const nextDragging = [...replaceIndex(isDragging(), index, dragging)];
+		setIsDragging(nextDragging);
 
-		if (wasDragging && !isDragging().some(Boolean)) {
+		if (wasDragging && !nextDragging.some(Boolean)) {
 			mergedProps.onChangeEnd?.(values());
 		}
 	};

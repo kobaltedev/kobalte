@@ -88,6 +88,7 @@ export function ToggleGroupBase<T extends ValidComponent = "div">(
 		"value",
 		"defaultValue",
 		"disabled",
+		"id",
 		"orientation",
 		"selectionMode",
 		"onChange",
@@ -96,6 +97,11 @@ export function ToggleGroupBase<T extends ValidComponent = "div">(
 		"onFocusIn",
 		"onFocusOut",
 	);
+
+	// `merge` treats an explicit `undefined` as a value, so fall back to the defaults when reading.
+	const id = () => mergedProps.id ?? defaultId;
+	const orientation = () => mergedProps.orientation ?? "horizontal";
+	const selectionMode = () => mergedProps.selectionMode ?? "single";
 
 	const [items, setItems] = createSignal<CollectionItemWithRef[]>([]);
 
@@ -109,7 +115,7 @@ export function ToggleGroupBase<T extends ValidComponent = "div">(
 		defaultSelectedKeys: () => mergedProps.defaultValue,
 		onSelectionChange: (key) => mergedProps.onChange?.(Array.from(key)),
 		disallowEmptySelection: false,
-		selectionMode: () => mergedProps.selectionMode,
+		selectionMode,
 		dataSource: items,
 	});
 
@@ -118,7 +124,7 @@ export function ToggleGroupBase<T extends ValidComponent = "div">(
 	const delegate = new TabsKeyboardDelegate(
 		() => context.listState().collection(),
 		direction,
-		() => mergedProps.orientation!,
+		orientation,
 	);
 
 	const selectableList = createSelectableCollection(
@@ -135,9 +141,9 @@ export function ToggleGroupBase<T extends ValidComponent = "div">(
 	const context: ToggleGroupContextValue = {
 		listState: () => listState,
 		isDisabled: () => mergedProps.disabled ?? false,
-		isMultiple: () => mergedProps.selectionMode === "multiple",
-		generateId: (suffix: string) => `${others.id}-${suffix}`,
-		orientation: () => mergedProps.orientation!,
+		isMultiple: () => selectionMode() === "multiple",
+		generateId: (suffix: string) => `${id()}-${suffix}`,
+		orientation,
 	};
 
 	return (
@@ -150,7 +156,7 @@ export function ToggleGroupBase<T extends ValidComponent = "div">(
 					tabindex={
 						!mergedProps.disabled ? selectableList.tabIndex() : undefined
 					}
-					data-orientation={mergedProps.orientation}
+					data-orientation={orientation()}
 					onKeyDown={composeEventHandlers([
 						mergedProps.onKeyDown,
 						selectableList.onKeyDown,
@@ -167,7 +173,8 @@ export function ToggleGroupBase<T extends ValidComponent = "div">(
 						mergedProps.onFocusOut,
 						selectableList.onFocusOut,
 					])}
-					{...(others as { id: string })}
+					id={id()}
+					{...others}
 				/>
 			</ToggleGroupContext>
 		</DomCollectionProvider>

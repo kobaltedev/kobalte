@@ -1,0 +1,77 @@
+.root {
+	font-family: sans-serif;
+}
+
+.label {
+	display: block;
+	font-size: 12px;
+	line-height: 16px;
+	color: hsl(240 4% 46%);
+}
+
+.value {
+	display: block;
+	font-size: 24px;
+	line-height: 32px;
+	font-weight: 600;
+	color: hsl(240 6% 10%);
+}
+
+.value-inline {
+	display: inline;
+	font-size: 24px;
+	line-height: 32px;
+	font-weight: 600;
+	color: hsl(240 6% 10%);
+}
+
+.description {
+	display: block;
+	font-size: 12px;
+	line-height: 16px;
+	color: hsl(240 5% 65%);
+}
+
+.trend {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin-left: 8px;
+	font-size: 14px;
+	font-weight: 500;
+	color: hsl(0 72% 51%);
+}
+
+.column {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 12px;
+	font-family: sans-serif;
+}
+
+.row {
+	display: flex;
+	gap: 24px;
+	font-family: sans-serif;
+}
+
+.button {
+	appearance: none;
+	padding: 6px 12px;
+	border: 1px solid hsl(240 6% 90%);
+	border-radius: 6px;
+	background-color: white;
+	color: hsl(240 5% 26%);
+	font-size: 14px;
+	cursor: pointer;
+}
+
+.button:hover {
+	background-color: hsl(240 5% 96%);
+}
+
+.button:focus-visible {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: 2px;
+}

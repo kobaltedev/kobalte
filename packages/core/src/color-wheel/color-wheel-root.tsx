@@ -17,6 +17,7 @@ import {
 	omit,
 	type Ref,
 } from "solid-js";
+import { createColorPickerBinding } from "../color-picker/create-color-picker-binding.ts";
 import {
 	createFormControl,
 	FORM_CONTROL_PROP_NAMES,
@@ -161,16 +162,31 @@ export function ColorWheelRoot<T extends ValidComponent = "div">(
 	const thumbRadius = () =>
 		((139.75 - (mergedProps.thickness / 100) * 70) * outerRadius()!) / 140;
 
-	const state = createColorWheelState({
+	// Inside a ColorPicker, a color wheel with no value of its own reads and
+	// writes the picker's color. The binding sits at the state level, so the
+	// stale second onChange call during a drag (below) never reaches the picker.
+	const binding = createColorPickerBinding({
 		value: () => mergedProps.value,
+		defaultValue: () => (props as ColorWheelRootProps).defaultValue,
+		onChange: (value) => mergedProps.onChange?.(value),
+		onChangeEnd: (value) => mergedProps.onChangeEnd?.(value),
+	});
+
+	const state = createColorWheelState({
+		value: binding.value,
 		defaultValue: () => mergedProps.defaultValue,
 		thumbRadius,
-		onChange: mergedProps.onChange,
-		onChangeEnd: mergedProps.onChangeEnd,
+		onChange: binding.onChange,
+		onChangeEnd: binding.onChangeEnd,
 		isDisabled: () => formControlContext.isDisabled() ?? false,
 	});
 
-	createFormResetListener(ref, () => state.resetValue());
+	// A bound component leaves the form reset to the picker.
+	createFormResetListener(ref, () => {
+		if (!binding.bound()) {
+			state.resetValue();
+		}
+	});
 
 	const isLTR = () => direction() === "ltr";
 
@@ -197,6 +213,9 @@ export function ColorWheelRoot<T extends ValidComponent = "div">(
 
 	const onDragEnd = () => {
 		state.setIsDragging(false);
+		if (binding.bound()) {
+			binding.picker!.commitValue();
+		}
 		thumbRef()?.focus();
 	};
 
@@ -219,7 +238,7 @@ export function ColorWheelRoot<T extends ValidComponent = "div">(
 		}
 	};
 
-	const onStepKeyDown = (event: KeyboardEvent) => {
+	const handleStepKeyDown = (event: KeyboardEvent) => {
 		if (!formControlContext.isDisabled()) {
 			switch (event.key) {
 				case "Left":
@@ -271,6 +290,15 @@ export function ColorWheelRoot<T extends ValidComponent = "div">(
 					state.decrement(state.pageSize());
 					break;
 			}
+		}
+	};
+
+	// Standalone, keyboard steps never fire onChangeEnd. Inside a picker they
+	// commit, so the picker's onChangeEnd covers keyboard input too.
+	const onStepKeyDown = (event: KeyboardEvent) => {
+		handleStepKeyDown(event);
+		if (binding.bound() && event.defaultPrevented) {
+			binding.picker!.commitValue();
 		}
 	};
 

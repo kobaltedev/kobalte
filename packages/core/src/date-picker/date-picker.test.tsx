@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@solidjs/testing-library";
 import { vi } from "vitest";
 
+import { FormValidationContext } from "../form-control/form-validation-context.ts";
 import * as DatePicker from ".";
 
 function DatePickerExample(props: any) {
@@ -161,6 +162,25 @@ describe("DatePicker", () => {
 		};
 		expect(range.start.getDate()).toBe(10);
 		expect(range.end.getDate()).toBe(20);
+	});
+
+	it("marks the root invalid with a form error for its name", () => {
+		render(() => (
+			<FormValidationContext
+				value={{
+					validationBehavior: () => "aria",
+					getErrors: (name) => (name === "date" ? ["Fully booked"] : []),
+					registerControl: () => () => {},
+				}}
+			>
+				<DatePickerExample selectionMode="single" name="date" />
+			</FormValidationContext>
+		));
+
+		expect(screen.getAllByRole("group")[0]).toHaveAttribute(
+			"aria-invalid",
+			"true",
+		);
 	});
 
 	it("reflects invalid validation state on the input when value is outside min/max", () => {

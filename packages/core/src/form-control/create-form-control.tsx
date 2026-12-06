@@ -1,9 +1,11 @@
-import {
-	createFormControl as _createFormControl,
-	type FormControlContextValue,
-} from "@solid-primitives/a11y";
+import { createFormControl as _createFormControl } from "@solid-primitives/a11y";
 import { access } from "@solid-primitives/utils";
 import { isServer } from "@solidjs/web";
+import { onCleanup } from "solid-js";
+
+import type { FormControlContextValue } from "./form-control-context.tsx";
+import { useFormValidationContext } from "./form-validation-context.ts";
+import { useInheritedFormState } from "./inherited-form-state-context.ts";
 
 export type { CreateFormControlProps } from "@solid-primitives/a11y";
 
@@ -16,10 +18,54 @@ export const FORM_CONTROL_PROP_NAMES = [
 	"readOnly",
 ] as const;
 
+const NO_ERRORS: string[] = [];
+
 export function createFormControl(
 	props: Parameters<typeof _createFormControl>[0],
 ) {
 	const context = _createFormControl(props);
+
+	// A `Form` distributes its errors (server errors and native constraint
+	// messages) by the control's explicit `name`. An error wins over a
+	// `"valid"` prop. Outside a `Form` the original accessors are kept as is.
+	const form = useFormValidationContext();
+
+	const name = (): string | undefined => access(props.name);
+
+	const errors = (): string[] => {
+		if (!form) return NO_ERRORS;
+		const n = name();
+		return n ? form.getErrors(n) : NO_ERRORS;
+	};
+
+	const validationState: FormControlContextValue["validationState"] = form
+		? () => (errors().length > 0 ? "invalid" : context.validationState())
+		: context.validationState;
+
+	// A grouping component (e.g. `Fieldset`) may disable every form control
+	// rendered inside it. OR its state into the control's own `disabled`, so
+	// every part that reads `isDisabled()` or `dataset()` follows it.
+	const inherited = useInheritedFormState();
+
+	const isDisabled = (): boolean | undefined =>
+		inherited?.isDisabled() ? true : context.isDisabled();
+
+	const isReadOnly = (): boolean | undefined =>
+		inherited?.isReadOnly?.() ? true : context.isReadOnly();
+
+	const dataset: FormControlContextValue["dataset"] =
+		inherited || form
+			? () => {
+					const state = validationState();
+					return {
+						...context.dataset(),
+						"data-valid": state === "valid" ? "" : undefined,
+						"data-invalid": state === "invalid" ? "" : undefined,
+						"data-disabled": isDisabled() ? "" : undefined,
+						"data-readonly": isReadOnly() ? "" : undefined,
+					};
+				}
+			: context.dataset;
 
 	// The parts register their id in an effect, and effects don't run on the
 	// server, so the associations between them (`for`, `aria-labelledby` and
@@ -38,12 +84,17 @@ export function createFormControl(
 	const descriptionId = defaultId(context.descriptionId, "description");
 	const errorMessageId = (): string | undefined =>
 		context.errorMessageId() ??
-		(isServer && access(props.validationState) === "invalid"
+		(isServer && validationState() === "invalid"
 			? context.generateId("error-message")
 			: undefined);
 
 	const formControlContext: FormControlContextValue = {
 		...context,
+		validationState,
+		errors,
+		isDisabled,
+		isReadOnly,
+		dataset,
 		labelId,
 		fieldId,
 		descriptionId,
@@ -71,6 +122,21 @@ export function createFormControl(
 				.filter(Boolean)
 				.join(" ") || undefined,
 	};
+
+	if (form) {
+		// `generateId` is `${id}-${part}`, so the root id is what precedes the
+		// separator of an empty part.
+		const rootId = () => context.generateId("").slice(0, -1);
+
+		onCleanup(
+			form.registerControl({
+				name,
+				rootId,
+				fieldId: context.fieldId,
+				isInvalid: () => validationState() === "invalid",
+			}),
+		);
+	}
 
 	return { formControlContext };
 }

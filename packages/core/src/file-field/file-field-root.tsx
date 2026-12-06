@@ -182,7 +182,7 @@ export function FileField<T extends ValidComponent = "div">(
 		setFileInputRef,
 		dropzoneRef,
 		setDropzoneRef,
-		disabled: () => mergedProps.disabled,
+		disabled: () => formControlContext.isDisabled(),
 		multiple: () => mergedProps.multiple,
 		accept: () => parseAcceptedTypes(mergedProps.accept),
 		allowDragAndDrop: () => mergedProps.allowDragAndDrop,

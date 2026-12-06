@@ -8,7 +8,7 @@ export const COMBOBOX_INTL_TRANSLATIONS = {
 			case 1:
 				return "one option available";
 			default:
-				`${optionCount} options available`;
+				return `${optionCount} options available`;
 		}
 	},
 	// Annouce the selection of an option to screen readers.

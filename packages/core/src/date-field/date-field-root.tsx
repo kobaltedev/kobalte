@@ -11,13 +11,10 @@
  */
 
 import type { ValidationState } from "@kobalte/utils";
-import { createFocusGroup } from "@solid-primitives/focus";
 import { createFormResetListener } from "@solid-primitives/form";
 import { access } from "@solid-primitives/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
-	type Accessor,
-	createEffect,
 	createMemo,
 	createSignal,
 	createUniqueId,
@@ -26,31 +23,21 @@ import {
 	type Ref,
 	untrack,
 } from "solid-js";
-import {
-	compareDates,
-	setDay,
-	setHours,
-	setMinutes,
-	setMonth,
-	setSeconds,
-	setYear,
-} from "../calendar/date-math.ts";
+import { compareDates } from "../calendar/date-math.ts";
 import {
 	createFormControl,
 	FORM_CONTROL_PROP_NAMES,
 	FormControlContext,
 	type FormControlDataSet,
 } from "../form-control/index.ts";
-import { createDateFormatter, useLocale } from "../i18n/index.tsx";
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
-import {
-	createControllableSignal,
-	createRegisterId,
-} from "../primitives/index.ts";
+import { createControllableSignal } from "../primitives/index.ts";
+import { createDateFieldContextValue } from "./create-date-field-context.ts";
+import { createDateFieldState } from "./create-date-field-state.ts";
 import {
 	DATE_FIELD_INTL_MESSAGES,
 	type DateFieldIntlTranslations,
@@ -64,82 +51,8 @@ import type {
 	DateFieldGranularity,
 	DateFieldHourCycle,
 	DateFieldMaxGranularity,
-	DateFieldOptions,
-	DateSegment,
 	DateValue,
-	SegmentType,
 } from "./types.ts";
-import {
-	addSegment,
-	createPlaceholderDate,
-	type FormatterOptions,
-	getDateFieldFormatOptions,
-	getPlaceholder,
-	getSegmentLimits,
-	setSegmentBase,
-} from "./utils.ts";
-
-const EDITABLE_SEGMENTS = {
-	year: true,
-	month: true,
-	day: true,
-	hour: true,
-	minute: true,
-	second: true,
-	dayPeriod: true,
-};
-
-const PAGE_STEP = {
-	year: 5,
-	month: 2,
-	day: 7,
-	hour: 2,
-	minute: 15,
-	second: 15,
-};
-
-// Node seems to convert everything to lowercase...
-const TYPE_MAPPING = {
-	dayperiod: "dayPeriod",
-};
-
-function getFieldValue(date: Date, part: SegmentType): number | undefined {
-	switch (part) {
-		case "year":
-			return date.getFullYear();
-		case "month":
-			return date.getMonth() + 1;
-		case "day":
-			return date.getDate();
-		case "hour":
-			return date.getHours();
-		case "minute":
-			return date.getMinutes();
-		case "second":
-			return date.getSeconds();
-		default:
-			return undefined;
-	}
-}
-
-function applyFieldValue(date: Date, part: SegmentType, value: number): Date {
-	switch (part) {
-		case "year":
-			return setYear(date, value);
-		case "month":
-			return setMonth(date, value - 1);
-		case "day":
-			return setDay(date, value);
-		case "hour":
-			return setHours(date, value);
-		case "minute":
-			return setMinutes(date, value);
-		case "second":
-			return setSeconds(date, value);
-		default:
-			return date;
-	}
-}
 
 export interface DateFieldRootOptions {
 	/** The current value (controlled). */
@@ -293,280 +206,27 @@ export function DateFieldRoot<T extends ValidComponent = "div">(
 		...FORM_CONTROL_PROP_NAMES,
 	);
 
-	const [inputRef, setInputRef] = createSignal<HTMLElement>();
-	const [valueDescriptionId, setValueDescriptionId] = createSignal<string>();
-
-	const [fieldAriaLabel, setFieldAriaLabel] = createSignal<string>();
-	const [fieldAriaLabelledBy, setFieldAriaLabelledBy] = createSignal<string>();
-	const [fieldAriaDescribedBy, setFieldAriaDescribedBy] =
-		createSignal<string>();
-
-	// Segment navigation is driven manually (see `date-field-segment.tsx`), so
-	// disable `createFocusGroup`'s automatic arrow-key/Home/End/Tab handling.
-	const focusManager = createFocusGroup(inputRef, () => ({
-		keyboardNavigation: false,
-	}));
-
-	const { locale } = useLocale();
-
 	const [value, _setValue] = createControllableSignal<DateValue | undefined>({
 		value: () => mergedProps.value,
 		defaultValue: () => mergedProps.defaultValue,
 		onChange: (value) => mergedProps.onChange?.(value!),
 	});
 
-	// We keep track of the placeholder date separately in state so that onChange is not called
-	// until all segments are set.
-	const [placeholderDate, setPlaceholderDate] = createSignal(
-		untrack(() => createPlaceholderDate(mergedProps.placeholderValue)),
-	);
-
-	const formatOpts: Accessor<FormatterOptions> = createMemo(() => ({
-		granularity: mergedProps.granularity ?? "day",
-		maxGranularity: mergedProps.maxGranularity ?? "year",
-		hourCycle: mergedProps.hourCycle,
-		shouldForceLeadingZeros: mergedProps.shouldForceLeadingZeros,
-	}));
-
-	const opts = createMemo(() => getDateFieldFormatOptions({}, formatOpts()));
-
-	const dateFormatter = createDateFormatter(opts);
-	const resolvedOptions = createMemo(() => dateFormatter().resolvedOptions());
-
-	// Determine how many editable segments there are for validation purposes.
-	const allSegments: Accessor<Partial<typeof EDITABLE_SEGMENTS>> = createMemo(
-		() => {
-			return dateFormatter()
-				.formatToParts(new Date())
-				.filter(
-					(segment) =>
-						EDITABLE_SEGMENTS[segment.type as keyof typeof EDITABLE_SEGMENTS],
-				)
-				.reduce(
-					(acc, segment) => {
-						acc[segment.type as keyof typeof EDITABLE_SEGMENTS] = true;
-						return acc;
-					},
-					{} as Partial<typeof EDITABLE_SEGMENTS>,
-				);
-		},
-	);
-
-	const [validSegments, setValidSegments] = createSignal<
-		Partial<typeof EDITABLE_SEGMENTS>
-	>(untrack(() => (value() ? { ...allSegments() } : {})));
-
-	// If all segments are valid, use the date from state, otherwise use the placeholder date.
-	const displayValue = createMemo(() => {
-		return value() &&
-			Object.keys(validSegments()).length >= Object.keys(allSegments()).length
-			? value()
-			: placeholderDate();
+	const state = createDateFieldState({
+		value,
+		setValue: _setValue,
+		placeholderValue: () => mergedProps.placeholderValue,
+		granularity: () => mergedProps.granularity,
+		maxGranularity: () => mergedProps.maxGranularity,
+		hourCycle: () => mergedProps.hourCycle,
+		shouldForceLeadingZeros: () => mergedProps.shouldForceLeadingZeros,
+		translations: () => mergedProps.translations!,
 	});
-
-	const commit = (newValue: DateValue) => {
-		if (
-			Object.keys(validSegments()).length >= Object.keys(allSegments()).length
-		) {
-			_setValue(newValue);
-		} else {
-			setPlaceholderDate(newValue);
-		}
-	};
-
-	// `dateValue` used to be a separate `.toDate(timeZone)` conversion of `displayValue`
-	// (needed to bridge `@internationalized/date`'s value types to a native `Date` for
-	// `Intl.DateTimeFormat`) — values are already native `Date` now, so it's the same value.
-	const dateValue = displayValue;
-
-	const segments = createMemo(() => {
-		const resolvedDateValue = dateValue();
-		const resolvedDisplayValue = displayValue();
-
-		if (!resolvedDateValue || !resolvedDisplayValue) {
-			return [];
-		}
-
-		return dateFormatter()
-			.formatToParts(resolvedDateValue)
-			.map((segment) => {
-				const isEditable =
-					EDITABLE_SEGMENTS[segment.type as keyof typeof EDITABLE_SEGMENTS];
-
-				const isPlaceholder =
-					isEditable && !(validSegments() as any)[segment.type];
-
-				const placeholder = isEditable
-					? getPlaceholder(
-							mergedProps.translations!,
-							segment.type,
-							segment.value,
-						)
-					: null;
-
-				return {
-					type:
-						TYPE_MAPPING[segment.type as keyof typeof TYPE_MAPPING] ||
-						segment.type,
-					text: isPlaceholder ? placeholder : segment.value,
-					...getSegmentLimits(
-						resolvedDisplayValue,
-						segment.type,
-						resolvedOptions(),
-					),
-					isPlaceholder,
-					placeholder,
-					isEditable,
-				} as DateSegment;
-			});
-	});
-
-	const markValid = (part: Intl.DateTimeFormatPartTypes) => {
-		setValidSegments((prev) => ({ ...prev, [part]: true }));
-	};
-
-	const adjustSegment = (
-		type: Intl.DateTimeFormatPartTypes,
-		amount: number,
-	) => {
-		const resolvedDisplayValue = displayValue();
-
-		if (!(validSegments() as any)[type]) {
-			markValid(type);
-			if (
-				resolvedDisplayValue &&
-				Object.keys(validSegments()).length >= Object.keys(allSegments()).length
-			) {
-				commit(resolvedDisplayValue);
-			}
-		} else if (resolvedDisplayValue) {
-			const newValue = addSegment(
-				resolvedDisplayValue,
-				type,
-				amount,
-				resolvedOptions(),
-			);
-
-			if (newValue) {
-				commit(newValue);
-			}
-		}
-	};
-
-	/**
-	 * Increments the given segment.
-	 * Upon reaching the minimum or maximum value, the value wraps around to the opposite limit.
-	 */
-	const increment = (part: SegmentType) => {
-		adjustSegment(part, 1);
-	};
-
-	/**
-	 * Decrements the given segment.
-	 * Upon reaching the minimum or maximum value, the value wraps around to the opposite limit.
-	 */
-	const decrement = (part: SegmentType) => {
-		adjustSegment(part, -1);
-	};
-
-	/**
-	 * Increments the given segment by a larger amount, rounding it to the nearest increment.
-	 */
-	const incrementPage = (part: SegmentType) => {
-		adjustSegment(part, PAGE_STEP[part as keyof typeof PAGE_STEP] || 1);
-	};
-
-	/**
-	 * Decrements the given segment by a larger amount, rounding it to the nearest increment.
-	 */
-	const decrementPage = (part: SegmentType) => {
-		adjustSegment(part, -(PAGE_STEP[part as keyof typeof PAGE_STEP] || 1));
-	};
-
-	/** Sets the value of the given segment. */
-	const setSegment = (part: SegmentType, segmentValue: number) => {
-		markValid(part);
-
-		const resolvedDisplayValue = displayValue();
-
-		if (resolvedDisplayValue) {
-			const newValue = setSegmentBase(
-				resolvedDisplayValue,
-				part,
-				segmentValue,
-				resolvedOptions(),
-			);
-
-			if (newValue) {
-				commit(newValue);
-			}
-		}
-	};
-
-	/** Clears the value of the given segment, reverting it to the placeholder. */
-	const clearSegment = (part: SegmentType) => {
-		setValidSegments((prev) => {
-			const newValue = { ...prev };
-			delete newValue[part as keyof typeof newValue];
-			return newValue;
-		});
-
-		const placeholder = createPlaceholderDate(mergedProps.placeholderValue);
-		const resolvedDisplayValue = displayValue();
-		let newValue = resolvedDisplayValue;
-
-		// Reset day period to default without changing the hour.
-		if (resolvedDisplayValue && placeholder) {
-			if (part === "dayPeriod") {
-				const isPM = resolvedDisplayValue.getHours() >= 12;
-				const shouldBePM = placeholder.getHours() >= 12;
-
-				if (isPM && !shouldBePM) {
-					newValue = setHours(
-						resolvedDisplayValue,
-						resolvedDisplayValue.getHours() - 12,
-					);
-				} else if (!isPM && shouldBePM) {
-					newValue = setHours(
-						resolvedDisplayValue,
-						resolvedDisplayValue.getHours() + 12,
-					);
-				}
-			} else {
-				const fieldValue = getFieldValue(placeholder, part);
-
-				if (fieldValue != null) {
-					newValue = applyFieldValue(resolvedDisplayValue, part, fieldValue);
-				}
-			}
-		}
-
-		_setValue(undefined);
-
-		if (newValue) {
-			commit(newValue);
-		}
-	};
-
-	/** Formats the current date value using the given options. */
-	const formatValue = (fieldOptions: DateFieldOptions) => {
-		const resolvedDateValue = dateValue();
-
-		if (!value() || !resolvedDateValue) {
-			return "";
-		}
-
-		const formatOptions = getDateFieldFormatOptions(fieldOptions, formatOpts());
-		const formatter = new Intl.DateTimeFormat(locale(), formatOptions);
-		return formatter.format(resolvedDateValue);
-	};
-
-	const formattedValue = createMemo(() =>
-		value() ? formatValue({}) : undefined,
-	);
 
 	createFormResetListener(ref, () => {
 		_setValue(mergedProps.defaultValue);
+		// A partly entered value is not held by the value, so the write above cannot clear it.
+		state.resetSegments();
 	});
 
 	const validationState = createMemo(() => {
@@ -613,74 +273,14 @@ export function DateFieldRoot<T extends ValidComponent = "div">(
 		);
 	};
 
-	const ariaDescribedBy = () => {
-		return (
-			[
-				valueDescriptionId(),
-				formControlContext.getAriaDescribedBy(mergedProps["aria-describedby"]),
-			]
-				.filter(Boolean)
-				.join(" ") || undefined
-		);
-	};
-
-	// If there is a value prop, and some segments were previously placeholders, mark them all as valid.
-	createEffect(
-		() =>
-			value() != null &&
-			Object.keys(validSegments()).length < Object.keys(allSegments()).length
-				? allSegments()
-				: undefined,
-		(segmentsToMarkValid) => {
-			if (segmentsToMarkValid) {
-				setValidSegments({ ...segmentsToMarkValid });
-			}
-		},
-	);
-
-	// If the value is set to undefined and all segments are valid, reset the placeholder.
-	createEffect(
-		() => [value(), mergedProps.placeholderValue] as const,
-		([resolvedValue, placeholderValue]) => {
-			if (resolvedValue == null) {
-				setValidSegments({});
-				setPlaceholderDate(createPlaceholderDate(placeholderValue));
-			}
-		},
-	);
-
-	const context: DateFieldContextValue = {
-		translations: () => mergedProps.translations!,
-		value,
-		setValue: commit,
-		granularity: () => mergedProps.granularity ?? "day",
-		dateValue,
-		dateFormatterResolvedOptions: resolvedOptions,
-		segments,
-		formattedValue,
+	const context: DateFieldContextValue = createDateFieldContextValue(state, {
+		ariaDescribedBy: () =>
+			formControlContext.getAriaDescribedBy(mergedProps["aria-describedby"]),
 		isDisabled: () => formControlContext.isDisabled() ?? false,
-		focusManager: () => focusManager,
-		ariaDescribedBy,
-		inputRef,
-		setInputRef,
-		valueDescriptionId,
-		registerValueDescriptionId: createRegisterId(setValueDescriptionId),
 		generateId: (suffix: string) =>
 			`${untrack(() => access(mergedProps.id))}-${suffix}`,
-		increment,
-		decrement,
-		incrementPage,
-		decrementPage,
-		setSegment,
-		clearSegment,
-		formatValue,
-		fieldAriaLabel,
-		fieldAriaLabelledBy,
-		fieldAriaDescribedBy,
-		setFieldAriaLabel,
-		setFieldAriaLabelledBy,
-		setFieldAriaDescribedBy,
-	};
+	});
+	const ariaDescribedBy = context.ariaDescribedBy;
 
 	// Flatten `others` into a plain object before spreading it alongside this many other
 	// named props on Polymorphic: `omit()`'s proxy leaks the underlying `merge()` source's

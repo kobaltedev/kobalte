@@ -2,9 +2,18 @@ import { combineStyle } from "@solid-primitives/props";
 import {
 	COLOR_INTL_TRANSLATIONS,
 	type Color,
+	parseColor,
 } from "@solid-primitives/utils/colors";
-import type { JSX, ValidComponent } from "@solidjs/web";
-import { createUniqueId, merge, omit } from "solid-js";
+import { isDev, type JSX, type ValidComponent } from "@solidjs/web";
+import {
+	createEffect,
+	createUniqueId,
+	merge,
+	omit,
+	useContext,
+} from "solid-js";
+import { ColorPickerContext } from "../color-picker/color-picker-context.tsx";
+import { ColorSwatchPickerItemContext } from "../color-swatch-picker/color-swatch-picker-item-context.tsx";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -15,9 +24,14 @@ import {
 	type ColorSwatchIntlTranslations,
 } from "./color-swatch.intl.ts";
 
+const TRANSPARENT = parseColor("#00000000");
+
 export interface ColorSwatchRootOptions {
-	/** The color value to display in the swatch. */
-	value: Color;
+	/**
+	 * The color of the swatch. Inside a `ColorSwatchPicker.Item` it defaults to
+	 * the item's color, inside a `ColorPicker` to the picker's color.
+	 */
+	value?: Color;
 
 	/**
 	 * A localized accessible name for the color.
@@ -66,12 +80,33 @@ export function ColorSwatchRoot<T extends ValidComponent = "div">(
 		"translations",
 	);
 
+	const item = useContext(ColorSwatchPickerItemContext);
+	const picker = useContext(ColorPickerContext);
+
+	const resolvedValue = () =>
+		mergedProps.value ?? item?.color() ?? picker?.value();
+
+	if (isDev) {
+		createEffect(
+			() => resolvedValue() === undefined,
+			(missing) => {
+				if (missing) {
+					console.warn(
+						"[kobalte]: `ColorSwatch` needs a `value` outside a `ColorSwatchPicker.Item` and a `ColorPicker`. It renders transparent.",
+					);
+				}
+			},
+		);
+	}
+
+	const value = () => resolvedValue() ?? TRANSPARENT;
+
 	const ariaLabel = () => {
 		const colorName =
 			mergedProps.colorName ??
-			(mergedProps.value.getChannelValue("alpha") === 0
+			(value().getChannelValue("alpha") === 0
 				? mergedProps.translations.transparent
-				: mergedProps.value.getColorName(COLOR_INTL_TRANSLATIONS));
+				: value().getColorName(COLOR_INTL_TRANSLATIONS));
 
 		return [colorName, mergedProps["aria-label"]].filter(Boolean).join(", ");
 	};
@@ -84,7 +119,7 @@ export function ColorSwatchRoot<T extends ValidComponent = "div">(
 			aria-label={ariaLabel()}
 			style={combineStyle(
 				{
-					"background-color": mergedProps.value.toString("css"),
+					"background-color": value().toString("css"),
 					"forced-color-adjust": "none",
 				},
 				mergedProps.style,

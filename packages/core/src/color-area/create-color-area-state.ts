@@ -217,7 +217,9 @@ export function createColorAreaState(props: StateOpts): ColorAreaState {
 		const wasDragging = isDragging();
 		setIsDragging(dragging);
 
-		if (wasDragging && !isDragging()) {
+		// Compare with the value just written: the signal still holds the
+		// previous one until the next flush.
+		if (wasDragging && !dragging) {
 			mergedProps.onChangeEnd?.(color());
 		}
 	};

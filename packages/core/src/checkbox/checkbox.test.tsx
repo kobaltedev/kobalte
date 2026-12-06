@@ -8,6 +8,7 @@
 
 import { installPointerEvent } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
+import { flush } from "solid-js";
 import { vi } from "vitest";
 
 import * as Checkbox from ".";
@@ -545,6 +546,53 @@ describe("Checkbox", () => {
 
 		expect(input.checked).toBeFalsy();
 		expect(onChangeSpy).not.toHaveBeenCalled();
+	});
+
+	it("stays checked after a form reset when checked by default", async () => {
+		let form!: HTMLFormElement;
+		const { getByTestId } = render(() => (
+			<form ref={form}>
+				<Checkbox.Root name="terms" value="yes" defaultChecked>
+					<Checkbox.Input data-testid="input" />
+				</Checkbox.Root>
+			</form>
+		));
+
+		const input = getByTestId("input") as HTMLInputElement;
+		expect(input.checked).toBe(true);
+
+		form.reset();
+		await Promise.resolve();
+		await Promise.resolve();
+		flush();
+
+		expect(input.checked).toBe(true);
+		expect(new FormData(form).getAll("terms")).toEqual(["yes"]);
+	});
+
+	it("restores the default after a form reset", async () => {
+		let form!: HTMLFormElement;
+		const { getByTestId } = render(() => (
+			<form ref={form}>
+				<Checkbox.Root name="terms" value="yes" defaultChecked>
+					<Checkbox.Input data-testid="input" />
+				</Checkbox.Root>
+			</form>
+		));
+
+		const input = getByTestId("input") as HTMLInputElement;
+		fireEvent.click(input);
+		await Promise.resolve();
+		flush();
+		expect(input.checked).toBe(false);
+
+		form.reset();
+		await Promise.resolve();
+		await Promise.resolve();
+		flush();
+
+		expect(input.checked).toBe(true);
+		expect(new FormData(form).getAll("terms")).toEqual(["yes"]);
 	});
 
 	describe("indicator", () => {

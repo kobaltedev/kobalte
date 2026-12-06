@@ -1,0 +1,80 @@
+.root {
+	display: grid;
+	grid-template-columns: repeat(3, 32px);
+	gap: 8px;
+	outline: none;
+}
+
+.stack {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	width: 160px;
+	outline: none;
+}
+
+.item {
+	position: relative;
+	border-radius: 6px;
+	outline: none;
+}
+
+.stack-item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 4px;
+	border-radius: 6px;
+	font-size: 14px;
+	outline: none;
+}
+
+.item[data-highlighted],
+.stack-item[data-highlighted] {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: 2px;
+}
+
+.item[data-selected] {
+	box-shadow:
+		0 0 0 2px white,
+		0 0 0 4px hsl(240 4% 16%);
+}
+
+.stack-item[data-selected] {
+	background-color: hsl(240 5% 96%);
+}
+
+.item[data-disabled],
+.stack-item[data-disabled] {
+	opacity: 0.4;
+}
+
+.swatch {
+	width: 32px;
+	height: 32px;
+	border-radius: 6px;
+}
+
+.stack-item .swatch {
+	width: 20px;
+	height: 20px;
+	border-radius: 4px;
+}
+
+.indicator {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: white;
+	font-size: 16px;
+	pointer-events: none;
+}
+
+.output {
+	font-size: 14px;
+	margin-top: 16px;
+	margin-bottom: 0;
+}

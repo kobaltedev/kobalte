@@ -8,3 +8,4 @@ export {
 	createToggleState,
 	type ToggleState,
 } from "./create-toggle-state/index.ts";
+export * from "./create-tree-collection/index.ts";

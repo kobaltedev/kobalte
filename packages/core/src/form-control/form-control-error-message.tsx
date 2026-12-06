@@ -1,4 +1,4 @@
-import { isServer, type ValidComponent } from "@solidjs/web";
+import { isServer, type JSX, type ValidComponent } from "@solidjs/web";
 import { createEffect, merge, omit, Show, untrack } from "solid-js";
 
 import {
@@ -29,6 +29,7 @@ export interface FormControlErrorMessageRenderProps
 	extends FormControlErrorMessageCommonProps,
 		FormControlDataSet {
 	role: "alert";
+	children: JSX.Element;
 }
 
 export type FormControlErrorMessageProps<
@@ -50,15 +51,22 @@ export function FormControlErrorMessage<T extends ValidComponent = "div">(
 		{
 			id: defaultId,
 		},
-		props as FormControlErrorMessageProps,
+		props as FormControlErrorMessageProps & { children?: JSX.Element },
 	);
 
-	const others = omit(mergedProps, "id", "forceMount");
+	const others = omit(mergedProps, "id", "forceMount", "children");
 
 	// `merge` treats an explicit `undefined` as a value, so fall back to the default when reading.
 	const id = () => mergedProps.id ?? defaultId;
 
 	const isInvalid = () => context.validationState() === "invalid";
+
+	// Without children, render the errors a `Form` assigned to the control.
+	// Outside a `Form` there are none, so the element stays empty as before.
+	const fallback = () => {
+		const errors = context.errors?.() ?? [];
+		return errors.length > 0 ? errors.join(" ") : undefined;
+	};
 
 	// Register while rendering, so a field rendered after the error message can
 	// read the id in the same pass. The effect keeps the registration in sync
@@ -89,7 +97,9 @@ export function FormControlErrorMessage<T extends ValidComponent = "div">(
 				role="alert"
 				{...context.dataset()}
 				{...others}
-			/>
+			>
+				{mergedProps.children ?? fallback()}
+			</Polymorphic>
 		</Show>
 	);
 }

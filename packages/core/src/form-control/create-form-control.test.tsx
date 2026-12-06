@@ -19,6 +19,7 @@ import { FormControlContext } from "./form-control-context.tsx";
 import { FormControlDescription } from "./form-control-description.tsx";
 import { FormControlErrorMessage } from "./form-control-error-message.tsx";
 import { FormControlLabel } from "./form-control-label.tsx";
+import { InheritedFormStateContext } from "./inherited-form-state-context.ts";
 
 function FormControl(props: ParentProps<CreateFormControlProps>) {
 	const { formControlContext } = createFormControl(props);
@@ -308,6 +309,73 @@ describe("createFormControl", () => {
 
 			expect(strict).toEqual([]);
 			warn.mockRestore();
+		});
+	});
+
+	describe("without a Form", () => {
+		it("keeps the base validation state and has no errors", () => {
+			const [state, setState] = createSignal<"valid" | "invalid" | undefined>(
+				"valid",
+			);
+			let context!: ReturnType<typeof createFormControl>["formControlContext"];
+
+			function Probe() {
+				const result = createFormControl({
+					name: "email",
+					validationState: state,
+				});
+				context = result.formControlContext;
+				return null;
+			}
+
+			render(() => <Probe />);
+
+			expect(context.validationState()).toBe("valid");
+			expect(context.dataset()["data-valid"]).toBe("");
+			expect(context.dataset()["data-invalid"]).toBeUndefined();
+			expect(context.errors()).toEqual([]);
+
+			setState("invalid");
+			flush();
+
+			expect(context.validationState()).toBe("invalid");
+			expect(context.dataset()["data-invalid"]).toBe("");
+			expect(context.errors()).toEqual([]);
+		});
+	});
+
+	describe("inherited form state", () => {
+		it("ORs an inherited readOnly into the control", () => {
+			const [readOnly, setReadOnly] = createSignal(true);
+			const { getByText } = render(() => (
+				<InheritedFormStateContext
+					value={{ isDisabled: () => false, isReadOnly: readOnly }}
+				>
+					<FormControl>
+						<FormControlLabel>Label</FormControlLabel>
+					</FormControl>
+				</InheritedFormStateContext>
+			));
+			flush();
+
+			expect(getByText("Label")).toHaveAttribute("data-readonly");
+
+			setReadOnly(false);
+			flush();
+			expect(getByText("Label")).not.toHaveAttribute("data-readonly");
+		});
+
+		it("keeps the control's own readOnly when the inherited state has none", () => {
+			const { getByText } = render(() => (
+				<InheritedFormStateContext value={{ isDisabled: () => false }}>
+					<FormControl readOnly>
+						<FormControlLabel>Label</FormControlLabel>
+					</FormControl>
+				</InheritedFormStateContext>
+			));
+			flush();
+
+			expect(getByText("Label")).toHaveAttribute("data-readonly");
 		});
 	});
 });

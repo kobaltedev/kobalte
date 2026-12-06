@@ -18,11 +18,11 @@ import type { JSX, ValidComponent } from "@solidjs/web";
 import {
 	type Accessor,
 	createContext,
+	createEffect,
 	createSignal,
 	createUniqueId,
 	merge,
 	omit,
-	onSettled,
 	type Ref,
 	useContext,
 } from "solid-js";
@@ -208,9 +208,17 @@ export function SliderThumb<T extends ValidComponent = "span">(
 		context.state.setFocusedThumb(undefined);
 	};
 
-	onSettled(() => {
-		context.state.setThumbEditable(index(), !context.state.isDisabled());
-	});
+	// The thumb's index comes from the DOM collection, which registers items in
+	// an effect, so it is still -1 when this component settles. Mark the thumb
+	// editable once it has a real index.
+	createEffect(
+		() => index(),
+		(index) => {
+			if (index >= 0) {
+				context.state.setThumbEditable(index, true);
+			}
+		},
+	);
 
 	return (
 		<ThumbContext value={{ index }}>
