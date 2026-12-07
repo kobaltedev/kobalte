@@ -7,7 +7,7 @@
  */
 
 import { access } from "@solid-primitives/utils";
-import { type Accessor, createEffect } from "solid-js";
+import { type Accessor, createSignal } from "solid-js";
 
 import {
 	type Collection,
@@ -42,8 +42,6 @@ export interface ListState {
  * Handles building a collection of items from props, and manages multiple selection state.
  */
 export function createListState(props: CreateListStateProps): ListState {
-	const selectionState = createMultipleSelectionState(props);
-
 	const factory = (nodes: Iterable<CollectionNode>) => {
 		return props.filter
 			? new ListCollection(props.filter(nodes))
@@ -62,18 +60,30 @@ export function createListState(props: CreateListStateProps): ListState {
 		[() => props.filter],
 	);
 
-	const selectionManager = new SelectionManager(collection, selectionState);
-
-	// Reset focused key if that item is deleted from the collection.
-	createEffect(
-		() => {
-			const focusedKey = selectionState.focusedKey();
-			return focusedKey != null && !collection().getItem(focusedKey);
-		},
-		(shouldReset) => {
-			if (shouldReset) selectionState.setFocusedKey(undefined);
+	// The focused key is derived from the collection: when the collection
+	// changes, a key whose item has left it resets to `undefined`. The reset
+	// sticks (the key does not come back with its item) because each
+	// recomputation starts from the current value, including one set through
+	// `setFocusedKey`.
+	const [focusedKey, setFocusedKey] = createSignal<string | undefined>(
+		(prev) => {
+			const items = collection();
+			return prev != null && items.getItem(prev) ? prev : undefined;
 		},
 	);
+
+	// Injected so the selection state owns no focused key signal of its own;
+	// this derived one is the single source of truth.
+	const selectionState = createMultipleSelectionState(props, {
+		focusedKey: [
+			focusedKey,
+			(key?: string) => {
+				setFocusedKey(key);
+			},
+		],
+	});
+
+	const selectionManager = new SelectionManager(collection, selectionState);
 
 	return {
 		collection,
