@@ -49,6 +49,51 @@ describe("NumberField", () => {
 		expect(input.value).toBe("4");
 	});
 
+	it("syncs a controlled number input without halting reactivity", () => {
+		const [count, setCount] = createSignal(0);
+		const { getByRole } = render(() => (
+			<>
+				<NumberField.Root value="5">
+					<NumberField.Input type="number" />
+				</NumberField.Root>
+				<output>{count()}</output>
+			</>
+		));
+
+		const input = getByRole("spinbutton") as HTMLInputElement;
+		const status = getByRole("status");
+		expect(input.value).toBe("5");
+		expect(input.selectionStart).toBeNull();
+		expect(status).toHaveTextContent("0");
+
+		fireEvent.input(input, { target: { value: "56" } });
+		flush();
+		expect(input.value).toBe("5");
+
+		setCount(1);
+		flush();
+		expect(status).toHaveTextContent("1");
+	});
+
+	it("restores the caret when a controlled text input rejects an edit", () => {
+		const { getByRole } = render(() => (
+			<NumberField.Root value="123">
+				<NumberField.Input />
+			</NumberField.Root>
+		));
+
+		const input = getByRole("spinbutton") as HTMLInputElement;
+		expect(input.type).toBe("text");
+		input.value = "1423";
+		input.setSelectionRange(2, 2);
+		fireEvent.input(input);
+		flush();
+
+		expect(input.value).toBe("123");
+		expect(input.selectionStart).toBe(2);
+		expect(input.selectionEnd).toBe(2);
+	});
+
 	it("name can be controlled", async () => {
 		const { getByTestId } = render(() => (
 			<NumberField.Root name="favorite-number">

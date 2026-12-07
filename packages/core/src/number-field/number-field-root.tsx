@@ -324,8 +324,10 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 
 			input.value = text;
 
-			const position = Math.min(caretPosition ?? text.length, text.length);
-			input.setSelectionRange?.(position, position);
+			if (typeof input.selectionStart === "number") {
+				const position = Math.min(caretPosition ?? text.length, text.length);
+				input.setSelectionRange?.(position, position);
+			}
 		},
 	);
 
