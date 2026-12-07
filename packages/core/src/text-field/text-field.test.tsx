@@ -1,7 +1,8 @@
 import { installPointerEvent } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
-import { createSignal, flush } from "solid-js";
+import { createSignal, flush, OBSERVE } from "solid-js";
+import { attribution } from "solid-js/attribution";
 import { vi } from "vitest";
 
 import * as TextField from ".";
@@ -725,5 +726,79 @@ describe("TextField", () => {
 
 		expect(root.id).toMatch(/^textfield-/);
 		expect(textarea.id).toBe(`${root.id}-textarea`);
+	});
+});
+
+describe("TextField error message", () => {
+	// Relay diagnostics come from Solid's attribution engine.
+	let release: (() => void) | undefined;
+
+	afterEach(() => {
+		release?.();
+		release = undefined;
+	});
+
+	it("updates aria-describedby in the same flush as the validation state", () => {
+		release = attribution.enable({ log: false });
+		const capture = OBSERVE!.diagnostics.capture();
+		const [invalid, setInvalid] = createSignal(false);
+
+		const { getByLabelText, queryByRole } = render(() => (
+			<TextField.Root validationState={invalid() ? "invalid" : "valid"}>
+				<TextField.Label>Name</TextField.Label>
+				<TextField.Input />
+				<TextField.ErrorMessage>Required</TextField.ErrorMessage>
+			</TextField.Root>
+		));
+		flush();
+
+		const input = getByLabelText("Name");
+
+		for (const value of [true, false, true]) {
+			setInvalid(value);
+			flush();
+
+			const alert = queryByRole("alert");
+			expect(input.getAttribute("aria-invalid")).toBe(value ? "true" : null);
+			expect(input.getAttribute("aria-describedby") ?? undefined).toBe(
+				alert?.id,
+			);
+		}
+
+		// The DOM settles by the end of each flush with or without the fix, so
+		// the assertions above can't catch the regression. Only the relay
+		// diagnostic below does.
+		const relays = capture
+			.stop()
+			.filter((event) => event.code === "EFFECT_RELAY_TEAR")
+			.map((event) => event.message);
+
+		expect(relays).toEqual([]);
+	});
+
+	it("references a force mounted error message only while invalid", () => {
+		const [invalid, setInvalid] = createSignal(false);
+
+		const { getByLabelText, getByText } = render(() => (
+			<TextField.Root validationState={invalid() ? "invalid" : "valid"}>
+				<TextField.Label>Name</TextField.Label>
+				<TextField.Input />
+				<TextField.ErrorMessage forceMount>Required</TextField.ErrorMessage>
+			</TextField.Root>
+		));
+		flush();
+
+		const input = getByLabelText("Name");
+		const errorMessage = getByText("Required");
+
+		expect(input).not.toHaveAttribute("aria-describedby");
+
+		setInvalid(true);
+		flush();
+		expect(input).toHaveAttribute("aria-describedby", errorMessage.id);
+
+		setInvalid(false);
+		flush();
+		expect(input).not.toHaveAttribute("aria-describedby");
 	});
 });

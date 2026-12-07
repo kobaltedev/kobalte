@@ -82,11 +82,16 @@ export function createFormControl(
 	const labelId = defaultId(context.labelId, "label");
 	const fieldId = defaultId(context.fieldId, "input");
 	const descriptionId = defaultId(context.descriptionId, "description");
-	const errorMessageId = (): string | undefined =>
-		context.errorMessageId() ??
-		(isServer && validationState() === "invalid"
-			? context.generateId("error-message")
-			: undefined);
+	// The error message registers its id while mounted, whatever the validation
+	// state, so the field only references it while invalid.
+	const errorMessageId = (): string | undefined => {
+		if (validationState() !== "invalid") return undefined;
+
+		return (
+			context.errorMessageId() ??
+			(isServer ? context.generateId("error-message") : undefined)
+		);
+	};
 
 	const formControlContext: FormControlContextValue = {
 		...context,
