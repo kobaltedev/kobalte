@@ -270,7 +270,11 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 						optionalMenubarContext.lastValue() === key()
 						? 0
 						: -1
-					: undefined
+					: context.isOpen() && rootContext.isModal()
+						? // A modal menu aria-hides everything outside its content, trigger included,
+							// and a focusable element must not sit in an aria-hidden subtree.
+							-1
+						: undefined
 			}
 			onPointerDown={onPointerDown}
 			onMouseOver={onMouseOver}

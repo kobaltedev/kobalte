@@ -64,4 +64,51 @@ describe("DropdownMenu", () => {
 
 		expect(document.activeElement).toBe(more);
 	});
+
+	it("takes a modal menu's trigger out of the tab order while it is open", async () => {
+		render(() => (
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+				<DropdownMenu.Portal>
+					<DropdownMenu.Content>
+						<DropdownMenu.Item>Lumos</DropdownMenu.Item>
+					</DropdownMenu.Content>
+				</DropdownMenu.Portal>
+			</DropdownMenu.Root>
+		));
+
+		const trigger = screen.getByText("Spells");
+		expect(trigger.hasAttribute("tabindex")).toBe(false);
+
+		fireEvent.keyDown(trigger, { key: "ArrowDown" });
+		await flush();
+
+		expect(trigger.getAttribute("tabindex")).toBe("-1");
+
+		fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+		await flush();
+
+		expect(trigger.hasAttribute("tabindex")).toBe(false);
+		expect(document.activeElement).toBe(trigger);
+	});
+
+	it("keeps a non-modal menu's trigger in the tab order while it is open", async () => {
+		render(() => (
+			<DropdownMenu.Root modal={false}>
+				<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+				<DropdownMenu.Portal>
+					<DropdownMenu.Content>
+						<DropdownMenu.Item>Lumos</DropdownMenu.Item>
+					</DropdownMenu.Content>
+				</DropdownMenu.Portal>
+			</DropdownMenu.Root>
+		));
+
+		const trigger = screen.getByText("Spells");
+
+		fireEvent.keyDown(trigger, { key: "ArrowDown" });
+		await flush();
+
+		expect(trigger.hasAttribute("tabindex")).toBe(false);
+	});
 });
