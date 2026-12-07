@@ -171,12 +171,14 @@ export function ToastRoot<T extends ValidComponent = "li">(
 		{ ownedWrite: true },
 	);
 	const [isAnimationEnabled, setIsAnimationEnabled] = createSignal(true);
-	const [_ref, setRef] = createSignal<HTMLElement | undefined>(undefined, {
+	const [ref, setRef] = createSignal<HTMLElement | undefined>(undefined, {
 		ownedWrite: true,
 	});
 
 	const { isMounted: present } = createPresence(() => isOpen() || undefined, {
 		transitionDuration: 0,
+		animations: true,
+		element: ref,
 	});
 
 	const duration = createMemo(

@@ -50,7 +50,7 @@ export function CheckboxIndicator<T extends ValidComponent = "div">(
 	const formControlContext = useFormControlContext();
 	const context = useCheckboxContext();
 
-	const [_ref, setRef] = createSignal<HTMLElement>();
+	const [ref, setRef] = createSignal<HTMLElement>();
 
 	const mergedProps = merge(
 		{
@@ -67,7 +67,7 @@ export function CheckboxIndicator<T extends ValidComponent = "div">(
 			context.indeterminate() ||
 			context.checked() ||
 			undefined,
-		{ transitionDuration: 0 },
+		{ transitionDuration: 0, animations: true, element: ref },
 	);
 
 	return (

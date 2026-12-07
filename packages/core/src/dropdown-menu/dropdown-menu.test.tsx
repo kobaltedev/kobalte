@@ -1,5 +1,7 @@
+
+import { installAnimationsMock } from "@kobalte/tests";
 import { fireEvent, render, screen } from "@solidjs/testing-library";
-import { type DiagnosticEvent, OBSERVE } from "solid-js";
+import { type DiagnosticEvent, OBSERVE, createSignal } from "solid-js";
 import { attribution } from "solid-js/attribution";
 import { vi } from "vitest";
 
@@ -136,5 +138,83 @@ describe("DropdownMenu", () => {
 		);
 
 		expect(relays.map((event) => event.message)).toEqual([]);
+	});
+
+	it("takes a modal menu's trigger out of the tab order while it is open", async () => {
+		render(() => (
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+				<DropdownMenu.Portal>
+					<DropdownMenu.Content>
+						<DropdownMenu.Item>Lumos</DropdownMenu.Item>
+					</DropdownMenu.Content>
+				</DropdownMenu.Portal>
+			</DropdownMenu.Root>
+		));
+
+		const trigger = screen.getByText("Spells");
+		expect(trigger.hasAttribute("tabindex")).toBe(false);
+
+		fireEvent.keyDown(trigger, { key: "ArrowDown" });
+		await flush();
+
+		expect(trigger.getAttribute("tabindex")).toBe("-1");
+
+		fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+		await flush();
+
+		expect(trigger.hasAttribute("tabindex")).toBe(false);
+		expect(document.activeElement).toBe(trigger);
+	});
+
+	it("keeps a non-modal menu's trigger in the tab order while it is open", async () => {
+		render(() => (
+			<DropdownMenu.Root modal={false}>
+				<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+				<DropdownMenu.Portal>
+					<DropdownMenu.Content>
+						<DropdownMenu.Item>Lumos</DropdownMenu.Item>
+					</DropdownMenu.Content>
+				</DropdownMenu.Portal>
+			</DropdownMenu.Root>
+		));
+
+		const trigger = screen.getByText("Spells");
+
+		fireEvent.keyDown(trigger, { key: "ArrowDown" });
+		await flush();
+
+		expect(trigger.hasAttribute("tabindex")).toBe(false);
+	});
+});
+
+describe("DropdownMenu exit animation", () => {
+	const animations = installAnimationsMock();
+
+	const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+
+	it("should keep the content mounted until its exit animation finishes", async () => {
+		const [open, setOpen] = createSignal(true);
+
+		const { getByTestId, queryByTestId } = render(() => (
+			<DropdownMenu.Root open={open()}>
+				<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+				<DropdownMenu.Content data-testid="content">
+					<DropdownMenu.Item>Lumos</DropdownMenu.Item>
+				</DropdownMenu.Content>
+			</DropdownMenu.Root>
+		));
+
+		const finish = animations.animate(getByTestId("content"));
+
+		setOpen(false);
+		await wait();
+
+		expect(queryByTestId("content")).toBeInTheDocument();
+
+		finish();
+		await wait();
+
+		expect(queryByTestId("content")).not.toBeInTheDocument();
 	});
 });

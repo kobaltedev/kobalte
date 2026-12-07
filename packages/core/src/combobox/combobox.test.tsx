@@ -6,7 +6,11 @@
  * https://github.com/adobe/react-spectrum/blob/5c1920e50d4b2b80c826ca91aff55c97350bf9f9/packages/@react-spectrum/picker/test/Picker.test.js
  */
 
-import { createPointerEvent, installPointerEvent } from "@kobalte/tests";
+import {
+	createPointerEvent,
+	installAnimationsMock,
+	installPointerEvent,
+} from "@kobalte/tests";
 import { fireEvent, render, screen, within } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
 import { createMemo, createSignal, flush } from "solid-js";
@@ -3649,5 +3653,50 @@ describe("Combobox reactive reads", () => {
 
 		expect(await screen.findByRole("option", { name: "Date" })).toBeVisible();
 		expect(strictReadWarnings()).toEqual([]);
+	});
+});
+
+describe("Combobox exit animation", () => {
+	const animations = installAnimationsMock();
+
+	const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+
+	it("should keep the content mounted until its exit animation finishes", async () => {
+		const [open, setOpen] = createSignal(true);
+
+		const { getByTestId, queryByTestId } = render(() => (
+			<Combobox.Root
+				open={open()}
+				options={DATA_SOURCE}
+				optionValue="key"
+				optionTextValue="textValue"
+				optionLabel="label"
+				optionDisabled="disabled"
+				itemComponent={(props) => (
+					<Combobox.Item item={props.item}>
+						{props.item.rawValue.label}
+					</Combobox.Item>
+				)}
+			>
+				<Combobox.Control>
+					<Combobox.Input />
+				</Combobox.Control>
+				<Combobox.Content data-testid="content">
+					<Combobox.Listbox />
+				</Combobox.Content>
+			</Combobox.Root>
+		));
+
+		const finish = animations.animate(getByTestId("content"));
+
+		setOpen(false);
+		await wait();
+
+		expect(queryByTestId("content")).toBeInTheDocument();
+
+		finish();
+		await wait();
+
+		expect(queryByTestId("content")).not.toBeInTheDocument();
 	});
 });
