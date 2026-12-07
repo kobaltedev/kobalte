@@ -3,7 +3,8 @@ import {
 	installAnimationsMock,
 	installPointerEvent,
 } from "@kobalte/tests";
-import { fireEvent, render } from "@solidjs/testing-library";
+import { fireEvent, render, screen } from "@solidjs/testing-library";
+import { Portal } from "@solidjs/web";
 import { vi } from "vitest";
 import { I18nProvider } from "../i18n/index.tsx";
 import * as Toast from ".";
@@ -729,6 +730,48 @@ describe("Toast", () => {
 				//				expect(toast).not.toBeInTheDocument(); // TODO: fix solid-presence vitest
 			},
 		);
+
+		it("focuses the list when pressing the hotkey", async () => {
+			render(() => (
+				<Portal>
+					<Toast.Region>
+						<Toast.List data-testid="list" />
+					</Toast.Region>
+				</Portal>
+			));
+
+			await Promise.resolve();
+
+			const list = screen.getByTestId("list");
+
+			expect(list).not.toHaveFocus();
+
+			fireEvent.keyDown(document, { altKey: true, code: "KeyT" });
+
+			expect(list).toHaveFocus();
+		});
+
+		it("focuses the list when pressing a custom hotkey", async () => {
+			render(() => (
+				<Portal>
+					<Toast.Region hotkey={["ctrlKey", "KeyN"]}>
+						<Toast.List data-testid="list" />
+					</Toast.Region>
+				</Portal>
+			));
+
+			await Promise.resolve();
+
+			const list = screen.getByTestId("list");
+
+			fireEvent.keyDown(document, { altKey: true, code: "KeyT" });
+
+			expect(list).not.toHaveFocus();
+
+			fireEvent.keyDown(document, { ctrlKey: true, code: "KeyN" });
+
+			expect(list).toHaveFocus();
+		});
 	});
 });
 
