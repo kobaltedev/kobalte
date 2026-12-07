@@ -328,12 +328,22 @@ export function MenuSubTrigger<T extends ValidComponent = "div">(
 	};
 
 	createEffect(
-		() => ({
-			textValue: mergedProps.textValue ?? ref()?.textContent ?? "",
-			disabled: mergedProps.disabled ?? false,
-			key: key(),
-		}),
-		(data) => {
+		() => {
+			const textValue = mergedProps.textValue;
+
+			return {
+				ref,
+				type: "item",
+				key: key(),
+				// Measured when the parent collection is built, not tracked here: see
+				// `MenuItemBase` (#824).
+				get textValue() {
+					return textValue ?? untrack(() => ref()?.textContent) ?? "";
+				},
+				disabled: mergedProps.disabled ?? false,
+			};
+		},
+		(item) => {
 			// Not able to register the trigger as a menu item on parent menu means
 			// `Menu.SubTrigger` is not used in the correct place, so throw an error.
 			if (context.registerItemToParentDomCollection == null) {
@@ -342,11 +352,7 @@ export function MenuSubTrigger<T extends ValidComponent = "div">(
 				);
 			}
 			// Register the item trigger on the parent menu that contains it.
-			return context.registerItemToParentDomCollection({
-				ref,
-				type: "item",
-				...data,
-			});
+			return context.registerItemToParentDomCollection(item);
 		},
 	);
 

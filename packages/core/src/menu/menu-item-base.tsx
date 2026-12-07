@@ -16,6 +16,7 @@ import {
 	merge,
 	omit,
 	type Ref,
+	untrack,
 } from "solid-js";
 
 import {
@@ -167,17 +168,30 @@ export function MenuItemBase<T extends ValidComponent = "div">(
 	};
 
 	createDomCollectionItem<CollectionItemWithRef>({
-		getItem: () => ({
-			ref,
-			type: "item",
-			key: key(),
-			textValue:
-				mergedProps.textValue ??
-				labelRef()?.textContent ??
-				ref()?.textContent ??
-				"",
-			disabled: mergedProps.disabled ?? false,
-		}),
+		getItem: () => {
+			const textValue = mergedProps.textValue;
+
+			return {
+				ref,
+				type: "item",
+				key: key(),
+				// The fallback measures the DOM, so it is read when the collection is
+				// built instead of tracked here: the refs are set by the element's
+				// spread effect, which also reads attributes derived from the
+				// collection, so tracking them relayed writes in a cycle (#824).
+				// Reading it only when the collection memo rebuilds is safe: items
+				// register from an effect, after the refs are attached, and main never
+				// reacted to later text changes either (`textContent` isn't reactive).
+				get textValue() {
+					return (
+						textValue ??
+						untrack(() => labelRef()?.textContent ?? ref()?.textContent) ??
+						""
+					);
+				},
+				disabled: mergedProps.disabled ?? false,
+			};
+		},
 	});
 
 	const selectableItem = createSelectableItem(
