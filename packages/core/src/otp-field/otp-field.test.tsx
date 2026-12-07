@@ -52,4 +52,20 @@ describe("OTPField", () => {
 
 		expect(input.getAttribute("aria-describedby")).toContain(error.id);
 	});
+
+	it("follows a custom input id in the label's `for` and `aria-labelledby`", () => {
+		render(() => (
+			<OTPField.Root maxLength={6}>
+				<OTPField.Label>Vault code</OTPField.Label>
+				<OTPField.Input id="custom-input" />
+			</OTPField.Root>
+		));
+
+		const input = screen.getByRole("textbox", { name: "Vault code" });
+		const label = screen.getByText("Vault code");
+
+		expect(input.id).toBe("custom-input");
+		expect(label.getAttribute("for")).toBe("custom-input");
+		expect(input.getAttribute("aria-labelledby")).toBe(label.id);
+	});
 });
