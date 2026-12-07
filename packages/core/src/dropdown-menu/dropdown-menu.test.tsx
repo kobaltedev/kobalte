@@ -1,7 +1,6 @@
-
 import { installAnimationsMock } from "@kobalte/tests";
 import { fireEvent, render, screen } from "@solidjs/testing-library";
-import { type DiagnosticEvent, OBSERVE, createSignal } from "solid-js";
+import { createSignal, type DiagnosticEvent, OBSERVE } from "solid-js";
 import { attribution } from "solid-js/attribution";
 import { vi } from "vitest";
 
