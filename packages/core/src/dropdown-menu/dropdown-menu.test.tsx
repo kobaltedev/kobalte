@@ -89,6 +89,7 @@ describe("DropdownMenu", () => {
 		await flush();
 
 		expect(trigger.hasAttribute("tabindex")).toBe(false);
+		expect(document.activeElement).toBe(trigger);
 	});
 
 	it("keeps a non-modal menu's trigger in the tab order while it is open", async () => {
