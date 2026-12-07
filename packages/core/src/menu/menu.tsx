@@ -131,7 +131,7 @@ export function Menu(props: MenuProps) {
 
 	const { isMounted: contentPresent } = createPresence(
 		() => rootContext.forceMount() || disclosureState.isOpen() || undefined,
-		{ transitionDuration: 0 },
+		{ transitionDuration: 0, animations: true, element: contentRef },
 	);
 
 	const listState = createListState({

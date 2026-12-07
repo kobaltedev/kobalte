@@ -255,6 +255,11 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 
 			if (disableOutsidePointerEvents) {
 				layerStack.disableBodyPointerEvents(ref);
+			} else {
+				// The previous run's cleanup ran while this layer was still pointer
+				// blocking, so it kept the body blocked. A closing layer stays mounted
+				// during its exit animation, so release the body now.
+				layerStack.restoreBodyPointerEvents(ref);
 			}
 
 			return () => {

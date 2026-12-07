@@ -67,7 +67,7 @@ export function CollapsibleContent<T extends ValidComponent = "div">(
 
 	const { isMounted: present } = createPresence(
 		() => context.shouldMount() || undefined,
-		{ transitionDuration: 0 },
+		{ transitionDuration: 0, animations: true, element: ref },
 	);
 
 	const [height, setHeight] = createSignal(0);

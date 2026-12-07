@@ -5,7 +5,11 @@
  * Credits to the React Spectrum team:
  * https://github.com/adobe/react-spectrum/blob/5c1920e50d4b2b80c826ca91aff55c97350bf9f9/packages/@react-spectrum/picker/test/Picker.test.js
  */
-import { createPointerEvent, installPointerEvent } from "@kobalte/tests";
+import {
+	createPointerEvent,
+	installAnimationsMock,
+	installPointerEvent,
+} from "@kobalte/tests";
 import { fireEvent, render, screen, within } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
 import { createMemo, createSignal, flush } from "solid-js";
@@ -4367,5 +4371,64 @@ describe("Select reactive reads", () => {
 
 		expect(document.activeElement).toBe(trigger);
 		expect(strictReadWarnings()).toEqual([]);
+	});
+});
+
+describe("Select exit animation", () => {
+	const animations = installAnimationsMock();
+
+	const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+
+	const renderSelect = () => {
+		const [open, setOpen] = createSignal(true);
+
+		const result = render(() => (
+			<Select.Root
+				open={open()}
+				options={DATA_SOURCE}
+				optionValue="key"
+				optionTextValue="textValue"
+				optionDisabled="disabled"
+				itemComponent={(props) => (
+					<Select.Item item={props.item}>
+						{props.item.rawValue.label}
+					</Select.Item>
+				)}
+			>
+				<Select.Trigger>trigger</Select.Trigger>
+				<Select.Content data-testid="content">
+					<Select.Listbox />
+				</Select.Content>
+			</Select.Root>
+		));
+
+		return { ...result, setOpen };
+	};
+
+	it("should keep the content mounted until its exit animation finishes", async () => {
+		const { getByTestId, queryByTestId, setOpen } = renderSelect();
+
+		const finish = animations.animate(getByTestId("content"));
+
+		setOpen(false);
+		await wait();
+
+		expect(queryByTestId("content")).toBeInTheDocument();
+
+		finish();
+		await wait();
+
+		expect(queryByTestId("content")).not.toBeInTheDocument();
+	});
+
+	it("should unmount the content when no exit animation runs", async () => {
+		const { queryByTestId, setOpen } = renderSelect();
+
+		expect(queryByTestId("content")).toBeInTheDocument();
+
+		setOpen(false);
+		await wait();
+
+		expect(queryByTestId("content")).not.toBeInTheDocument();
 	});
 });
