@@ -269,7 +269,7 @@ export function ListboxRoot<
 		shouldUseVirtualFocus: () => mergedProps.shouldUseVirtualFocus,
 		shouldSelectOnPressUp: () => mergedProps.shouldSelectOnPressUp,
 		shouldFocusOnHover: () => mergedProps.shouldFocusOnHover,
-		allowsDifferentPressOrigin: () => local.allowsDifferentPressOrigin,
+		allowsDifferentPressOrigin: () => mergedProps.allowsDifferentPressOrigin,
 		isVirtualized: () => local.virtualized,
 	};
 
