@@ -127,8 +127,9 @@ export function ListboxItem<T extends ValidComponent = "li">(
 			shouldSelectOnPressUp: listBoxContext.shouldSelectOnPressUp,
 			allowsDifferentPressOrigin: () => {
 				return (
-					listBoxContext.shouldSelectOnPressUp() &&
-					listBoxContext.shouldFocusOnHover()
+					listBoxContext.allowsDifferentPressOrigin?.() ??
+					(listBoxContext.shouldSelectOnPressUp() &&
+						listBoxContext.shouldFocusOnHover())
 				);
 			},
 			shouldUseVirtualFocus: listBoxContext.shouldUseVirtualFocus,
