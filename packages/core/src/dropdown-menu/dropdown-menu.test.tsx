@@ -185,6 +185,153 @@ describe("DropdownMenu", () => {
 
 		expect(trigger.hasAttribute("tabindex")).toBe(false);
 	});
+
+	describe("focus after the focus trap's initial focus (#822)", () => {
+		/**
+		 * Advance one frame at a time, settling microtasks in between as a browser
+		 * does, until past the double `requestAnimationFrame` the focus trap waits
+		 * for before its initial focus. `vi.runAllTimers()` would run the list auto
+		 * focus and the trap in one synchronous pass, which hides the bug.
+		 */
+		async function frames() {
+			for (let frame = 0; frame < 4; frame++) {
+				await Promise.resolve();
+				vi.advanceTimersByTime(16);
+				await Promise.resolve();
+			}
+		}
+
+		/** Open the menu from a focused trigger, as a keyboard user does after tabbing to it. */
+		function openWith(key: string) {
+			const trigger = screen.getByText("Spells");
+			trigger.focus();
+			fireEvent.keyDown(trigger, { key });
+		}
+
+		it("keeps focus on the first item after a keyboard open, so Enter selects it", async () => {
+			const onSelect = vi.fn();
+
+			render(() => (
+				<DropdownMenu.Root>
+					<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+					<DropdownMenu.Portal>
+						<DropdownMenu.Content>
+							<DropdownMenu.Item onSelect={onSelect}>
+								Expelliarmus
+							</DropdownMenu.Item>
+							<DropdownMenu.Item>Lumos</DropdownMenu.Item>
+						</DropdownMenu.Content>
+					</DropdownMenu.Portal>
+				</DropdownMenu.Root>
+			));
+
+			openWith("ArrowDown");
+			await frames();
+
+			const item = screen.getByText("Expelliarmus");
+			expect(document.activeElement).toBe(item);
+			expect(item.getAttribute("data-highlighted")).toBe("");
+
+			fireEvent.keyDown(item, { key: "Enter" });
+			fireEvent.keyUp(item, { key: "Enter" });
+			await flush();
+
+			expect(onSelect).toHaveBeenCalledTimes(1);
+		});
+
+		it("keeps focus on the last item after an ArrowUp open", async () => {
+			render(() => (
+				<DropdownMenu.Root>
+					<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+					<DropdownMenu.Portal>
+						<DropdownMenu.Content>
+							<DropdownMenu.Item>Expelliarmus</DropdownMenu.Item>
+							<DropdownMenu.Item>Lumos</DropdownMenu.Item>
+						</DropdownMenu.Content>
+					</DropdownMenu.Portal>
+				</DropdownMenu.Root>
+			));
+
+			openWith("ArrowUp");
+			await frames();
+
+			expect(document.activeElement).toBe(screen.getByText("Lumos"));
+		});
+
+		it("keeps focus on a sub trigger in the first row, so ArrowRight opens its submenu", async () => {
+			render(() => (
+				<DropdownMenu.Root>
+					<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+					<DropdownMenu.Portal>
+						<DropdownMenu.Content>
+							<DropdownMenu.Sub>
+								<DropdownMenu.SubTrigger>More</DropdownMenu.SubTrigger>
+								<DropdownMenu.Portal>
+									<DropdownMenu.SubContent>
+										<DropdownMenu.Item>Lumos</DropdownMenu.Item>
+									</DropdownMenu.SubContent>
+								</DropdownMenu.Portal>
+							</DropdownMenu.Sub>
+							<DropdownMenu.Item>Nox</DropdownMenu.Item>
+						</DropdownMenu.Content>
+					</DropdownMenu.Portal>
+				</DropdownMenu.Root>
+			));
+
+			openWith("ArrowDown");
+			await frames();
+
+			const more = screen.getByText("More");
+			expect(document.activeElement).toBe(more);
+
+			fireEvent.keyDown(more, { key: "ArrowRight" });
+			await frames();
+
+			expect(document.activeElement).toBe(screen.getByText("Lumos"));
+		});
+
+		it("still focuses the content after a pointer open", async () => {
+			render(() => (
+				<DropdownMenu.Root>
+					<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+					<DropdownMenu.Portal>
+						<DropdownMenu.Content data-testid="content">
+							<DropdownMenu.Item>Expelliarmus</DropdownMenu.Item>
+						</DropdownMenu.Content>
+					</DropdownMenu.Portal>
+				</DropdownMenu.Root>
+			));
+
+			fireEvent.pointerDown(screen.getByText("Spells"), {
+				button: 0,
+				pointerType: "mouse",
+			});
+			await frames();
+
+			expect(document.activeElement).toBe(screen.getByTestId("content"));
+		});
+
+		it("still calls onOpenAutoFocus once after a keyboard open", async () => {
+			const onOpenAutoFocus = vi.fn();
+
+			render(() => (
+				<DropdownMenu.Root>
+					<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+					<DropdownMenu.Portal>
+						<DropdownMenu.Content onOpenAutoFocus={onOpenAutoFocus}>
+							<DropdownMenu.Item>Expelliarmus</DropdownMenu.Item>
+						</DropdownMenu.Content>
+					</DropdownMenu.Portal>
+				</DropdownMenu.Root>
+			));
+
+			openWith("ArrowDown");
+			await frames();
+
+			expect(onOpenAutoFocus).toHaveBeenCalledTimes(1);
+			expect(document.activeElement).toBe(screen.getByText("Expelliarmus"));
+		});
+	});
 });
 
 describe("DropdownMenu exit animation", () => {
