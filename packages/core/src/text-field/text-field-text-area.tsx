@@ -121,7 +121,7 @@ export function TextFieldTextArea<T extends ValidComponent = "textarea">(
 			id={id()}
 			aria-multiline={mergedProps.submitOnEnter ? "false" : undefined}
 			onKeyPress={composeEventHandlers([mergedProps.onKeyPress, onKeyPress])}
-			ref={[setRef, mergedProps.ref]}
+			ref={[setRef, untrack(() => mergedProps.ref)]}
 			{...others}
 		/>
 	);

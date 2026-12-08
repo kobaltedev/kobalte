@@ -100,6 +100,50 @@ describe("Select", () => {
 		expect(value).toBeVisible();
 	});
 
+	it("does not log STRICT_READ_UNTRACKED when the trigger props are spread from a function", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		const { getByRole } = render(() => (
+			<Select.Root<DataSourceItem>
+				options={DATA_SOURCE}
+				optionValue="key"
+				optionTextValue="textValue"
+				optionDisabled="disabled"
+				placeholder="Placeholder"
+				itemComponent={(props) => (
+					<Select.Item item={props.item}>
+						{props.item.rawValue.label}
+					</Select.Item>
+				)}
+			>
+				<Select.HiddenSelect />
+				<Select.Label>Label</Select.Label>
+				<Select.Trigger {...extra}>
+					<Select.Value<DataSourceItem>>
+						{(state) => state.selectedOption().label}
+					</Select.Value>
+				</Select.Trigger>
+				<Select.Portal>
+					<Select.Content>
+						<Select.Listbox />
+					</Select.Content>
+				</Select.Portal>
+			</Select.Root>
+		));
+
+		flush();
+
+		expect(getByRole("button")).toHaveAttribute("data-extra");
+
+		const strict = warn.mock.calls
+			.map((c) => c.join(" "))
+			.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+		expect(strict).toEqual([]);
+		warn.mockRestore();
+	});
+
 	describe("option mapping", () => {
 		const CUSTOM_DATA_SOURCE_WITH_STRING_KEY = [
 			{
