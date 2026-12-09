@@ -33,8 +33,8 @@ overrides:
   '@solid-primitives/a11y': 1.0.0
   '@solid-primitives/controlled-signal': 1.0.0
   '@solid-primitives/event-listener': 3.0.0
-  '@solid-primitives/focus': 1.0.0
-  '@solid-primitives/form': 1.0.1
+  '@solid-primitives/focus': 1.1.1
+  '@solid-primitives/form': 1.0.2
   '@solid-primitives/i18n': 3.0.1
   '@solid-primitives/interaction': 1.1.0
   '@solid-primitives/keyboard': 2.1.0
@@ -42,7 +42,7 @@ overrides:
   '@solid-primitives/map': 1.0.0
   '@solid-primitives/media': 4.0.0
   '@solid-primitives/platform': 1.0.0
-  '@solid-primitives/presence': 1.1.0
+  '@solid-primitives/presence': 1.1.1
   '@solid-primitives/props': 4.0.0
   '@solid-primitives/refs': 3.0.0
   '@solid-primitives/resize-observer': 4.1.0
@@ -198,11 +198,11 @@ importers:
         specifier: 3.0.0
         version: 3.0.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       '@solid-primitives/focus':
-        specifier: 1.0.0
-        version: 1.0.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
+        specifier: 1.1.1
+        version: 1.1.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       '@solid-primitives/form':
-        specifier: 1.0.1
-        version: 1.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
+        specifier: 1.0.2
+        version: 1.0.2(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       '@solid-primitives/i18n':
         specifier: 3.0.1
         version: 3.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
@@ -216,8 +216,8 @@ importers:
         specifier: 1.0.0
         version: 1.0.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       '@solid-primitives/presence':
-        specifier: 1.1.0
-        version: 1.1.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
+        specifier: 1.1.1
+        version: 1.1.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       '@solid-primitives/props':
         specifier: 4.0.0
         version: 4.0.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
@@ -1910,14 +1910,14 @@ packages:
       '@solidjs/web': ^2.0.0
       solid-js: ^2.0.0
 
-  '@solid-primitives/focus@1.0.0':
-    resolution: {integrity: sha512-Zg110I0UkpAoMK7C+vXSAptoqamZt7GXLPuSVQqiTajLhTwTVTYGS04pEsQezfiHJYghgVYSHOFO9r/rLWKmFQ==}
+  '@solid-primitives/focus@1.1.1':
+    resolution: {integrity: sha512-yaL5M7hiq7nb3ytgB/Hu3NmU+X8UlepiG+3k6ZD0axmaon1VL3jVJCQXzIFkD11GSIGV34IipFKDs0t9G2lMlw==}
     peerDependencies:
       '@solidjs/web': ^2.0.0
       solid-js: ^2.0.0
 
-  '@solid-primitives/form@1.0.1':
-    resolution: {integrity: sha512-DUOgg8yHtNUVH/37MjqW+BM2xP07Bg5JyHogU4uoqVlFIw8kMw9eHecL8c8F9Q+EDKa9v7okyAI5JhSR1u9oGg==}
+  '@solid-primitives/form@1.0.2':
+    resolution: {integrity: sha512-MbMBCd2ZZaAcq6aDg6/rDD4RZQrJaVWFhcF/A1SQG6uACzxXwINVqF/2Ak31ywT6JrdIJdB9e0ShcxaG/sC2Eg==}
     peerDependencies:
       '@solidjs/web': ^2.0.0
       solid-js: ^2.0.0
@@ -1964,8 +1964,8 @@ packages:
       '@solidjs/web': ^2.0.0
       solid-js: ^2.0.0
 
-  '@solid-primitives/presence@1.1.0':
-    resolution: {integrity: sha512-WB6GiMkXSZ6+EXrmNgofyjubqgHG1qHIqUaVWpN3JVqzdrU8P9luc3oRtEOQqmpYa7LmePPqTSttqew42lDBIg==}
+  '@solid-primitives/presence@1.1.1':
+    resolution: {integrity: sha512-tSjUR38WfMlANBnZuJ4J1qEzkW9SjsMoFaEr0369ige5a0zi6sIUPFLa/L1dBaTfI6ebuA9DONhl9tZaKv0FeA==}
     peerDependencies:
       solid-js: ^2.0.0
 
@@ -6112,13 +6112,13 @@ snapshots:
       '@solid-primitives/a11y': 1.0.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       '@solid-primitives/controlled-signal': 1.0.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       '@solid-primitives/event-listener': 3.0.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
-      '@solid-primitives/focus': 1.0.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
-      '@solid-primitives/form': 1.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
+      '@solid-primitives/focus': 1.1.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
+      '@solid-primitives/form': 1.0.2(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       '@solid-primitives/i18n': 3.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       '@solid-primitives/interaction': 1.1.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       '@solid-primitives/keyboard': 2.1.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       '@solid-primitives/platform': 1.0.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
-      '@solid-primitives/presence': 1.1.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
+      '@solid-primitives/presence': 1.1.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       '@solid-primitives/props': 4.0.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       '@solid-primitives/refs': 3.0.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       '@solid-primitives/resize-observer': 4.1.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
@@ -6813,17 +6813,16 @@ snapshots:
       '@solidjs/web': 2.0.4(solid-js@2.0.4)
       solid-js: 2.0.4
 
-  '@solid-primitives/focus@1.0.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)':
+  '@solid-primitives/focus@1.1.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)':
     dependencies:
       '@solid-primitives/event-listener': 3.0.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       '@solid-primitives/utils': 7.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       '@solidjs/web': 2.0.4(solid-js@2.0.4)
       solid-js: 2.0.4
 
-  '@solid-primitives/form@1.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)':
+  '@solid-primitives/form@1.0.2(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)':
     dependencies:
       '@solid-primitives/a11y': 1.0.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
-      '@solid-primitives/event-listener': 3.0.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       '@solid-primitives/utils': 7.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       '@solidjs/web': 2.0.4(solid-js@2.0.4)
       solid-js: 2.0.4
@@ -6873,7 +6872,7 @@ snapshots:
       '@solidjs/web': 2.0.4(solid-js@2.0.4)
       solid-js: 2.0.4
 
-  '@solid-primitives/presence@1.1.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)':
+  '@solid-primitives/presence@1.1.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)':
     dependencies:
       '@solid-primitives/utils': 7.0.1(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
       solid-js: 2.0.4
