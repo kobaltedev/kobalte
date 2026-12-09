@@ -9,7 +9,7 @@
 import { createPointerEvent, installAnimationsMock } from "@kobalte/tests";
 import { fireEvent, render, within } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
-import { createSignal, flush } from "solid-js";
+import { createSignal, For, flush, Show } from "solid-js";
 import { vi } from "vitest";
 
 import * as Tabs from ".";
@@ -660,6 +660,118 @@ describe("Tabs", () => {
 		flush();
 
 		expect(scrollIntoViewSpy).not.toHaveBeenCalled();
+	});
+});
+
+describe("Tabs content tabIndex updates", () => {
+	// jsdom renders nothing and has no `checkVisibility`: a panel counts as rendered while selected.
+	beforeEach(() => {
+		vi.useFakeTimers();
+		Object.defineProperty(HTMLElement.prototype, "checkVisibility", {
+			configurable: true,
+			value(this: HTMLElement) {
+				return (
+					this.getAttribute("role") !== "tabpanel" ||
+					this.hasAttribute("data-selected")
+				);
+			},
+		});
+	});
+
+	afterEach(() => {
+		Reflect.deleteProperty(HTMLElement.prototype, "checkVisibility");
+		vi.clearAllTimers();
+		vi.useRealTimers();
+		vi.restoreAllMocks();
+	});
+
+	const walksOf = (spy: { mock: { calls: unknown[][] } }, panel: HTMLElement) =>
+		spy.mock.calls.filter(([root]) => root === panel).length;
+
+	it("walks the panel once for a burst of content mutations", async () => {
+		const [lines, setLines] = createSignal<string[]>([]);
+		const [hasButton, setHasButton] = createSignal(false);
+
+		const { getByTestId } = render(() => (
+			<Tabs.Root defaultValue="one">
+				<Tabs.List>
+					<Tabs.Trigger value="one">One</Tabs.Trigger>
+				</Tabs.List>
+				<Tabs.Content value="one" data-testid="panel">
+					<For each={lines()}>{(line) => <p>{line}</p>}</For>
+					<Show when={hasButton()}>
+						<button type="button">Stop</button>
+					</Show>
+				</Tabs.Content>
+			</Tabs.Root>
+		));
+
+		const panel = getByTestId("panel");
+		expect(panel).toHaveAttribute("tabindex", "0");
+
+		const walker = vi.spyOn(document, "createTreeWalker");
+
+		for (let i = 0; i < 20; i++) {
+			setLines((prev) => [...prev, `line ${i}`]);
+			flush();
+			// Deliver each mutation record on its own.
+			await Promise.resolve();
+		}
+		setHasButton(true);
+		flush();
+		await Promise.resolve();
+
+		expect(walksOf(walker, panel)).toBe(0);
+
+		vi.advanceTimersByTime(100);
+		flush();
+
+		expect(walksOf(walker, panel)).toBe(1);
+		expect(panel).not.toHaveAttribute("tabindex");
+	});
+
+	it("does not walk a forceMount panel that is not rendered", async () => {
+		const [value, setValue] = createSignal("one");
+		const [lines, setLines] = createSignal<string[]>([]);
+
+		const { getByTestId } = render(() => (
+			<Tabs.Root value={value()}>
+				<Tabs.List>
+					<Tabs.Trigger value="one">One</Tabs.Trigger>
+					<Tabs.Trigger value="two">Two</Tabs.Trigger>
+				</Tabs.List>
+				<Tabs.Content value="one">Body 1</Tabs.Content>
+				<Tabs.Content value="two" forceMount data-testid="panel">
+					<For each={lines()}>{(line) => <p>{line}</p>}</For>
+					<button type="button">Open</button>
+				</Tabs.Content>
+			</Tabs.Root>
+		));
+
+		const panel = getByTestId("panel");
+		const walker = vi.spyOn(document, "createTreeWalker");
+
+		setLines(["line"]);
+		flush();
+		await Promise.resolve();
+		vi.advanceTimersByTime(100);
+		flush();
+
+		// Nothing in it is visible, as the walk would find: the panel is its own tab stop.
+		expect(walksOf(walker, panel)).toBe(0);
+		expect(panel).toHaveAttribute("tabindex", "0");
+
+		setValue("two");
+		flush();
+
+		expect(walksOf(walker, panel)).toBe(1);
+		expect(panel).not.toHaveAttribute("tabindex");
+
+		setValue("one");
+		flush();
+
+		expect(walksOf(walker, panel)).toBe(1);
+		expect(panel).toHaveAttribute("tabindex", "0");
 	});
 });
 
