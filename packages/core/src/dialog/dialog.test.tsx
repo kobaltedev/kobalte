@@ -94,6 +94,15 @@ describe("Dialog", () => {
 
 			expect(late).toHaveAttribute("aria-hidden", "true");
 
+			// A top layer nested in content added while open stays visible.
+			const lateWrapper = addToBody();
+			const lateTopLayer = document.createElement("div");
+			lateTopLayer.setAttribute("data-kb-top-layer", "");
+			lateWrapper.appendChild(lateTopLayer);
+			await wait();
+
+			expect(lateTopLayer.closest('[aria-hidden="true"]')).toBeNull();
+
 			setOpen(false);
 			await wait();
 
