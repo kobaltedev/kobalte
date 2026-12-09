@@ -6,6 +6,7 @@
  * https://github.com/radix-ui/primitives/blob/81b25f4b40c54f72aeb106ca0e64e1e09655153e/packages/react/menu/src/Menu.tsx
  */
 
+import { createInertOthers } from "@solid-primitives/interaction";
 import { createPresence } from "@solid-primitives/presence";
 import {
 	type Accessor,
@@ -27,7 +28,6 @@ import {
 	createDomCollection,
 	useOptionalDomCollectionContext,
 } from "../primitives/create-dom-collection/index.ts";
-import { createHideOutside } from "../primitives/create-hide-outside/index.ts";
 import {
 	type CollectionItemWithRef,
 	createDisclosureState,
@@ -209,17 +209,14 @@ export function Menu(props: MenuProps) {
 	};
 
 	// aria-hide everything except the content (better supported equivalent to setting aria-modal)
-	createHideOutside({
-		disabled: () =>
-			!(
-				parentMenuContext == null &&
-				disclosureState.isOpen() &&
-				rootContext.isModal()
-			),
-		targets: () =>
-			[contentRef(), ...nestedMenus()].filter(Boolean) as Element[],
-		alwaysVisibleSelector: "[data-kb-top-layer], [data-live-announcer]",
-	});
+	createInertOthers(
+		() => [contentRef(), ...nestedMenus()].filter(Boolean) as HTMLElement[],
+		() =>
+			parentMenuContext == null &&
+			disclosureState.isOpen() &&
+			rootContext.isModal(),
+		{ ignoreSelector: "[data-kb-top-layer], [data-live-announcer]" },
+	);
 
 	createEffect(
 		() => contentRef(),

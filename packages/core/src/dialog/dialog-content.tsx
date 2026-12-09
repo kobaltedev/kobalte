@@ -7,10 +7,11 @@
  */
 
 import { createFocusTrap } from "@solid-primitives/focus";
-import type {
-	FocusOutsideEvent,
-	InteractOutsideEvent,
-	PointerDownOutsideEvent,
+import {
+	createInertOthers,
+	type FocusOutsideEvent,
+	type InteractOutsideEvent,
+	type PointerDownOutsideEvent,
 } from "@solid-primitives/interaction";
 
 import { createPreventScroll } from "@solid-primitives/scroll";
@@ -30,7 +31,6 @@ import {
 	type DismissableLayerRenderProps,
 } from "../dismissable-layer/index.ts";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
-import { createHideOutside } from "../primitives/create-hide-outside/index.ts";
 import { useDialogContext } from "./dialog-context.tsx";
 
 export interface DialogContentOptions {
@@ -195,14 +195,11 @@ export function DialogContent<T extends ValidComponent = "div">(
 
 	// aria-hide everything except the content (better supported equivalent to setting aria-modal)
 	// Use context.contentRef (a signal) so the effect re-runs when the element mounts.
-	createHideOutside({
-		disabled: () => !(context.isOpen() && context.modal()),
-		targets: () => {
-			const el = context.contentRef();
-			return el ? [el] : [];
-		},
-		alwaysVisibleSelector: "[data-kb-top-layer], [data-live-announcer]",
-	});
+	createInertOthers(
+		context.contentRef,
+		() => context.isOpen() && context.modal(),
+		{ ignoreSelector: "[data-kb-top-layer], [data-live-announcer]" },
+	);
 
 	createPreventScroll({
 		element: ref,

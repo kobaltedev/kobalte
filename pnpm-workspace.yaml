@@ -20,7 +20,7 @@ catalog:
   "@solid-primitives/focus": 1.0.0
   "@solid-primitives/form": 1.0.1
   "@solid-primitives/i18n": 3.0.1
-  "@solid-primitives/interaction": 1.1.0
+  "@solid-primitives/interaction": 1.2.0
   "@solid-primitives/keyboard": 2.1.0
   "@solid-primitives/keyed": 3.0.0
   "@solid-primitives/map": 1.0.0
@@ -45,7 +45,7 @@ overrides:
   "@solid-primitives/focus": "1.0.0"
   "@solid-primitives/form": "1.0.1"
   "@solid-primitives/i18n": "3.0.1"
-  "@solid-primitives/interaction": "1.1.0"
+  "@solid-primitives/interaction": "1.2.0"
   "@solid-primitives/keyboard": "2.1.0"
   "@solid-primitives/keyed": "3.0.0"
   "@solid-primitives/map": "1.0.0"
@@ -73,7 +73,7 @@ minimumReleaseAgeExclude:
   - "@solid-primitives/focus@1.0.0"
   - "@solid-primitives/form@1.0.1"
   - "@solid-primitives/i18n@3.0.1"
-  - "@solid-primitives/interaction@1.1.0"
+  - "@solid-primitives/interaction@1.2.0"
   - "@solid-primitives/keyboard@2.1.0"
   - "@solid-primitives/keyed@3.0.0"
   - "@solid-primitives/map@1.0.0"

@@ -1,8 +1,9 @@
 import { createFocusTrap } from "@solid-primitives/focus";
-import type {
-	FocusOutsideEvent,
-	InteractOutsideEvent,
-	PointerDownOutsideEvent,
+import {
+	createInertOthers,
+	type FocusOutsideEvent,
+	type InteractOutsideEvent,
+	type PointerDownOutsideEvent,
 } from "@solid-primitives/interaction";
 
 import { combineStyle } from "@solid-primitives/props";
@@ -16,7 +17,6 @@ import {
 } from "../dismissable-layer/index.ts";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { Popper } from "../popper/index.tsx";
-import { createHideOutside } from "../primitives/create-hide-outside/index.ts";
 import {
 	type ComboboxDataSet,
 	useComboboxContext,
@@ -103,24 +103,11 @@ export function ComboboxContent<T extends ValidComponent = "div">(
 	};
 
 	// aria-hide everything except the content (better supported equivalent to setting aria-modal)
-	createHideOutside({
-		disabled: () => !(context.isOpen() && context.isModal()),
-		targets: () => {
-			const excludedElements = [];
-
-			if (ref()) {
-				excludedElements.push(ref()!);
-			}
-
-			const controlEl = context.controlRef();
-			if (controlEl) {
-				excludedElements.push(controlEl);
-			}
-
-			return excludedElements;
-		},
-		alwaysVisibleSelector: "[data-kb-top-layer], [data-live-announcer]",
-	});
+	createInertOthers(
+		() => [ref(), context.controlRef()].filter(Boolean) as HTMLElement[],
+		() => context.isOpen() && context.isModal(),
+		{ ignoreSelector: "[data-kb-top-layer], [data-live-announcer]" },
+	);
 
 	createPreventScroll({
 		element: ref,
