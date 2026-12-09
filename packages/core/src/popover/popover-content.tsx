@@ -1,9 +1,8 @@
 import { createFocusTrap } from "@solid-primitives/focus";
-import {
-	createHideOutside,
-	type FocusOutsideEvent,
-	type InteractOutsideEvent,
-	type PointerDownOutsideEvent,
+import type {
+	FocusOutsideEvent,
+	InteractOutsideEvent,
+	PointerDownOutsideEvent,
 } from "@solid-primitives/interaction";
 
 import { combineStyle } from "@solid-primitives/props";
@@ -24,6 +23,7 @@ import {
 } from "../dismissable-layer/index.ts";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { Popper } from "../popper/index.tsx";
+import { createHideOutside } from "../primitives/create-hide-outside/index.ts";
 import { type PopoverDataSet, usePopoverContext } from "./popover-context.tsx";
 
 export interface PopoverContentOptions {

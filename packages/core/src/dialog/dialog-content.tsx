@@ -7,11 +7,10 @@
  */
 
 import { createFocusTrap } from "@solid-primitives/focus";
-import {
-	createHideOutside,
-	type FocusOutsideEvent,
-	type InteractOutsideEvent,
-	type PointerDownOutsideEvent,
+import type {
+	FocusOutsideEvent,
+	InteractOutsideEvent,
+	PointerDownOutsideEvent,
 } from "@solid-primitives/interaction";
 
 import { createPreventScroll } from "@solid-primitives/scroll";
@@ -31,6 +30,7 @@ import {
 	type DismissableLayerRenderProps,
 } from "../dismissable-layer/index.ts";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
+import { createHideOutside } from "../primitives/create-hide-outside/index.ts";
 import { useDialogContext } from "./dialog-context.tsx";
 
 export interface DialogContentOptions {
