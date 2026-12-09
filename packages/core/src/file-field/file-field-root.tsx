@@ -172,12 +172,26 @@ export function FileField<T extends ValidComponent = "div">(
 		});
 	};
 
-	const others = omit(mergedProps, ...FORM_CONTROL_PROP_NAMES);
+	const others = omit(
+		mergedProps,
+		...FORM_CONTROL_PROP_NAMES,
+		"translations",
+		"multiple",
+		"accept",
+		"maxFiles",
+		"allowDragAndDrop",
+		"maxFileSize",
+		"minFileSize",
+		"onFileAccept",
+		"onFileReject",
+		"onFileChange",
+		"validate",
+	);
 
 	const { formControlContext } = createFormControl(mergedProps);
 
 	const context: FileFieldContextValue = {
-		inputId: () => mergedProps.id,
+		inputId: () => `${mergedProps.id}-input`,
 		fileInputRef,
 		setFileInputRef,
 		dropzoneRef,
