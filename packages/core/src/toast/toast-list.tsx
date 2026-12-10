@@ -130,11 +130,11 @@ export function ToastList<T extends ValidComponent = "ol">(
 	};
 
 	createEffect(
-		() => context.hotkey(),
-		(hotkey) => {
-			if (isServer || !untrack(ref)) return;
+		() => [context.hotkey(), ref()] as const,
+		([hotkey, el]) => {
+			if (isServer || !el) return;
 
-			const doc = untrack(ref)?.ownerDocument ?? document;
+			const doc = el.ownerDocument ?? document;
 
 			const onKeyDown = (event: KeyboardEvent) => {
 				const isHotkeyPressed = hotkey.every(
@@ -142,7 +142,7 @@ export function ToastList<T extends ValidComponent = "ol">(
 				);
 
 				if (isHotkeyPressed) {
-					untrack(ref)?.focus({ preventScroll: true });
+					el.focus({ preventScroll: true });
 				}
 			};
 
