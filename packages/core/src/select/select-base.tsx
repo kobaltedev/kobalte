@@ -312,6 +312,7 @@ export function SelectBase<
 		"detachedPadding",
 		"arrowPadding",
 		"overflowPadding",
+		"boundary",
 	);
 	const others = omit(
 		mergedProps,
@@ -354,6 +355,7 @@ export function SelectBase<
 		"detachedPadding",
 		"arrowPadding",
 		"overflowPadding",
+		"boundary",
 		...FORM_CONTROL_PROP_NAMES,
 	);
 

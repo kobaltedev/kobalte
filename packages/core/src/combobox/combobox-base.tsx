@@ -346,6 +346,7 @@ export function ComboboxBase<
 		"detachedPadding",
 		"arrowPadding",
 		"overflowPadding",
+		"boundary",
 	);
 	const others = omit(
 		_rest,
@@ -362,6 +363,7 @@ export function ComboboxBase<
 		"detachedPadding",
 		"arrowPadding",
 		"overflowPadding",
+		"boundary",
 		...FORM_CONTROL_PROP_NAMES,
 	);
 

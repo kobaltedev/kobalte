@@ -119,6 +119,7 @@ export function NavigationMenuRoot<T extends ValidComponent = "ul">(
 		"detachedPadding",
 		"arrowPadding",
 		"overflowPadding",
+		"boundary",
 	);
 
 	const [value, setValue] = createControllableSignal<string | undefined | null>(
