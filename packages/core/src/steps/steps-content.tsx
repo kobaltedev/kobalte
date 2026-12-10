@@ -4,8 +4,8 @@ import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
-} from "../polymorphic";
-import { useStepsContext } from "./steps-context";
+} from "../polymorphic/index.tsx";
+import { useStepsContext } from "./steps-context.tsx";
 
 export interface StepsContentOptions {
 	/** The index of the step this content belongs to. */

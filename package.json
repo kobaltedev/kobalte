@@ -18,7 +18,7 @@
 		"build:libs": "pnpm -F \\!docs -F \\!playground build && pnpm i",
 		"changeset": "changeset",
 		"ci:release": "pnpm build && changeset publish",
-		"ci:version": "changeset version && pnpm i --no-frozen-lockfile && git add .",
+		"ci:version": "changeset version && pnpm i --no-frozen-lockfile && pnpm jsr:sync && git add .",
 		"clean": "pnpm -r run clean && rm -rf node_modules",
 		"commit": "git-cz",
 		"dev:core": "pnpm -F @kobalte/core dev",
@@ -29,7 +29,7 @@
 		"check": "biome check",
 		"test": "pnpm --filter @kobalte/tests --filter @kobalte/utils run build && pnpm -r run test",
 		"typecheck": "pnpm -r run typecheck",
-		"jsr:sync": "node scripts/sync-jsr.mjs",
+		"jsr:sync": "node scripts/sync-jsr.mjs && biome format --write deno.jsonc packages/*/deno.jsonc",
 		"jsr:sync:check": "node scripts/sync-jsr.mjs --check"
 	},
 	"config": {

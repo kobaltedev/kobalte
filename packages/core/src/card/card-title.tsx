@@ -5,8 +5,8 @@ import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
-} from "../polymorphic";
-import { useCardContext } from "./card-context";
+} from "../polymorphic/index.tsx";
+import { useCardContext } from "./card-context.tsx";
 
 export interface CardTitleOptions {}
 
