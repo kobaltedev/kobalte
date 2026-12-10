@@ -250,11 +250,38 @@ export function MenuItemBase<T extends ValidComponent = "div">(
 		menuContext.onItemLeave(e);
 	};
 
+	// Pointer and keyboard activations select before the `click` they produce.
+	// This flag keeps that `click` from selecting a second time.
+	let selectedBeforeClick = false;
+	let resetSelectedBeforeClick: ReturnType<typeof setTimeout> | undefined;
+
+	const markSelectedBeforeClick = (resetAfter: number) => {
+		selectedBeforeClick = true;
+		clearTimeout(resetSelectedBeforeClick);
+		resetSelectedBeforeClick = setTimeout(() => {
+			selectedBeforeClick = false;
+		}, resetAfter);
+	};
+
 	const onPointerUp: JSX.EventHandlerUnion<HTMLElement, PointerEvent> = (e) => {
 		callHandler(e, mergedProps.onPointerUp);
 
 		// Selection occurs on pointer up (main button).
 		if (!mergedProps.disabled && e.button === 0) {
+			onSelect();
+			markSelectedBeforeClick(0);
+		}
+	};
+
+	const onClick: JSX.EventHandlerUnion<HTMLElement, MouseEvent> = (e) => {
+		callHandler(e, mergedProps.onClick);
+
+		const wasSelectedBeforeClick = selectedBeforeClick;
+		selectedBeforeClick = false;
+
+		// A click without pointer or keyboard events before it (`detail === 0`),
+		// such as the default action of a screen reader or `element.click()`.
+		if (!mergedProps.disabled && e.detail === 0 && !wasSelectedBeforeClick) {
 			onSelect();
 		}
 	};
@@ -276,6 +303,8 @@ export function MenuItemBase<T extends ValidComponent = "div">(
 			case "Enter":
 			case " ":
 				onSelect();
+				// An item rendered as a button also fires a `click` for these keys.
+				markSelectedBeforeClick(500);
 				break;
 		}
 	};
@@ -328,10 +357,7 @@ export function MenuItemBase<T extends ValidComponent = "div">(
 					onPointerUp,
 					selectableItem.onPointerUp,
 				])}
-				onClick={composeEventHandlers([
-					mergedProps.onClick,
-					selectableItem.onClick,
-				])}
+				onClick={composeEventHandlers([onClick, selectableItem.onClick])}
 				onKeyDown={composeEventHandlers([onKeyDown, selectableItem.onKeyDown])}
 				onMouseDown={composeEventHandlers([
 					mergedProps.onMouseDown,
