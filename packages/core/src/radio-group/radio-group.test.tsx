@@ -6,9 +6,13 @@
  * https://github.com/adobe/react-spectrum/blob/810579b671791f1593108f62cdc1893de3a220e3/packages/@react-spectrum/radio/test/Radio.test.js
  */
 
-import { installAnimationsMock, installPointerEvent } from "@kobalte/tests";
+import {
+	captureReactivityDiagnostics,
+	installAnimationsMock,
+	installPointerEvent,
+} from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
-import { createSignal } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { vi } from "vitest";
 
 import * as RadioGroup from ".";
@@ -1621,5 +1625,31 @@ describe("RadioGroup indicator exit animation", () => {
 		await wait();
 
 		expect(queryByTestId("indicator")).not.toBeInTheDocument();
+	});
+});
+
+describe("RadioGroup reactivity diagnostics", () => {
+	it("renders the label as a span without correcting its tag name after mount", () => {
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			const { getByText } = render(() => (
+				<RadioGroup.Root>
+					<RadioGroup.Label>Favorite pet</RadioGroup.Label>
+					<RadioGroup.Item value="cats">
+						<RadioGroup.ItemInput />
+						<RadioGroup.ItemLabel>Cats</RadioGroup.ItemLabel>
+					</RadioGroup.Item>
+				</RadioGroup.Root>
+			));
+			flush();
+
+			const label = getByText("Favorite pet");
+			expect(label.tagName).toBe("SPAN");
+			expect(label).not.toHaveAttribute("for");
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+		}
 	});
 });

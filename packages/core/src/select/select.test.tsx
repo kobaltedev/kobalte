@@ -6,6 +6,7 @@
  * https://github.com/adobe/react-spectrum/blob/5c1920e50d4b2b80c826ca91aff55c97350bf9f9/packages/@react-spectrum/picker/test/Picker.test.js
  */
 import {
+	captureReactivityDiagnostics,
 	createPointerEvent,
 	installAnimationsMock,
 	installPointerEvent,
@@ -4430,5 +4431,37 @@ describe("Select exit animation", () => {
 		await wait();
 
 		expect(queryByTestId("content")).not.toBeInTheDocument();
+	});
+});
+
+describe("Select label reactivity diagnostics", () => {
+	it("renders the label as a span without correcting its tag name after mount", () => {
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			const { getByText } = render(() => (
+				<Select.Root
+					options={["Apple", "Banana"]}
+					itemComponent={(props) => (
+						<Select.Item item={props.item}>{props.item.rawValue}</Select.Item>
+					)}
+				>
+					<Select.Label>Fruit</Select.Label>
+					<Select.Trigger>
+						<Select.Value<string>>
+							{(state) => state.selectedOption()}
+						</Select.Value>
+					</Select.Trigger>
+				</Select.Root>
+			));
+			flush();
+
+			const label = getByText("Fruit");
+			expect(label.tagName).toBe("SPAN");
+			expect(label).not.toHaveAttribute("for");
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+		}
 	});
 });
