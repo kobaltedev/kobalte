@@ -185,6 +185,13 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 		onInitialFocus: (event) => {
 			if (optionalMenubarContext === undefined)
 				mergedProps.onOpenAutoFocus?.(event);
+
+			// The trap's initial focus runs after paint, by which time the list
+			// auto focus has already focused the highlighted item. Focusing the
+			// content then would leave Enter, Space and ArrowRight with no target.
+			if (ref()?.contains(document.activeElement)) {
+				event.preventDefault();
+			}
 		},
 		onFinalFocus: mergedProps.onCloseAutoFocus,
 	});
