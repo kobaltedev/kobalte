@@ -1,6 +1,7 @@
 import { installAnimationsMock } from "@kobalte/tests";
-import { render } from "@solidjs/testing-library";
-import { createSignal } from "solid-js";
+import { fireEvent, render, screen } from "@solidjs/testing-library";
+import { createSignal, flush } from "solid-js";
+import { vi } from "vitest";
 
 import * as Popover from ".";
 
@@ -31,6 +32,160 @@ describe("Popover", () => {
 			await wait();
 
 			expect(queryByTestId("content")).not.toBeInTheDocument();
+		});
+	});
+
+	describe("non-modal focus", () => {
+		beforeEach(() => {
+			vi.useFakeTimers();
+		});
+
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		async function settle() {
+			flush();
+			await Promise.resolve();
+			vi.runAllTimers();
+			await Promise.resolve();
+			flush();
+		}
+
+		it("moves focus into the content on open and back to the trigger on close", async () => {
+			const onOpenAutoFocus = vi.fn();
+			const onCloseAutoFocus = vi.fn();
+
+			render(() => (
+				<Popover.Root>
+					<Popover.Trigger data-testid="trigger">trigger</Popover.Trigger>
+					<Popover.Content
+						data-testid="content"
+						onOpenAutoFocus={onOpenAutoFocus}
+						onCloseAutoFocus={onCloseAutoFocus}
+					>
+						<button type="button" data-testid="inside">
+							inside
+						</button>
+					</Popover.Content>
+				</Popover.Root>
+			));
+
+			const trigger = screen.getByTestId("trigger");
+			trigger.focus();
+			fireEvent.click(trigger);
+			await settle();
+
+			expect(screen.getByTestId("inside")).toHaveFocus();
+			expect(onOpenAutoFocus).toHaveBeenCalledTimes(1);
+
+			fireEvent.keyDown(screen.getByTestId("inside"), { key: "Escape" });
+			await settle();
+
+			expect(screen.queryByTestId("content")).not.toBeInTheDocument();
+			expect(trigger).toHaveFocus();
+			expect(onCloseAutoFocus).toHaveBeenCalledTimes(1);
+		});
+
+		it("keeps focus on the trigger when 'onOpenAutoFocus' is prevented", async () => {
+			render(() => (
+				<Popover.Root>
+					<Popover.Trigger data-testid="trigger">trigger</Popover.Trigger>
+					<Popover.Content onOpenAutoFocus={(e) => e.preventDefault()}>
+						<button type="button">inside</button>
+					</Popover.Content>
+				</Popover.Root>
+			));
+
+			const trigger = screen.getByTestId("trigger");
+			trigger.focus();
+			fireEvent.click(trigger);
+			await settle();
+
+			expect(trigger).toHaveFocus();
+		});
+
+		it("does not move focus to the trigger when 'onCloseAutoFocus' is prevented", async () => {
+			render(() => (
+				<Popover.Root>
+					<Popover.Trigger data-testid="trigger">trigger</Popover.Trigger>
+					<Popover.Content
+						data-testid="content"
+						onCloseAutoFocus={(e) => e.preventDefault()}
+					>
+						<button type="button" data-testid="inside">
+							inside
+						</button>
+					</Popover.Content>
+				</Popover.Root>
+			));
+
+			const trigger = screen.getByTestId("trigger");
+			trigger.focus();
+			fireEvent.click(trigger);
+			await settle();
+
+			fireEvent.keyDown(screen.getByTestId("inside"), { key: "Escape" });
+			await settle();
+
+			expect(screen.queryByTestId("content")).not.toBeInTheDocument();
+			expect(trigger).not.toHaveFocus();
+		});
+
+		it("does not move focus into the content when closed before the next paint", async () => {
+			const onOpenAutoFocus = vi.fn();
+
+			render(() => (
+				<Popover.Root>
+					<Popover.Trigger data-testid="trigger">trigger</Popover.Trigger>
+					<Popover.Content
+						data-testid="content"
+						onOpenAutoFocus={onOpenAutoFocus}
+					>
+						<button type="button">inside</button>
+					</Popover.Content>
+				</Popover.Root>
+			));
+
+			const trigger = screen.getByTestId("trigger");
+			trigger.focus();
+			fireEvent.click(trigger);
+			flush();
+			fireEvent.click(trigger);
+			await settle();
+
+			expect(screen.queryByTestId("content")).not.toBeInTheDocument();
+			expect(trigger).toHaveFocus();
+			expect(onOpenAutoFocus).not.toHaveBeenCalled();
+		});
+
+		it("does not move focus to the trigger after an outside click", async () => {
+			render(() => (
+				<>
+					<Popover.Root>
+						<Popover.Trigger data-testid="trigger">trigger</Popover.Trigger>
+						<Popover.Content data-testid="content">
+							<button type="button">inside</button>
+						</Popover.Content>
+					</Popover.Root>
+					<button type="button" data-testid="outside">
+						outside
+					</button>
+				</>
+			));
+
+			fireEvent.click(screen.getByTestId("trigger"));
+			await settle();
+
+			const outside = screen.getByTestId("outside");
+			fireEvent.pointerDown(outside);
+			outside.focus();
+			fireEvent.pointerUp(outside);
+			fireEvent.click(outside);
+			await settle();
+
+			expect(screen.queryByTestId("content")).not.toBeInTheDocument();
+			expect(outside).toHaveFocus();
 		});
 	});
 });

@@ -186,7 +186,75 @@ describe("DropdownMenu", () => {
 		expect(trigger.hasAttribute("tabindex")).toBe(false);
 	});
 
-	describe("focus after the focus trap's initial focus (#822)", () => {
+	describe("item activation", () => {
+		const renderMenu = (onSelect: () => void, disabled = false) => {
+			render(() => (
+				<DropdownMenu.Root defaultOpen>
+					<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+					<DropdownMenu.Portal>
+						<DropdownMenu.Content>
+							<DropdownMenu.Item onSelect={onSelect} disabled={disabled}>
+								Lumos
+							</DropdownMenu.Item>
+						</DropdownMenu.Content>
+					</DropdownMenu.Portal>
+				</DropdownMenu.Root>
+			));
+		};
+
+		it("selects an item on a click with no pointer or keyboard events before it", async () => {
+			const onSelect = vi.fn();
+			renderMenu(onSelect);
+			await flush();
+
+			// What a screen reader's default action or `element.click()` sends.
+			fireEvent.click(screen.getByText("Lumos"), { detail: 0 });
+			await flush();
+			await flush();
+
+			expect(onSelect).toHaveBeenCalledTimes(1);
+			expect(screen.queryByText("Lumos")).not.toBeInTheDocument();
+		});
+
+		it("selects a disabled item never", async () => {
+			const onSelect = vi.fn();
+			renderMenu(onSelect, true);
+			await flush();
+
+			fireEvent.click(screen.getByText("Lumos"), { detail: 0 });
+			await flush();
+
+			expect(onSelect).not.toHaveBeenCalled();
+		});
+
+		it("selects once for a pointer click", async () => {
+			const onSelect = vi.fn();
+			renderMenu(onSelect);
+			await flush();
+
+			const item = screen.getByText("Lumos");
+			fireEvent.pointerUp(item, { button: 0 });
+			fireEvent.click(item, { detail: 1 });
+			await flush();
+
+			expect(onSelect).toHaveBeenCalledTimes(1);
+		});
+
+		it("selects once when a key press is followed by the click it produces", async () => {
+			const onSelect = vi.fn();
+			renderMenu(onSelect);
+			await flush();
+
+			const item = screen.getByText("Lumos");
+			fireEvent.keyDown(item, { key: "Enter" });
+			fireEvent.click(item, { detail: 0 });
+			await flush();
+
+			expect(onSelect).toHaveBeenCalledTimes(1);
+		});
+	});
+  
+  describe("focus after the focus trap's initial focus (#822)", () => {
 		/**
 		 * Advance one frame at a time, settling microtasks in between as a browser
 		 * does, until past the double `requestAnimationFrame` the focus trap waits

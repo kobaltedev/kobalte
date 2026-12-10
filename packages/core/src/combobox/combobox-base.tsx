@@ -399,11 +399,6 @@ export function ComboboxBase<
 
 	const [showAllOptions, setShowAllOptions] = createSignal(false);
 
-	// Initial value only; kept in sync by the effect below.
-	const [lastDisplayedOptions, setLastDisplayedOptions] = createSignal(
-		untrack(() => mergedProps.options!),
-	);
-
 	const disclosureState = createDisclosureState({
 		open: () => mergedProps.open,
 		defaultOpen: () => mergedProps.defaultOpen,
@@ -430,6 +425,9 @@ export function ComboboxBase<
 
 			// Clear focused key when input value changes.
 			listState.selectionManager().setFocusedKey(undefined);
+
+			// Display filtered collection again when input value changes.
+			setShowAllOptions(false);
 		},
 	});
 
@@ -497,7 +495,7 @@ export function ComboboxBase<
 	});
 
 	// Filtered options with same structure as `mergedProps.options`
-	const filteredOptions = createMemo(() => {
+	const filterOptions = (): Option[] | OptGroup[] => {
 		// Read inputValue() directly here so the memo tracks it as a dependency.
 		// Reading it only inside a .filter() callback is unreliable in Solid 2.0.
 		const inputVal = inputValue() ?? "";
@@ -535,23 +533,41 @@ export function ComboboxBase<
 			).filter(filterFn);
 			if (filteredChildrenOptions.length === 0) continue;
 
-			filteredGroups.push({
+			const filteredGroup = {
 				...optGroup,
 				[optionGroupChildren]: filteredChildrenOptions,
-			});
+			} as OptGroup;
+			filteredGroupSources.set(filteredGroup as object, optGroup as object);
+			filteredGroups.push(filteredGroup);
 		}
 
 		return filteredGroups;
-	});
+	};
 
-	const displayedOptions = createMemo(() => {
-		if (disclosureState.isOpen()) {
-			if (showAllOptions()) {
-				return mergedProps.options!;
-			}
-			return filteredOptions();
+	const filteredOptions = createMemo<(Option | OptGroup)[]>((prev) =>
+		keepSameOptions(prev, filterOptions(), mergedProps.optionGroupChildren),
+	);
+
+	const { isMounted: contentPresent, isExiting: contentExiting } =
+		createPresence(
+			() => mergedProps.forceMount || disclosureState.isOpen() || undefined,
+			{ transitionDuration: 0, animations: true, element: contentRef },
+		);
+
+	const displayedOptions = createMemo<(Option | OptGroup)[]>((prev) => {
+		// While the content is exiting, freeze the displayed options so the
+		// popover contents don't change as the combobox closes. A force mounted
+		// content never exits, so its options keep following the input and the
+		// options while closed (typing reopens it from that collection).
+		if (contentExiting() && prev !== undefined) {
+			return prev;
 		}
-		return lastDisplayedOptions();
+
+		return keepSameOptions(
+			prev,
+			showAllOptions() ? mergedProps.options! : filteredOptions(),
+			mergedProps.optionGroupChildren,
+		);
 	});
 
 	// Track what action is attempting to open the combobox.
@@ -622,11 +638,6 @@ export function ComboboxBase<
 	const removeOptionFromSelection = (option: Option) => {
 		listState.selectionManager().toggleSelection(getOptionValue(option));
 	};
-
-	const { isMounted: contentPresent } = createPresence(
-		() => mergedProps.forceMount || disclosureState.isOpen() || undefined,
-		{ transitionDuration: 0, animations: true, element: contentRef },
-	);
 
 	const open = (
 		focusStrategy: FocusStrategy | boolean,
@@ -765,36 +776,6 @@ export function ComboboxBase<
 	const renderSection = (section: CollectionNode) => {
 		return mergedProps.sectionComponent?.({ section });
 	};
-
-	// If combobox is going to close, freeze the displayed options
-	// Prevents the popover contents from updating as the combobox closes.
-	createEffect(
-		() => [filteredOptions(), showAllOptions()] as const,
-		(input, prevInput) => {
-			if (untrack(() => disclosureState.isOpen()) && prevInput != null) {
-				const [prevFilteredOptions, prevShowAllOptions] = prevInput;
-				setLastDisplayedOptions(
-					prevShowAllOptions
-						? untrack(() => mergedProps.options!)
-						: prevFilteredOptions,
-				);
-			} else {
-				const [curFilteredOptions, curShowAllOptions] = input;
-				setLastDisplayedOptions(
-					curShowAllOptions
-						? untrack(() => mergedProps.options!)
-						: curFilteredOptions,
-				);
-			}
-		},
-	);
-
-	// Display filtered collection again when input value changes.
-	createEffect(inputValue, () => {
-		if (untrack(showAllOptions)) {
-			setShowAllOptions(false);
-		}
-	});
 
 	// Reset input value when selection change
 	createEffect(
@@ -964,4 +945,49 @@ export function ComboboxBase<
 			</ComboboxContext>
 		</FormControlContext>
 	);
+}
+
+/**
+ * The option group each filtered group copy was made from. Lets
+ * `keepSameOptions` tell a fresh copy of the same group (which filtering makes
+ * on every run) from a different group that only has equal fields.
+ */
+const filteredGroupSources = new WeakMap<object, object>();
+
+const groupSource = (group: object) => filteredGroupSources.get(group) ?? group;
+
+/**
+ * Returns `prev` when `next` lists the same options (and option groups with the
+ * same options), so a change that leaves the list as it was, like typing a
+ * character that matches the same options, keeps the memo's output stable.
+ *
+ * Two groups that aren't the same object only count as the same when they come
+ * from the same source group and list the same children, so groups the app
+ * recreates with equal fields still reach `sectionComponent` as new objects.
+ */
+function keepSameOptions<T extends unknown[]>(
+	prev: T | undefined,
+	next: T,
+	optionGroupChildren: PropertyKey | undefined,
+): T {
+	if (prev === undefined || prev === next || prev.length !== next.length) {
+		return next;
+	}
+
+	const isSameItem = (a: any, b: any) => {
+		if (a === b) return true;
+		if (optionGroupChildren == null || a == null || b == null) return false;
+		if (groupSource(a) !== groupSource(b)) return false;
+
+		const aChildren = a[optionGroupChildren] as unknown[];
+		const bChildren = b[optionGroupChildren] as unknown[];
+		return (
+			aChildren.length === bChildren.length &&
+			aChildren.every((child, index) => child === bChildren[index])
+		);
+	};
+
+	return prev.every((item, index) => isSameItem(item, next[index]))
+		? prev
+		: next;
 }

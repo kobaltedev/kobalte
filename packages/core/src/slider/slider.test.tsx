@@ -1,7 +1,9 @@
+import { captureReactivityDiagnostics } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
 import { createSignal, flush } from "solid-js";
 import { vi } from "vitest";
 
+import { I18nProvider } from "../i18n/index.tsx";
 import * as Slider from "./index.tsx";
 
 // jsdom does not implement pointer capture.
@@ -112,5 +114,65 @@ describe("Slider dragging", () => {
 
 		expect(onChangeEnd).toHaveBeenCalledTimes(1);
 		expect(onChangeEnd).toHaveBeenCalledWith([40]);
+	});
+});
+
+describe("Slider locale", () => {
+	it("formats the value with the current locale", () => {
+		const [locale, setLocale] = createSignal("en-US");
+
+		render(() => (
+			<I18nProvider locale={locale()}>
+				<Slider.Root defaultValue={[1500]} maxValue={2000}>
+					<Slider.Track>
+						<Slider.Thumb>
+							<Slider.Input />
+						</Slider.Thumb>
+					</Slider.Track>
+				</Slider.Root>
+			</I18nProvider>
+		));
+		flush();
+
+		const thumb = document.querySelector('span[role="slider"]');
+		expect(thumb).toHaveAttribute("aria-valuetext", "1,500");
+
+		setLocale("de-DE");
+		flush();
+
+		expect(thumb).toHaveAttribute("aria-valuetext", "1.500");
+	});
+});
+
+describe("Slider reactivity diagnostics", () => {
+	it("reports no reactivity diagnostics on mount", () => {
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			render(() => (
+				<Slider.Root defaultValue={[50]}>
+					<Slider.Label>Label</Slider.Label>
+					<Slider.Track>
+						<Slider.Fill />
+						<Slider.Thumb>
+							<Slider.Input />
+						</Slider.Thumb>
+					</Slider.Track>
+				</Slider.Root>
+			));
+			flush();
+
+			expect(document.querySelector('span[role="slider"]')).toHaveAttribute(
+				"aria-valuetext",
+				"50",
+			);
+			expect(document.querySelector("input")).toHaveAttribute(
+				"aria-valuetext",
+				"50",
+			);
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+		}
 	});
 });

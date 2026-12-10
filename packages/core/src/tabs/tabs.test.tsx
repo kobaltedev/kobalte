@@ -6,7 +6,11 @@
  * https://github.com/adobe/react-spectrum/blob/703ab7b4559ecd4fc611e7f2c0e758867990fe01/packages/@react-spectrum/tabs/test/Tabs.test.js
  */
 
-import { createPointerEvent, installAnimationsMock } from "@kobalte/tests";
+import {
+	captureReactivityDiagnostics,
+	createPointerEvent,
+	installAnimationsMock,
+} from "@kobalte/tests";
 import { fireEvent, render, within } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
 import { createSignal, flush } from "solid-js";
@@ -695,5 +699,53 @@ describe("Tabs exit animation", () => {
 		await wait();
 
 		expect(queryByTestId("content")).not.toBeInTheDocument();
+	});
+});
+
+describe("Tabs reactivity diagnostics", () => {
+	it("tracks the selected tab without relaying it through an effect", () => {
+		let selectedTab!: () => HTMLElement | undefined;
+
+		const SelectedTabProbe = () => {
+			selectedTab = Tabs.useTabsContext().selectedTab;
+			return null;
+		};
+
+		// Enabled before mount, so the selection change is not the first write
+		// the engine sees.
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			const { getByRole } = render(() => (
+				<Tabs.Root defaultValue="one">
+					<Tabs.List>
+						<Tabs.Trigger value="one">One</Tabs.Trigger>
+						<Tabs.Trigger value="two">Two</Tabs.Trigger>
+					</Tabs.List>
+					<SelectedTabProbe />
+					<Tabs.Content value="one">Body 1</Tabs.Content>
+					<Tabs.Content value="two">Body 2</Tabs.Content>
+				</Tabs.Root>
+			));
+			flush();
+
+			const tabs = within(getByRole("tablist")).getAllByRole("tab");
+			expect(selectedTab()).toBe(tabs[0]);
+
+			// Mount still relays the initial focused key through the root's
+			// selection effect, which is out of scope here.
+			diagnostics.clear();
+
+			tabs[0].focus();
+			flush();
+			fireEvent.keyDown(tabs[0], { key: "ArrowRight" });
+			flush();
+
+			expect(tabs[1]).toHaveAttribute("aria-selected", "true");
+			expect(selectedTab()).toBe(tabs[1]);
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+		}
 	});
 });
