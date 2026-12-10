@@ -1,4 +1,7 @@
-import { createFocusTrap } from "@solid-primitives/focus";
+import {
+	createFocusTrap,
+	getFocusableTreeWalker,
+} from "@solid-primitives/focus";
 import {
 	createHideOutside,
 	type FocusOutsideEvent,
@@ -8,6 +11,7 @@ import {
 
 import { combineStyle } from "@solid-primitives/props";
 import { createPreventScroll } from "@solid-primitives/scroll";
+import { afterPaint } from "@solid-primitives/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
 	type Component,
@@ -85,6 +89,24 @@ export interface PopoverContentRenderProps
 export type PopoverContentProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
 > = PopoverContentOptions & Partial<PopoverContentCommonProps<ElementOf<T>>>;
+
+/** Dispatches a cancelable auto-focus event to a handler; false if prevented. */
+function allowAutoFocus(
+	target: HTMLElement,
+	name: string,
+	handler: ((event: Event) => void) | undefined,
+) {
+	if (!handler) {
+		return true;
+	}
+
+	const event = new CustomEvent(name, { bubbles: false, cancelable: true });
+	target.addEventListener(name, handler);
+	target.dispatchEvent(event);
+	target.removeEventListener(name, handler);
+
+	return !event.defaultPrevented;
+}
 
 /**
  * Contains the content to be rendered when the popover is open.
@@ -216,6 +238,48 @@ export function PopoverContent<T extends ValidComponent = "div">(
 		onInitialFocus: mergedProps.onOpenAutoFocus,
 		onFinalFocus: onCloseAutoFocus,
 	});
+
+	// The focus trap above is only enabled when modal, and it is what moves focus
+	// into the content on open and back on close. A non-modal popover does the
+	// same here, without trapping focus.
+	createEffect(
+		() => {
+			const el = ref();
+			return el && context.isOpen() && !context.isModal() ? el : undefined;
+		},
+		(el) => {
+			if (!el) {
+				return;
+			}
+
+			let closed = false;
+
+			afterPaint(() => {
+				if (closed || !el.isConnected || el.contains(document.activeElement)) {
+					return;
+				}
+
+				if (
+					!allowAutoFocus(
+						el,
+						"popover.openAutoFocus",
+						mergedProps.onOpenAutoFocus,
+					)
+				) {
+					return;
+				}
+
+				const walker = getFocusableTreeWalker(el, { tabbable: true });
+				const first = walker.nextNode() as HTMLElement | null;
+				(first ?? el).focus({ preventScroll: true });
+			});
+
+			return () => {
+				closed = true;
+				allowAutoFocus(el, "popover.closeAutoFocus", onCloseAutoFocus);
+			};
+		},
+	);
 
 	createEffect(
 		() => others.id,

@@ -1022,7 +1022,6 @@ describe("ColorPicker", () => {
 		});
 
 		it("opens a labelled dialog, closes on Escape and refocuses the trigger", async () => {
-			// Popover moves focus into the content and back only when modal.
 			render(() => <Popup modal />);
 			flush();
 
@@ -1125,6 +1124,44 @@ describe("ColorPicker", () => {
 
 			expect(screen.queryByTestId("content")).toBeNull();
 			expect(document.activeElement).toBe(outside);
+		});
+
+		it("calls prevented 'onOpenAutoFocus' and 'onCloseAutoFocus' once without modal", async () => {
+			const onOpenAutoFocus = vi.fn((e: Event) => e.preventDefault());
+			const onCloseAutoFocus = vi.fn((e: Event) => e.preventDefault());
+
+			render(() => (
+				<ColorPicker>
+					<ColorPicker.Trigger data-testid="trigger">
+						<ColorPicker.ValueSwatch />
+					</ColorPicker.Trigger>
+					<ColorPicker.Portal>
+						<ColorPicker.Content
+							data-testid="content"
+							onOpenAutoFocus={onOpenAutoFocus}
+							onCloseAutoFocus={onCloseAutoFocus}
+						>
+							<ColorSwatchPicker aria-label="Swatches">
+								<ColorSwatchPicker.Item value="#00ff00" data-testid="green" />
+							</ColorSwatchPicker>
+						</ColorPicker.Content>
+					</ColorPicker.Portal>
+				</ColorPicker>
+			));
+			flush();
+
+			fireEvent.click(screen.getByTestId("trigger"));
+			await settle();
+
+			expect(onOpenAutoFocus).toHaveBeenCalledTimes(1);
+
+			const swatch = screen.getByTestId("green");
+			swatch.focus();
+			fireEvent.keyDown(swatch, { key: "Escape" });
+			await settle();
+
+			expect(screen.queryByTestId("content")).toBeNull();
+			expect(onCloseAutoFocus).toHaveBeenCalledTimes(1);
 		});
 
 		it("falls back to an aria-label on the content without a label", async () => {
