@@ -253,8 +253,8 @@ describe("DropdownMenu", () => {
 			expect(onSelect).toHaveBeenCalledTimes(1);
 		});
 	});
-  
-  describe("focus after the focus trap's initial focus (#822)", () => {
+
+	describe("focus after the focus trap's initial focus (#822)", () => {
 		/**
 		 * Advance one frame at a time, settling microtasks in between as a browser
 		 * does, until past the double `requestAnimationFrame` the focus trap waits
