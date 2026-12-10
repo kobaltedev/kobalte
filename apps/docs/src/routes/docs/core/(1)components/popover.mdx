@@ -147,6 +147,33 @@ Use the `Popover.Anchor` component to anchor the content to another element if y
 
 :::
 
+### Keeping the content inside a boundary
+
+By default the content stays inside the viewport. When only part of the viewport is yours, for example an app embedded in a page that has its own header and sidebar, set a `boundary` so the content flips, slides and is sized against that area instead. It accepts an element, a list of elements, a `Rect` in viewport coordinates, or a function returning one. A function is called on every position update, so it follows a layout that moves.
+
+```tsx {1}
+<Popover boundary={() => document.getElementById("app")!}>
+	<Popover.Trigger>Open</Popover.Trigger>
+	<Popover.Portal>
+		<Popover.Content>...</Popover.Content>
+	</Popover.Portal>
+</Popover>
+```
+
+To set it once for every popover, select, combobox, menu, tooltip and hover card below a point in your app, use `PopperBoundaryProvider`. A component's own `boundary` prop wins over the provider, and a nested provider without a `boundary` restores the default, which is useful inside a full-screen dialog.
+
+```tsx
+import { PopperBoundaryProvider } from "@kobalte/core/popper";
+
+function App() {
+	return (
+		<PopperBoundaryProvider boundary={() => appElement.getBoundingClientRect()}>
+			<Routes />
+		</PopperBoundaryProvider>
+	);
+}
+```
+
 ### Origin-aware animations
 
 We expose a CSS custom property `--kb-popover-content-transform-origin` which can be used to animate the content from its computed origin.
@@ -220,6 +247,7 @@ We expose a CSS custom property `--kb-popover-content-transform-origin` which ca
 | detachedPadding  | `number` <br/> The minimum padding in order to consider the anchor element occluded.                                                                                                                                                                                                                                                                       |
 | arrowPadding     | `number` <br/> The minimum padding between the arrow and the popover corner.                                                                                                                                                                                                                                                                               |
 | overflowPadding  | `number` <br/> The minimum padding between the popover and the viewport edge. This will be exposed to CSS as `--kb-popper-overflow-padding`.                                                                                                                                                                                                               |
+| boundary         | `Boundary \| (() => Boundary \| undefined)` <br/> The area the content must stay inside: an element, a list of elements, a `Rect`, or a function returning one. Defaults to the nearest `PopperBoundaryProvider`, then the viewport.                                                                                                                       |
 
 ### Popover.Trigger
 

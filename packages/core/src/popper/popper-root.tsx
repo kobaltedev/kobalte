@@ -28,6 +28,11 @@ import {
 } from "solid-js";
 
 import { useLocale } from "../i18n/index.tsx";
+import {
+	type PopperBoundary,
+	resolvePopperBoundary,
+	usePopperBoundary,
+} from "./popper-boundary.tsx";
 import { PopperContext, type PopperContextValue } from "./popper-context.tsx";
 import {
 	type AnchorRect,
@@ -112,6 +117,16 @@ export interface PopperRootOptions {
 	 * This will be exposed to CSS as `--kb-popper-content-overflow-padding`.
 	 */
 	overflowPadding?: number;
+
+	/**
+	 * The area the popper must stay inside when it flips, slides and is sized:
+	 * an element, a list of elements, a `Rect` in viewport coordinates, or a
+	 * function returning one. A function is called on every position update and
+	 * never cached, so it can follow a moving layout.
+	 * Defaults to the nearest `PopperBoundaryProvider`'s boundary, then to the
+	 * popper's clipping ancestors within the viewport.
+	 */
+	boundary?: PopperBoundary;
 }
 
 export interface PopperRootProps extends ParentProps<PopperRootOptions> {}
@@ -152,6 +167,8 @@ export function PopperRoot(props: PopperRootProps) {
 
 	const { direction } = useLocale();
 
+	const contextBoundary = usePopperBoundary();
+
 	async function updatePosition() {
 		const referenceEl = anchorRef();
 		const floatingEl = positionerRef();
@@ -174,6 +191,19 @@ export function PopperRoot(props: PopperRootProps) {
 
 		// Virtual element doesn't work without this ¯\_(ツ)_/¯
 		referenceEl.getBoundingClientRect();
+
+		// Read once per update, so flip, shift and size never see two different
+		// readings of a boundary that is moving. The prop wins over the context
+		// default; `undefined` leaves floating-ui's own default in place.
+		const boundary = resolvePopperBoundary(
+			mergedProps.boundary !== undefined
+				? mergedProps.boundary
+				: contextBoundary(),
+		);
+		const overflowOptions = {
+			padding: mergedProps.overflowPadding,
+			...(boundary !== undefined && { boundary }),
+		};
 
 		const middleware: Middleware[] = [
 			// https://floating-ui.com/docs/offset
@@ -207,7 +237,7 @@ export function PopperRoot(props: PopperRootProps) {
 			// https://floating-ui.com/docs/flip
 			middleware.push(
 				flip({
-					padding: mergedProps.overflowPadding,
+					...overflowOptions,
 					fallbackPlacements: fallbackPlacements,
 				}),
 			);
@@ -219,7 +249,7 @@ export function PopperRoot(props: PopperRootProps) {
 				shift({
 					mainAxis: mergedProps.slide,
 					crossAxis: mergedProps.overlap,
-					padding: mergedProps.overflowPadding,
+					...overflowOptions,
 				}),
 			);
 		}
@@ -227,7 +257,7 @@ export function PopperRoot(props: PopperRootProps) {
 		// https://floating-ui.com/docs/size
 		middleware.push(
 			size({
-				padding: mergedProps.overflowPadding,
+				...overflowOptions,
 				apply({ availableWidth, availableHeight, rects }) {
 					const referenceWidth = Math.round(rects.reference.width);
 

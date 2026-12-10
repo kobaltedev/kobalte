@@ -205,6 +205,7 @@ We expose a CSS custom property `--kb-popper-content-transform-origin` which can
 | detachedPadding  | `number` <br/> The minimum padding in order to consider the trigger element occluded.                                                                                                                                                                                                                                                                                |
 | arrowPadding     | `number` <br/> The minimum padding between the arrow and the menu content corner.                                                                                                                                                                                                                                                                                    |
 | overflowPadding  | `number` <br/> The minimum padding between the menu content and the viewport edge. This will be exposed to CSS as `--kb-popper-overflow-padding`.                                                                                                                                                                                                                    |
+| boundary         | `Boundary \| (() => Boundary \| undefined)` <br/> The area the content must stay inside: an element, a list of elements, a `Rect`, or a function returning one. Defaults to the nearest `PopperBoundaryProvider`, then the viewport.                                                                                                                                 |
 
 ### ContextMenu.Trigger
 
@@ -328,6 +329,7 @@ The popper positioner will copy the same `z-index` as the `ContextMenu.Content`.
 | detachedPadding  | `number` <br/> The minimum padding in order to consider the trigger element occluded.                                                                                                                                                                                              |
 | arrowPadding     | `number` <br/> The minimum padding between the arrow and the sub menu content corner.                                                                                                                                                                                              |
 | overflowPadding  | `number` <br/> The minimum padding between the sub menu content and the viewport edge. This will be exposed to CSS as `--kb-popper-overflow-padding`.                                                                                                                              |
+| boundary         | `Boundary \| (() => Boundary \| undefined)` <br/> The area the content must stay inside: an element, a list of elements, a `Rect`, or a function returning one. Defaults to the nearest `PopperBoundaryProvider`, then the viewport.                                               |
 
 ### ContextMenu.SubTrigger
 
