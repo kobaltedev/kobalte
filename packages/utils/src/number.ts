@@ -49,27 +49,38 @@ export function snapValueToStep(
 ): number {
 	min = Number(min);
 	max = Number(max);
-	const remainder = (value - (Number.isNaN(min) ? 0 : min)) % step;
-	let snappedValue = roundToStepPrecision(
-		Math.abs(remainder) * 2 >= step
-			? value + Math.sign(remainder) * (step - Math.abs(remainder))
-			: value - remainder,
-		step,
-	);
+	const base = Number.isNaN(min) ? 0 : min;
 
+	// Count in whole units of the finest decimal among step, min and max, so
+	// the grid `min + k * step` is integer arithmetic and the result is that
+	// exact decimal: no step past max, no 0.30000000000000004.
+	const scale =
+		10 **
+		Math.max(
+			getPrecision(step),
+			getPrecision(base),
+			Number.isNaN(max) ? 0 : getPrecision(max),
+		);
+	const units = (x: number) => {
+		const scaled = x * scale;
+		const whole = Math.round(scaled);
+		// A value written with no more decimals than the grid counts exactly.
+		return Math.abs(scaled - whole) < 1e-6 ? whole : scaled;
+	};
+	const stepUnits = units(step);
+	const baseUnits = units(base);
+
+	// The nearest grid point; at an exact midpoint, the one nearer positive
+	// infinity, as HTML asks of number and range inputs (`Math.round`).
+	let k = Math.round((units(value) - baseUnits) / stepUnits);
+
+	// Above max, the last grid point at or below it; below min, min.
+	if (!Number.isNaN(max)) {
+		k = Math.min(k, Math.floor((units(max) - baseUnits) / stepUnits));
+	}
 	if (!Number.isNaN(min)) {
-		if (snappedValue < min) {
-			snappedValue = min;
-		} else if (!Number.isNaN(max) && snappedValue > max) {
-			snappedValue =
-				min + Math.floor(roundToStepPrecision((max - min) / step, step)) * step;
-		}
-	} else if (!Number.isNaN(max) && snappedValue > max) {
-		snappedValue = Math.floor(roundToStepPrecision(max / step, step)) * step;
+		k = Math.max(k, 0);
 	}
 
-	// correct floating point behavior by rounding to step precision
-	snappedValue = roundToStepPrecision(snappedValue, step);
-
-	return snappedValue;
+	return (baseUnits + k * stepUnits) / scale;
 }
