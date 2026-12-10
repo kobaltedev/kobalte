@@ -3933,6 +3933,115 @@ describe("Select", () => {
 			expect(onValueChange).toHaveBeenCalledTimes(2);
 			expect(trigger).toHaveTextContent("One");
 		});
+
+		const SHARED_PREFIX_DATA_SOURCE: DataSourceItem[] = [
+			{ key: "today", label: "Today", textValue: "Today", disabled: false },
+			{
+				key: "week",
+				label: "This week",
+				textValue: "This week",
+				disabled: false,
+			},
+			{
+				key: "month",
+				label: "This month",
+				textValue: "This month",
+				disabled: false,
+			},
+		];
+
+		const renderSharedPrefixSelect = () =>
+			render(() => (
+				<Select.Root
+					options={SHARED_PREFIX_DATA_SOURCE}
+					optionValue="key"
+					optionTextValue="textValue"
+					optionDisabled="disabled"
+					placeholder="Placeholder"
+					onChange={onValueChange}
+					itemComponent={(props) => (
+						<Select.Item item={props.item}>
+							{props.item.rawValue.label}
+						</Select.Item>
+					)}
+				>
+					<Select.Label>Label</Select.Label>
+					<Select.Trigger>
+						<Select.Value<DataSourceItem>>
+							{(state) => state.selectedOption().label}
+						</Select.Value>
+					</Select.Trigger>
+					<Select.Portal>
+						<Select.Content>
+							<Select.Listbox />
+						</Select.Content>
+					</Select.Portal>
+				</Select.Root>
+			));
+
+		const typeKeys = async (keys: string) => {
+			for (const key of keys) {
+				fireEvent.keyDown(document.activeElement!, { key });
+				await Promise.resolve();
+
+				fireEvent.keyUp(document.activeElement!, { key });
+				await Promise.resolve();
+			}
+		};
+
+		it("searches from the item that was focused when the search started", async () => {
+			const { getByRole } = renderSharedPrefixSelect();
+
+			const trigger = getByRole("button");
+			fireEvent.focus(trigger);
+			await Promise.resolve();
+
+			fireEvent.keyDown(trigger, { key: "ArrowDown" });
+			await Promise.resolve();
+
+			const listbox = within(document.body).getByRole("listbox");
+			const items = within(listbox).getAllByRole("option");
+
+			expect(document.activeElement).toBe(items[0]);
+
+			await typeKeys("this");
+
+			expect(document.activeElement).toBe(items[1]);
+		});
+
+		it("treats a Space typed during a search as part of the search in the listbox", async () => {
+			const { getByRole } = renderSharedPrefixSelect();
+
+			const trigger = getByRole("button");
+			fireEvent.focus(trigger);
+			await Promise.resolve();
+
+			fireEvent.keyDown(trigger, { key: "ArrowDown" });
+			await Promise.resolve();
+
+			const listbox = within(document.body).getByRole("listbox");
+			const items = within(listbox).getAllByRole("option");
+
+			await typeKeys("this m");
+
+			expect(onValueChange).not.toHaveBeenCalled();
+			expect(listbox).toBeVisible();
+			expect(document.activeElement).toBe(items[2]);
+		});
+
+		it("treats a Space typed during a search as part of the search on the trigger", async () => {
+			const { getByRole } = renderSharedPrefixSelect();
+
+			const trigger = getByRole("button");
+			trigger.focus();
+			fireEvent.focus(trigger);
+			await Promise.resolve();
+
+			await typeKeys("this m");
+
+			expect(within(document.body).queryByRole("listbox")).toBeNull();
+			expect(trigger).toHaveTextContent("This month");
+		});
 	});
 
 	describe("autofill", () => {

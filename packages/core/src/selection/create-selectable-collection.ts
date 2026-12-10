@@ -141,6 +141,7 @@ export function createSelectableCollection<
 	);
 
 	const { typeSelectHandlers, isTypeAheadActive } = createTypeSelect({
+		ref,
 		isDisabled: () => access(mergedProps.disallowTypeAhead),
 		keyboardDelegate: () => access(mergedProps.keyboardDelegate),
 		selectionManager: () => access(mergedProps.selectionManager),

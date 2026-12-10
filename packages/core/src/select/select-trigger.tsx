@@ -95,6 +95,7 @@ export function SelectTrigger<T extends ValidComponent = "button">(
 	const { fieldProps } = createFormControlField(mergedProps);
 
 	const { typeSelectHandlers } = createTypeSelect({
+		ref: context.triggerRef,
 		keyboardDelegate: keyboardDelegate,
 		selectionManager: selectionManager,
 		onTypeSelect: (key) => selectionManager().select(key),
