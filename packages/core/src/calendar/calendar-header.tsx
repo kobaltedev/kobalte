@@ -21,12 +21,12 @@ export type CalendarHeaderProps<
 /**
  * Contains the calendar heading and navigation triggers.
  */
-export function CalendarHeader<T extends ValidComponent = "header">(
+export function CalendarHeader<T extends ValidComponent = "div">(
 	props: PolymorphicProps<T, CalendarHeaderProps<T>>,
 ) {
 	return (
 		<Polymorphic<CalendarHeaderRenderProps>
-			as="header"
+			as="div"
 			{...(props as CalendarHeaderProps)}
 		/>
 	);
