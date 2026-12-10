@@ -13,7 +13,8 @@ import {
 } from "@kobalte/tests";
 import { fireEvent, render, screen, within } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
-import { createMemo, createSignal, flush } from "solid-js";
+import { createMemo, createSignal, flush, OBSERVE } from "solid-js";
+import { attribution } from "solid-js/attribution";
 import { vi } from "vitest";
 import * as Combobox from ".";
 
@@ -3698,5 +3699,238 @@ describe("Combobox exit animation", () => {
 		await wait();
 
 		expect(queryByTestId("content")).not.toBeInTheDocument();
+	});
+});
+
+describe("Combobox derived state", () => {
+	// Relay and memo diagnostics come from Solid's attribution engine.
+	let release: (() => void) | undefined;
+	let capture: ReturnType<
+		NonNullable<typeof OBSERVE>["diagnostics"]["capture"]
+	>;
+
+	const relayDiagnostics = () =>
+		capture
+			.stop()
+			.filter((event) =>
+				[
+					"EFFECT_RELAY_TEAR",
+					"EFFECT_WRITES_OWN_SOURCE",
+					"UNSTABLE_MEMO_OUTPUT",
+				].includes(event.code),
+			)
+			.map((event) => event.message);
+
+	beforeEach(() => {
+		// userEvent awaits real timers; earlier suites in this file install fake ones.
+		vi.useRealTimers();
+		release = attribution.enable({ log: false });
+		capture = OBSERVE!.diagnostics.capture();
+	});
+
+	afterEach(() => {
+		capture.stop();
+		release?.();
+		release = undefined;
+		vi.clearAllTimers();
+		vi.useRealTimers();
+	});
+
+	const renderCombobox = (
+		props: { forceMount?: boolean; options?: () => string[] } = {},
+	) =>
+		render(() => (
+			<Combobox.Root<string>
+				options={props.options?.() ?? ["Apple", "Banana", "Cherry"]}
+				forceMount={props.forceMount}
+				itemComponent={(props) => (
+					<Combobox.Item item={props.item}>
+						<Combobox.ItemLabel>{props.item.rawValue}</Combobox.ItemLabel>
+					</Combobox.Item>
+				)}
+			>
+				<Combobox.Control>
+					<Combobox.Input />
+					<Combobox.Trigger aria-label="Show all" />
+				</Combobox.Control>
+				<Combobox.Portal>
+					<Combobox.Content>
+						<Combobox.Listbox />
+					</Combobox.Content>
+				</Combobox.Portal>
+			</Combobox.Root>
+		));
+
+	it("derives the displayed options without relaying them through effects", async () => {
+		renderCombobox();
+		flush();
+
+		await userEvent.click(screen.getByLabelText("Show all"));
+		flush();
+		expect(screen.getAllByRole("option")).toHaveLength(3);
+
+		await userEvent.type(screen.getByRole("combobox"), "b");
+		flush();
+		expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+			"Banana",
+		]);
+
+		await userEvent.click(screen.getByRole("option", { name: "Banana" }));
+		flush();
+
+		await userEvent.type(
+			screen.getByRole("combobox"),
+			"{Backspace}{Backspace}",
+		);
+		flush();
+		await userEvent.keyboard("{Escape}");
+		flush();
+
+		expect(relayDiagnostics()).toEqual([]);
+	});
+
+	it("freezes the displayed options while the content exits", async () => {
+		vi.useFakeTimers();
+		renderCombobox();
+		flush();
+
+		fireEvent(
+			screen.getByLabelText("Show all"),
+			createPointerEvent("pointerdown", { pointerId: 1, pointerType: "mouse" }),
+		);
+		await Promise.resolve();
+		flush();
+		expect(screen.getAllByRole("option")).toHaveLength(3);
+
+		// Selecting closes the combobox and resets the input to "Banana", which
+		// filters the options down to one. The exiting list keeps all three.
+		const banana = screen.getByRole("option", { name: "Banana" });
+		fireEvent(
+			banana,
+			createPointerEvent("pointerdown", { pointerId: 1, pointerType: "mouse" }),
+		);
+		await Promise.resolve();
+		fireEvent(
+			banana,
+			createPointerEvent("pointerup", { pointerId: 1, pointerType: "mouse" }),
+		);
+		await Promise.resolve();
+		flush();
+
+		expect(screen.getByRole("combobox")).toHaveValue("Banana");
+		expect(screen.getByRole("combobox")).toHaveAttribute(
+			"aria-expanded",
+			"false",
+		);
+		expect(
+			screen.getAllByRole("option", { hidden: true }).map((o) => o.textContent),
+		).toEqual(["Apple", "Banana", "Cherry"]);
+
+		// Run the presence exit timer.
+		vi.runAllTimers();
+		await Promise.resolve();
+		flush();
+		expect(screen.queryByRole("listbox")).toBeNull();
+	});
+
+	it("opens a force mounted combobox when typing after the options load while closed", async () => {
+		const [options, setOptions] = createSignal<string[]>([]);
+		renderCombobox({ forceMount: true, options });
+		flush();
+
+		setOptions(["Apple", "Banana", "Cherry"]);
+		flush();
+
+		await userEvent.type(screen.getByRole("combobox"), "a");
+		flush();
+
+		expect(screen.getByRole("combobox")).toHaveAttribute(
+			"aria-expanded",
+			"true",
+		);
+		expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+			"Apple",
+			"Banana",
+		]);
+	});
+
+	it("reopens a force mounted combobox when typing after a search without matches", async () => {
+		renderCombobox({ forceMount: true });
+		flush();
+
+		const input = screen.getByRole("combobox");
+
+		await userEvent.type(input, "zzz");
+		flush();
+		expect(input).toHaveAttribute("aria-expanded", "false");
+
+		await userEvent.type(input, "{Backspace}{Backspace}{Backspace}a");
+		flush();
+
+		expect(input).toHaveAttribute("aria-expanded", "true");
+		expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+			"Apple",
+			"Banana",
+		]);
+	});
+
+	it("passes recreated option groups with equal fields to sectionComponent", async () => {
+		type Group = { label: string; items: string[] };
+		const items = ["Banana", "Mango"];
+		const [options, setOptions] = createSignal<Group[]>([
+			{ label: "Fruits", items },
+		]);
+		const rendered: Group[] = [];
+		const renderSection = (group: Group) => {
+			rendered.push(group);
+			return group.label;
+		};
+
+		render(() => (
+			<Combobox.Root<string, Group>
+				options={options()}
+				optionGroupChildren="items"
+				itemComponent={(props) => (
+					<Combobox.Item item={props.item}>
+						<Combobox.ItemLabel>{props.item.rawValue}</Combobox.ItemLabel>
+					</Combobox.Item>
+				)}
+				sectionComponent={(props) => (
+					<Combobox.Section>
+						{renderSection(props.section.rawValue)}
+					</Combobox.Section>
+				)}
+			>
+				<Combobox.Control>
+					<Combobox.Input />
+					<Combobox.Trigger aria-label="Show all" />
+				</Combobox.Control>
+				<Combobox.Portal>
+					<Combobox.Content>
+						<Combobox.Listbox />
+					</Combobox.Content>
+				</Combobox.Portal>
+			</Combobox.Root>
+		));
+		flush();
+
+		// Show all options, which passes the app's groups through uncopied.
+		await userEvent.click(screen.getByLabelText("Show all"));
+		flush();
+		expect(screen.getByText("Fruits")).toBeInTheDocument();
+
+		// Same fields and the same children, but a different group object.
+		const recreated = { label: "Fruits", items };
+		setOptions([recreated]);
+		flush();
+
+		expect(rendered.at(-1)).toBe(recreated);
+
+		// Filtering the recreated groups keeps the diagnostics quiet.
+		await userEvent.type(screen.getByRole("combobox"), "an");
+		flush();
+		expect(screen.getAllByRole("option")).toHaveLength(2);
+		expect(rendered.at(-1)).toEqual(recreated);
+		expect(relayDiagnostics()).toEqual([]);
 	});
 });
