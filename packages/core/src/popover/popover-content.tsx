@@ -3,7 +3,7 @@ import {
 	getFocusableTreeWalker,
 } from "@solid-primitives/focus";
 import {
-	createHideOutside,
+	createInertOthers,
 	type FocusOutsideEvent,
 	type InteractOutsideEvent,
 	type PointerDownOutsideEvent,
@@ -218,13 +218,8 @@ export function PopoverContent<T extends ValidComponent = "div">(
 	};
 
 	// aria-hide everything except the content (better supported equivalent to setting aria-modal)
-	createHideOutside({
-		disabled: () => !(context.isOpen() && context.isModal()),
-		targets: () => {
-			const el = ref();
-			return el ? [el] : [];
-		},
-		alwaysVisibleSelector: "[data-kb-top-layer], [data-live-announcer]",
+	createInertOthers(ref, () => context.isOpen() && context.isModal(), {
+		ignoreSelector: "[data-kb-top-layer], [data-live-announcer]",
 	});
 
 	createPreventScroll({

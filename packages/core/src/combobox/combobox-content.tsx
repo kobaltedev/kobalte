@@ -1,6 +1,6 @@
 import { createFocusTrap } from "@solid-primitives/focus";
 import {
-	createHideOutside,
+	createInertOthers,
 	type FocusOutsideEvent,
 	type InteractOutsideEvent,
 	type PointerDownOutsideEvent,
@@ -103,24 +103,11 @@ export function ComboboxContent<T extends ValidComponent = "div">(
 	};
 
 	// aria-hide everything except the content (better supported equivalent to setting aria-modal)
-	createHideOutside({
-		disabled: () => !(context.isOpen() && context.isModal()),
-		targets: () => {
-			const excludedElements = [];
-
-			if (ref()) {
-				excludedElements.push(ref()!);
-			}
-
-			const controlEl = context.controlRef();
-			if (controlEl) {
-				excludedElements.push(controlEl);
-			}
-
-			return excludedElements;
-		},
-		alwaysVisibleSelector: "[data-kb-top-layer], [data-live-announcer]",
-	});
+	createInertOthers(
+		() => [ref(), context.controlRef()].filter(Boolean) as HTMLElement[],
+		() => context.isOpen() && context.isModal(),
+		{ ignoreSelector: "[data-kb-top-layer], [data-live-announcer]" },
+	);
 
 	createPreventScroll({
 		element: ref,

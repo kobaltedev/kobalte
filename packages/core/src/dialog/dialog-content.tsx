@@ -8,7 +8,7 @@
 
 import { createFocusTrap } from "@solid-primitives/focus";
 import {
-	createHideOutside,
+	createInertOthers,
 	type FocusOutsideEvent,
 	type InteractOutsideEvent,
 	type PointerDownOutsideEvent,
@@ -195,14 +195,11 @@ export function DialogContent<T extends ValidComponent = "div">(
 
 	// aria-hide everything except the content (better supported equivalent to setting aria-modal)
 	// Use context.contentRef (a signal) so the effect re-runs when the element mounts.
-	createHideOutside({
-		disabled: () => !(context.isOpen() && context.modal()),
-		targets: () => {
-			const el = context.contentRef();
-			return el ? [el] : [];
-		},
-		alwaysVisibleSelector: "[data-kb-top-layer], [data-live-announcer]",
-	});
+	createInertOthers(
+		context.contentRef,
+		() => context.isOpen() && context.modal(),
+		{ ignoreSelector: "[data-kb-top-layer], [data-live-announcer]" },
+	);
 
 	createPreventScroll({
 		element: ref,
