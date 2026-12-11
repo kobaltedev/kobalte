@@ -25,6 +25,7 @@ import {
 	omit,
 	onCleanup,
 	type ParentProps,
+	untrack,
 } from "solid-js";
 import { Popper, type PopperRootOptions } from "../popper/index.tsx";
 import type { Placement } from "../popper/utils.ts";
@@ -149,7 +150,7 @@ export function TooltipRoot(props: TooltipRootProps) {
 	);
 
 	const [currentPlacement, setCurrentPlacement] = createSignal<Placement>(
-		others.placement!,
+		untrack(() => others.placement!),
 	);
 
 	const disclosureState = createDisclosureState({
