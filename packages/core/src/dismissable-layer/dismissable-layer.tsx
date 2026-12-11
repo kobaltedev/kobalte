@@ -35,7 +35,23 @@ import {
 	type DismissableLayerContextValue,
 	useOptionalDismissableLayerContext,
 } from "./dismissable-layer-context.tsx";
-import { layerStack } from "./layer-stack.tsx";
+import { DATA_TOP_LAYER_ATTR, layerStack } from "./layer-stack.tsx";
+
+function isInTopLayer(element: Element) {
+	let node = element;
+	for (;;) {
+		if (node.closest(`[${DATA_TOP_LAYER_ATTR}]`)) {
+			return true;
+		}
+
+		// The interaction primitive stops retargeting at the layer's own tree.
+		const root = node.getRootNode();
+		if (root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE || !("host" in root)) {
+			return false;
+		}
+		node = (root as ShadowRoot).host;
+	}
+}
 
 export interface DismissableLayerOptions {
 	/**
@@ -135,6 +151,7 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 			}
 
 			return (
+				isInTopLayer(element) ||
 				props.excludedElements?.some((node) => node()?.contains(element)) ||
 				[...nestedLayers].some((layer) => layer.contains(element))
 			);
