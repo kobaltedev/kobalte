@@ -40,17 +40,21 @@ function TestSlider(props: Slider.SliderRootProps) {
 	);
 }
 
-/** Drags the thumb horizontally by `steps` moves of `dx` pixels each. */
-function drag(thumb: HTMLElement, steps: number, dx: number) {
-	fireEvent.pointerDown(thumb, { pointerId: 1, clientX: 0, clientY: 0 });
+/** Drags horizontally by `steps` moves of `dx` pixels each. */
+function drag(target: HTMLElement, steps: number, dx: number, start = 0) {
+	fireEvent.pointerDown(target, { pointerId: 1, clientX: start, clientY: 0 });
 	flush();
 	for (let i = 1; i <= steps; i++) {
-		fireEvent.pointerMove(thumb, { pointerId: 1, clientX: i * dx, clientY: 0 });
+		fireEvent.pointerMove(target, {
+			pointerId: 1,
+			clientX: start + i * dx,
+			clientY: 0,
+		});
 		flush();
 	}
-	fireEvent.pointerUp(thumb, {
+	fireEvent.pointerUp(target, {
 		pointerId: 1,
-		clientX: steps * dx,
+		clientX: start + steps * dx,
 		clientY: 0,
 	});
 	flush();
@@ -114,6 +118,197 @@ describe("Slider dragging", () => {
 
 		expect(onChangeEnd).toHaveBeenCalledTimes(1);
 		expect(onChangeEnd).toHaveBeenCalledWith([40]);
+	});
+});
+
+describe("Slider readOnly", () => {
+	stubPointerCapture();
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	function renderReadOnlySlider() {
+		const onChange = vi.fn();
+		const onChangeEnd = vi.fn();
+		const rendered = render(() => (
+			<TestSlider
+				defaultValue={[20]}
+				readOnly
+				onChange={onChange}
+				onChangeEnd={onChangeEnd}
+			/>
+		));
+		flush();
+		return { ...rendered, onChange, onChangeEnd };
+	}
+
+	it("exposes the read-only state on a focusable thumb", () => {
+		const { getByTestId } = render(() => <TestSlider readOnly />);
+		flush();
+
+		const thumb = getByTestId("thumb");
+		thumb.focus();
+
+		expect(thumb).toHaveFocus();
+		expect(thumb).toHaveAttribute("tabindex", "0");
+		expect(thumb).toHaveAttribute("aria-readonly", "true");
+		expect(thumb).toHaveAttribute("data-readonly");
+	});
+
+	it.each([
+		"ArrowLeft",
+		"ArrowRight",
+		"ArrowUp",
+		"ArrowDown",
+		"Home",
+		"End",
+		"PageUp",
+		"PageDown",
+	])("ignores %s and leaves no pending change on blur", (key) => {
+		const { getByTestId, onChange, onChangeEnd } = renderReadOnlySlider();
+		const thumb = getByTestId("thumb");
+		thumb.focus();
+		flush();
+		fireEvent.keyDown(thumb, { key });
+		flush();
+		thumb.blur();
+		flush();
+
+		expect(thumb).toHaveAttribute("aria-valuenow", "20");
+		expect(onChange).not.toHaveBeenCalled();
+		expect(onChangeEnd).not.toHaveBeenCalled();
+	});
+
+	it.each(["track", "thumb"])("ignores pointer gestures on the %s", (part) => {
+		const { getByTestId, onChange, onChangeEnd } = renderReadOnlySlider();
+		mockTrackSize(getByTestId("track"));
+
+		drag(getByTestId(part), 2, 10, 60);
+
+		expect(getByTestId("thumb")).toHaveAttribute("aria-valuenow", "20");
+		expect(onChange).not.toHaveBeenCalled();
+		expect(onChangeEnd).not.toHaveBeenCalled();
+	});
+
+	it("restores the hidden range input after a read-only change event", () => {
+		const { container, getByTestId, onChange, onChangeEnd } =
+			renderReadOnlySlider();
+		const input = container.querySelector("input")!;
+		expect(input.readOnly).toBe(true);
+		fireEvent.change(input, { target: { value: "60" } });
+		flush();
+
+		expect(input.value).toBe("20");
+		expect(getByTestId("thumb")).toHaveAttribute("aria-valuenow", "20");
+		expect(onChange).not.toHaveBeenCalled();
+		expect(onChangeEnd).not.toHaveBeenCalled();
+	});
+
+	it("reports a pending keyboard change on blur when readOnly turns on before blur", () => {
+		const [readOnly, setReadOnly] = createSignal(false);
+		const onChange = vi.fn();
+		const onChangeEnd = vi.fn();
+		const { getByTestId } = render(() => (
+			<TestSlider
+				defaultValue={[20]}
+				readOnly={readOnly()}
+				onChange={onChange}
+				onChangeEnd={onChangeEnd}
+			/>
+		));
+		flush();
+		const thumb = getByTestId("thumb");
+		thumb.focus();
+		flush();
+		fireEvent.keyDown(thumb, { key: "ArrowRight" });
+		flush();
+		expect(onChange).toHaveBeenCalledExactlyOnceWith([21]);
+
+		setReadOnly(true);
+		flush();
+		fireEvent.keyDown(thumb, { key: "ArrowRight" });
+		flush();
+		thumb.blur();
+		flush();
+
+		expect(thumb).toHaveAttribute("aria-valuenow", "21");
+		expect(onChange).toHaveBeenCalledExactlyOnceWith([21]);
+		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([21]);
+	});
+
+	it("restores keyboard and pointer edits after mounting read only", () => {
+		const [readOnly, setReadOnly] = createSignal(true);
+		const onChange = vi.fn();
+		const onChangeEnd = vi.fn();
+		const { getByTestId } = render(() => (
+			<TestSlider
+				defaultValue={[20]}
+				readOnly={readOnly()}
+				onChange={onChange}
+				onChangeEnd={onChangeEnd}
+			/>
+		));
+		flush();
+		const thumb = getByTestId("thumb");
+		const track = getByTestId("track");
+		mockTrackSize(track);
+		thumb.focus();
+		flush();
+
+		setReadOnly(false);
+		flush();
+		expect(thumb).not.toHaveAttribute("aria-readonly");
+		expect(thumb).not.toHaveAttribute("data-readonly");
+		fireEvent.keyDown(thumb, { key: "ArrowRight" });
+		flush();
+		thumb.blur();
+		flush();
+		drag(track, 1, 10, 60);
+		drag(thumb, 1, 10);
+
+		expect(thumb).toHaveAttribute("aria-valuenow", "80");
+		expect(onChange.mock.calls).toEqual([[[21]], [[60]], [[70]], [[80]]]);
+		expect(onChangeEnd.mock.calls).toEqual([[[21]], [[70]], [[80]]]);
+	});
+
+	it("ends an active drag and reports its value when readOnly turns on mid-drag", () => {
+		const [readOnly, setReadOnly] = createSignal(false);
+		const onChange = vi.fn();
+		const onChangeEnd = vi.fn();
+		const { getByTestId } = render(() => (
+			<TestSlider
+				defaultValue={[20]}
+				readOnly={readOnly()}
+				onChange={onChange}
+				onChangeEnd={onChangeEnd}
+			/>
+		));
+		flush();
+		const track = getByTestId("track");
+		const thumb = getByTestId("thumb");
+		mockTrackSize(track);
+		fireEvent.pointerDown(track, { pointerId: 1, clientX: 60, clientY: 0 });
+		flush();
+		expect(onChange).toHaveBeenCalledExactlyOnceWith([60]);
+
+		setReadOnly(true);
+		flush();
+		fireEvent.pointerMove(track, { pointerId: 1, clientX: 70, clientY: 0 });
+		fireEvent.pointerUp(track, { pointerId: 1, clientX: 70, clientY: 0 });
+		flush();
+
+		expect(track.hasPointerCapture(1)).toBe(false);
+		expect(thumb).toHaveAttribute("aria-valuenow", "60");
+		expect(onChange).toHaveBeenCalledExactlyOnceWith([60]);
+		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([60]);
+
+		setReadOnly(false);
+		flush();
+		drag(thumb, 1, 10);
+
+		expect(thumb).toHaveAttribute("aria-valuenow", "70");
+		expect(onChangeEnd.mock.calls).toEqual([[[60]], [[70]]]);
 	});
 });
 

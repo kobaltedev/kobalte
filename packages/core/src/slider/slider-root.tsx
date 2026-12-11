@@ -193,6 +193,7 @@ export function SliderRoot<T extends ValidComponent = "div">(
 
 	const defaultFormatter = createNumberFormatter(() => ({ style: "decimal" }));
 	const { direction } = useLocale();
+	const isReadOnly = () => formControlContext.isReadOnly() ?? false;
 
 	const state = createSliderState({
 		value: () => mergedProps.value,
@@ -201,6 +202,7 @@ export function SliderRoot<T extends ValidComponent = "div">(
 		minValue: () => mergedProps.minValue!,
 		minStepsBetweenThumbs: () => mergedProps.minStepsBetweenThumbs!,
 		isDisabled: () => formControlContext.isDisabled() ?? false,
+		isReadOnly,
 		orientation: () => mergedProps.orientation!,
 		step: () => mergedProps.step!,
 		numberFormatter: defaultFormatter,
@@ -235,6 +237,8 @@ export function SliderRoot<T extends ValidComponent = "div">(
 
 	let currentPosition: number | null = null;
 	const onSlideStart = (index: number, value: number) => {
+		if (isReadOnly()) return;
+
 		state.setFocusedThumb(index);
 		state.setThumbDragging(index, true);
 		state.setThumbValue(index, value);
@@ -250,7 +254,7 @@ export function SliderRoot<T extends ValidComponent = "div">(
 	}) => {
 		const active = state.focusedThumb();
 
-		if (active === undefined) {
+		if (isReadOnly() || active === undefined) {
 			return;
 		}
 
@@ -316,7 +320,7 @@ export function SliderRoot<T extends ValidComponent = "div">(
 	};
 
 	const onStepKeyDown = (event: KeyboardEvent, index: number) => {
-		if (!formControlContext.isDisabled()) {
+		if (!formControlContext.isDisabled() && !isReadOnly()) {
 			switch (event.key) {
 				case "Left":
 				case "ArrowLeft":

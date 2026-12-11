@@ -29,6 +29,7 @@ import {
 import {
 	createFormControlField,
 	FORM_CONTROL_FIELD_PROP_NAMES,
+	useFormControlContext,
 } from "../form-control/index.ts";
 import {
 	type ElementOf,
@@ -66,6 +67,7 @@ export interface SliderThumbRenderProps
 	"aria-valuenow": number | undefined;
 	"aria-valuemax": number;
 	"aria-orientation": Orientation;
+	"aria-readonly": "true" | undefined;
 }
 
 export type SliderThumbProps<
@@ -80,6 +82,7 @@ export function SliderThumb<T extends ValidComponent = "span">(
 	});
 
 	const context = useSliderContext();
+	const formControlContext = useFormControlContext();
 
 	const mergedProps = merge(
 		{
@@ -159,6 +162,10 @@ export function SliderThumb<T extends ValidComponent = "span">(
 
 		e.preventDefault();
 		e.stopPropagation();
+		if (formControlContext.isReadOnly()) {
+			target.focus();
+			return;
+		}
 		target.setPointerCapture(e.pointerId);
 		target.focus();
 
@@ -245,6 +252,7 @@ export function SliderThumb<T extends ValidComponent = "span">(
 				aria-valuenow={value()}
 				aria-valuemax={context.maxValue()}
 				aria-orientation={context.state.orientation()}
+				aria-readonly={formControlContext.isReadOnly() ? "true" : undefined}
 				aria-label={fieldProps.ariaLabel()}
 				aria-labelledby={fieldProps.ariaLabelledBy()}
 				aria-describedby={fieldProps.ariaDescribedBy()}

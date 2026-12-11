@@ -69,6 +69,7 @@ interface StateOpts {
 	defaultValue: Accessor<number[] | undefined>;
 	orientation?: Accessor<"horizontal" | "vertical">;
 	isDisabled?: Accessor<boolean>;
+	isReadOnly?: Accessor<boolean>;
 	onChangeEnd?: (value: number[]) => void;
 	onChange?: (value: number[]) => void;
 	minValue?: Accessor<number>;
@@ -80,6 +81,7 @@ interface StateOpts {
 
 export function createSliderState(props: StateOpts): SliderState {
 	let dirty = false;
+	const isReadOnly = props.isReadOnly ?? (() => false);
 
 	const mergedProps: StateOpts = merge(
 		{
@@ -157,7 +159,8 @@ export function createSliderState(props: StateOpts): SliderState {
 	};
 
 	const updateValue = (index: number, value: number) => {
-		if (mergedProps.isDisabled!() || !isThumbEditable(index)) return;
+		if (mergedProps.isDisabled!() || isReadOnly() || !isThumbEditable(index))
+			return;
 
 		const snappedValue = snapValueToStep(
 			value,
@@ -184,7 +187,12 @@ export function createSliderState(props: StateOpts): SliderState {
 	};
 
 	const updateDragging = (index: number, dragging: boolean) => {
-		if (mergedProps.isDisabled!() || !isThumbEditable(index)) return;
+		if (
+			mergedProps.isDisabled!() ||
+			!isThumbEditable(index) ||
+			(dragging && isReadOnly())
+		)
+			return;
 
 		const wasDragging = isDragging()[index] ?? false;
 		// Read back the array being written: the signal still holds the
@@ -226,6 +234,9 @@ export function createSliderState(props: StateOpts): SliderState {
 	};
 
 	const snapThumbValue = (index: number, value: number) => {
+		if (isReadOnly()) return;
+
+		dirty = true;
 		const nextValue = values()[index] + value;
 		const nextValues = getNextSortedValues(values(), nextValue, index);
 		if (
@@ -247,12 +258,10 @@ export function createSliderState(props: StateOpts): SliderState {
 	};
 
 	const incrementThumb = (index: number, stepSize = 1) => {
-		dirty = true;
 		snapThumbValue(index, Math.max(stepSize, props.step!()));
 	};
 
 	const decrementThumb = (index: number, stepSize = 1) => {
-		dirty = true;
 		snapThumbValue(index, -Math.max(stepSize, props.step!()));
 	};
 
