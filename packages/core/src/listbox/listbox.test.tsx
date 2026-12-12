@@ -349,6 +349,30 @@ describe("Listbox", () => {
 			expect(onValueChangeSpy.mock.calls[0][0].has("3")).toBeTruthy();
 		});
 
+		it("does not scroll the page when selecting an option with the space key", async () => {
+			const { getByRole, getAllByRole } = render(() => (
+				<Listbox.Root
+					options={DATA_SOURCE}
+					selectionMode="single"
+					renderItem={(item) => (
+						<Listbox.Item item={item}>{item.rawValue.label}</Listbox.Item>
+					)}
+				/>
+			));
+
+			const listbox = getByRole("listbox");
+			const options = getAllByRole("option");
+
+			fireEvent.focusIn(listbox);
+			await Promise.resolve();
+
+			const spaceAllowedDefault = fireEvent.keyDown(options[2], { key: " " });
+			await Promise.resolve();
+
+			expect(spaceAllowedDefault).toBe(false);
+			expect(options[2]).toHaveAttribute("aria-selected", "true");
+		});
+
 		it("supports using pointer up to change option selection", async () => {
 			const onValueChangeSpy = vi.fn();
 
