@@ -1,6 +1,6 @@
 import { createPointerEvent } from "@kobalte/tests";
 import { fireEvent, render, screen } from "@solidjs/testing-library";
-import { flush } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { vi } from "vitest";
 
 import * as HoverCard from "./index.tsx";
@@ -185,5 +185,24 @@ describe("HoverCard", () => {
 
 		expect(onOpenChange).toHaveBeenCalledTimes(1);
 		expect(screen.getByTestId("content")).toBeVisible();
+	});
+
+	it("does not log STRICT_READ_UNTRACKED for a reactive placement", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const [placement] = createSignal<"top" | "bottom">("top");
+
+		render(() => (
+			<HoverCard.Root placement={placement()}>
+				<HoverCard.Trigger>trigger</HoverCard.Trigger>
+				<HoverCard.Content>content</HoverCard.Content>
+			</HoverCard.Root>
+		));
+
+		const strict = warn.mock.calls
+			.map((c) => c.join(" "))
+			.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+		expect(strict).toEqual([]);
+		warn.mockRestore();
 	});
 });
