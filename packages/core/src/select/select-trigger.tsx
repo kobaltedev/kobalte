@@ -254,7 +254,7 @@ export function SelectTrigger<T extends ValidComponent = "button">(
 				Omit<SelectTriggerRenderProps, keyof Button.ButtonRootRenderProps>
 			>
 		>
-			ref={[context.setTriggerRef, mergedProps.ref]}
+			ref={[context.setTriggerRef, untrack(() => mergedProps.ref)]}
 			id={fieldProps.id()}
 			disabled={isDisabled()}
 			aria-haspopup="listbox"
