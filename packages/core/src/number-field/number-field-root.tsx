@@ -349,15 +349,25 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 				return;
 			}
 
-			if (context.minValue())
-				rawValue = Math.max(rawValue, context.minValue()!);
-			if (context.maxValue())
-				rawValue = Math.min(rawValue, context.maxValue()!);
+			// A limit of 0 is a limit.
+			if (context.minValue() != null)
+				rawValue = Math.max(rawValue, context.minValue());
+			if (context.maxValue() != null)
+				rawValue = Math.min(rawValue, context.maxValue());
 
 			const formattedValue = context.formatNumber(rawValue);
 
+			// Rounding to the display can cross a limit: a max of 0.0199 shows as
+			// "0.02". Then the value stays the clamped number and only the text
+			// shows the rounding, as in Base UI; otherwise the text is the value.
+			const shown = numberParser().parse(formattedValue);
+			const crossesLimit =
+				(context.minValue() != null && shown < context.minValue()) ||
+				(context.maxValue() != null && shown > context.maxValue());
+			const nextValue = crossesLimit ? rawValue : formattedValue;
+
 			// biome-ignore lint/suspicious/noDoubleEquals: loose comparison
-			if (value() != formattedValue) setValue(formattedValue);
+			if (value() != nextValue) setValue(nextValue);
 			if (inputRef()) inputRef()!.value = formattedValue;
 
 			if (hiddenInputRef()) hiddenInputRef()!.value = String(rawValue);
@@ -407,6 +417,18 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 					max,
 					localStep,
 				);
+			}
+
+			// Like HTML `stepUp()`/`stepDown()`: from a value in range, a step never
+			// moves the other way, e.g. ArrowUp at a max that is off the step grid.
+			// A typed value outside the range is still brought back inside it.
+			const isInRange = !(rawValue < min) && !(rawValue > max);
+			if (
+				isInRange &&
+				((operation === "+" && newValue < rawValue) ||
+					(operation === "-" && newValue > rawValue))
+			) {
+				newValue = rawValue;
 			}
 
 			context.setValue(newValue);

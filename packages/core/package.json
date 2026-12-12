@@ -56,6 +56,7 @@
 		"dev": "vite serve dev --host",
 		"test": "vitest run",
 		"test:ssr": "vitest run --config vite.ssr.config.ts",
+		"test:oracle": "vitest run --config vitest.oracle.config.ts",
 		"test:all": "pnpm run test && pnpm run test:ssr",
 		"typecheck": "tsc --noEmit"
 	},

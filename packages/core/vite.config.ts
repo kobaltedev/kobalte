@@ -30,6 +30,9 @@ export default defineConfig({
 			// Use the workspace source of @kobalte/utils so tests run against the
 			// Solid 2.0-compatible version rather than the published npm dist.
 			"@kobalte/utils": path.resolve(__dirname, "../utils/src/index.ts"),
+			// Likewise the test helpers: a stale `dist` of @kobalte/tests once left
+			// `PointerEvent` undefined for later test files in the same worker.
+			"@kobalte/tests": path.resolve(__dirname, "../tests/src/index.ts"),
 		},
 		conditions: ["development", "browser"],
 		dedupe: ["solid-js"],

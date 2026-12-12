@@ -23,6 +23,12 @@ interface CreateTypeSelectProps {
 
 	/** Called when an item is focused by typing. */
 	onTypeSelect?: (key: string) => void;
+
+	/**
+	 * The key a search starts from. Defaults to the focused key; a closed Select
+	 * searches from its selected option, as it has no focused one.
+	 */
+	searchFromKey?: () => string | undefined;
 }
 
 /**
@@ -49,32 +55,42 @@ export function createTypeSelect(props: CreateTypeSelectProps) {
 			return;
 		}
 
-		// Do not propagate the Space bar event if it's meant to be part of the search.
-		// When we time out, the search term becomes empty, hence the check on length.
-		// Trimming is to account for the case of pressing the Space bar more than once,
-		// which should cycle through the selection/deselection of the focused item.
-		if (character === " " && search().trim().length > 0) {
+		// With no search in progress, the Space bar selects the focused item and is
+		// not part of a search, so the next letter starts a fresh one. During a
+		// search it is part of the text, so do not let it reach selection.
+		if (character === " ") {
+			if (search().trim().length === 0) {
+				return;
+			}
 			e.preventDefault();
 			e.stopPropagation();
 		}
 
-		let newSearch = setSearch((prev) => prev + character);
+		const newSearch = setSearch((prev) => prev + character);
 
-		// Use the delegate to find a key to focus.
-		// Prioritize items after the currently focused item, falling back to searching the whole list.
-		let key =
-			delegate.getKeyForSearch(newSearch, manager.focusedKey()) ??
-			delegate.getKeyForSearch(newSearch);
+		// Search from the focused item, wrapping to the top of the list. A first
+		// letter starts after the focused item, to move on to the next match; a
+		// longer search starts at it, so focus stays while it still matches.
+		const find = (text: string, includeFocused: boolean) => {
+			const focusedKey = props.searchFromKey
+				? props.searchFromKey()
+				: manager.focusedKey();
+			const fromKey =
+				focusedKey != null && includeFocused
+					? delegate.getKeyAbove?.(focusedKey)
+					: focusedKey;
+			return (
+				(fromKey != null
+					? delegate.getKeyForSearch!(text, fromKey)
+					: undefined) ?? delegate.getKeyForSearch!(text)
+			);
+		};
 
-		// If not key found, and the search is multiple iterations of the same letter (e.g "aaa"),
-		// then cycle through first-letter matches
-		if (key == null && isAllSameLetter(newSearch)) {
-			newSearch = newSearch[0];
-
-			key =
-				delegate.getKeyForSearch(newSearch, manager.focusedKey()) ??
-				delegate.getKeyForSearch(newSearch);
-		}
+		// One letter repeated (e.g "aaa") cycles through the first-letter
+		// matches, even past an option named "aardvark", as native browsers do.
+		const key = isAllSameLetter(newSearch)
+			? find(newSearch[0], false)
+			: find(newSearch, true);
 
 		if (key != null) {
 			manager.setFocusedKey(key);
@@ -90,11 +106,6 @@ export function createTypeSelect(props: CreateTypeSelectProps) {
 		typeSelectHandlers: {
 			onKeyDown,
 		},
-
-		/**
-		 * Whether a search is in progress, i.e. a Space pressed now is part of the search.
-		 */
-		isTypeAheadActive: () => search().trim().length > 0,
 	};
 }
 

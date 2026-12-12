@@ -94,10 +94,16 @@ export function SelectTrigger<T extends ValidComponent = "button">(
 
 	const { fieldProps } = createFormControlField(mergedProps);
 
+	// Typeahead on the closed trigger, as in React Aria, Radix, Zag, Base UI and
+	// native <select>: a match replaces the selection (never toggles it off),
+	// and a search starts from the selected option, so a repeated letter
+	// cycles. A multi-select has no trigger typeahead (React Aria, Zag, Base UI).
 	const { typeSelectHandlers } = createTypeSelect({
+		isDisabled: () => context.disallowTypeAhead() || context.isMultiple(),
 		keyboardDelegate: keyboardDelegate,
 		selectionManager: selectionManager,
-		onTypeSelect: (key) => selectionManager().select(key),
+		searchFromKey: () => selectionManager().firstSelectedKey(),
+		onTypeSelect: (key) => selectionManager().replaceSelection(key),
 	});
 
 	const ariaLabelledBy = () => {
@@ -151,8 +157,17 @@ export function SelectTrigger<T extends ValidComponent = "button">(
 		callHandler(e, typeSelectHandlers.onKeyDown);
 
 		switch (e.key) {
-			case "Enter":
 			case " ":
+				// A Space typed during a search is part of it: typeahead has
+				// already handled it and prevented its default.
+				if (e.defaultPrevented) {
+					break;
+				}
+				e.stopPropagation();
+				e.preventDefault();
+				context.toggle("first");
+				break;
+			case "Enter":
 			case "ArrowDown":
 				e.stopPropagation();
 				e.preventDefault();
