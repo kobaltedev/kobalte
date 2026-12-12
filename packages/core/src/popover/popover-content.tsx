@@ -142,14 +142,28 @@ export function PopoverContent<T extends ValidComponent = "div">(
 	let hasInteractedOutside = false;
 	let hasPointerDownOutside = false;
 
+	// Plain signal updated by DismissableLayer whenever a child layer registers/unregisters.
+	// Included in createInertOthers targets so portalled child overlays are not inerted. (#766)
+	const [nestedLayers, setNestedLayers] = createSignal<Element[]>([]);
+
 	const onCloseAutoFocus = (e: Event) => {
 		mergedProps.onCloseAutoFocus?.(e);
 
 		if (context.isModal()) {
-			e.preventDefault();
-
-			if (!isRightClickOutside) {
-				context.triggerRef()?.focus({ preventScroll: true });
+			if (isRightClickOutside) {
+				// Right-click outside: suppress autofocus to keep focus where it is.
+				// Previously modal mode prevented autofocus unconditionally; preserve
+				// that behaviour so a right-click does not move focus to the trigger.
+				e.preventDefault();
+			} else {
+				// Only take over focus-restore when a trigger exists. When there is no
+				// trigger, leave the event un-prevented so createFocusTrap falls back
+				// to the element that was focused before opening. (#768)
+				const trigger = context.triggerRef();
+				if (trigger) {
+					e.preventDefault();
+					trigger.focus({ preventScroll: true });
+				}
 			}
 		} else {
 			if (!e.defaultPrevented) {
@@ -217,10 +231,17 @@ export function PopoverContent<T extends ValidComponent = "div">(
 		}
 	};
 
-	// aria-hide everything except the content (better supported equivalent to setting aria-modal)
-	createInertOthers(ref, () => context.isOpen() && context.isModal(), {
-		ignoreSelector: "[data-kb-top-layer], [data-live-announcer]",
-	});
+	// Inert everything outside the content (better supported equivalent to setting aria-modal).
+	// Also include nested portalled layers (e.g. Select.Content inside this popover)
+	// so they are not incorrectly inerted by createInertOthers. See: #766
+	createInertOthers(
+		() => {
+			const el = ref();
+			return el ? [el, ...(nestedLayers() as HTMLElement[])] : [];
+		},
+		() => context.isOpen() && context.isModal(),
+		{ ignoreSelector: "[data-kb-top-layer], [data-live-announcer]" },
+	);
 
 	createPreventScroll({
 		element: ref,
@@ -300,6 +321,7 @@ export function PopoverContent<T extends ValidComponent = "div">(
 					tabindex={-1}
 					disableOutsidePointerEvents={context.isOpen() && context.isModal()}
 					excludedElements={[context.triggerRef]}
+					_nestedLayersSetter={setNestedLayers}
 					style={combineStyle(
 						{
 							"--kb-popover-content-transform-origin":

@@ -78,6 +78,13 @@ export interface DismissableLayerOptions {
 
 	/** Whether to ignore the "top most layer" check on interact outside. */
 	bypassTopMostLayerCheck?: boolean;
+
+	/**
+	 * Called with the current nested layers whenever a child DismissableLayer
+	 * registers or unregisters. Use to include portalled child overlays in
+	 * `createInertOthers` targets. Internal use only.
+	 */
+	_nestedLayersSetter?: (layers: Element[]) => void;
 }
 
 export interface DismissableLayerCommonProps<
@@ -113,17 +120,29 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 		"onInteractOutside",
 		"onDismiss",
 		"bypassTopMostLayerCheck",
+		"_nestedLayersSetter",
 	);
 	const isPointerBlocking = createMemo(() => props.disableOutsidePointerEvents);
-	const nestedLayers = new Set<Element>([]);
+	const [nestedLayersSignal, setNestedLayersSignal] = createSignal<Element[]>(
+		[],
+	);
+
+	// Sync nested layers to the parent content component's signal so it can
+	// include portalled child overlays in createInertOthers targets. (#766)
+	createEffect(
+		() => ({ layers: nestedLayersSignal(), setter: props._nestedLayersSetter }),
+		({ layers, setter }) => {
+			setter?.(layers);
+		},
+	);
 
 	const registerNestedLayer = (element: Element) => {
-		nestedLayers.add(element);
+		setNestedLayersSignal((prev) => [...prev, element]);
 
 		const parentUnregister = parentContext?.registerNestedLayer(element);
 
 		return () => {
-			nestedLayers.delete(element);
+			setNestedLayersSignal((prev) => prev.filter((e) => e !== element));
 			parentUnregister?.();
 		};
 	};
@@ -136,7 +155,7 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 
 			return (
 				props.excludedElements?.some((node) => node()?.contains(element)) ||
-				[...nestedLayers].some((layer) => layer.contains(element))
+				nestedLayersSignal().some((layer) => layer.contains(element))
 			);
 		});
 	};
