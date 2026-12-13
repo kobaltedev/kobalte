@@ -677,6 +677,30 @@ describe("TextField", () => {
 		warn.mockRestore();
 	});
 
+	it("does not log STRICT_READ_UNTRACKED when props are spread from a function", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		const { getByTestId } = render(() => (
+			<TextField.Root>
+				<TextField.Input data-testid="input" {...extra} />
+				<TextField.TextArea data-testid="textarea" {...extra} />
+			</TextField.Root>
+		));
+
+		flush();
+
+		expect(getByTestId("input").hasAttribute("data-extra")).toBe(true);
+		expect(getByTestId("textarea").hasAttribute("data-extra")).toBe(true);
+
+		const strict = warn.mock.calls
+			.map((c) => c.join(" "))
+			.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+		expect(strict).toEqual([]);
+		warn.mockRestore();
+	});
+
 	it("falls back to default ids when 'id' is undefined", () => {
 		const { getByTestId, getByRole, getByText } = render(() => (
 			<TextField.Root
