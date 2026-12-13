@@ -49,7 +49,6 @@ export function DatePickerHiddenInput(props: DatePickerHiddenInputProps) {
 	};
 
 	return (
-		// biome-ignore lint/a11y/noAriaHiddenOnFocusable: it is not focusable.
 		<input
 			type="text"
 			tabindex={-1}

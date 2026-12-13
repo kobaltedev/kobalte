@@ -3,9 +3,7 @@ import type { Direction } from "../i18n/index.tsx";
 export type BasePlacement = "top" | "bottom" | "left" | "right";
 
 export type Placement =
-	| BasePlacement
-	| `${BasePlacement}-start`
-	| `${BasePlacement}-end`;
+	BasePlacement | `${BasePlacement}-start` | `${BasePlacement}-end`;
 
 export type AnchorRect = {
 	x?: number;

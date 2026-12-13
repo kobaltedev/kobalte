@@ -10,7 +10,6 @@ export function TimeFieldHiddenInput(props: TimeFieldHiddenInputProps) {
 	const context = useTimeFieldContext();
 
 	return (
-		// biome-ignore lint/a11y/noAriaHiddenOnFocusable: it is not focusable.
 		<input
 			type="text"
 			tabindex={-1}

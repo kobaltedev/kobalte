@@ -73,10 +73,7 @@ export type HandleCallbacks = {
 };
 
 export type HoverState =
-	| "handle"
-	| "startIntersection"
-	| "endIntersection"
-	| null;
+	"handle" | "startIntersection" | "endIntersection" | null;
 export type CursorStyle = "horizontal" | "vertical" | "both" | null;
 
 const PRECISION = 6;

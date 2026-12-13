@@ -20,9 +20,7 @@ import {
  * nearest `PopperBoundaryProvider`.
  */
 export type PopperBoundary =
-	| Boundary
-	| null
-	| (() => Boundary | null | undefined);
+	Boundary | null | (() => Boundary | null | undefined);
 
 export interface PopperBoundaryContextValue {
 	boundary: Accessor<PopperBoundary | undefined>;

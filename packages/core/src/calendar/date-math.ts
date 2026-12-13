@@ -18,12 +18,7 @@ export interface DateDuration {
 }
 
 export type CycleField =
-	| "year"
-	| "month"
-	| "day"
-	| "hour"
-	| "minute"
-	| "second";
+	"year" | "month" | "day" | "hour" | "minute" | "second";
 
 export interface FieldBounds {
 	value: number;
