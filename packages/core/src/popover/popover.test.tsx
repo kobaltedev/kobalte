@@ -1,8 +1,10 @@
 import { installAnimationsMock } from "@kobalte/tests";
-import { fireEvent, render, screen } from "@solidjs/testing-library";
+import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
+import { Portal } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
 import { vi } from "vitest";
 
+import { DismissableLayer } from "../dismissable-layer/index.ts";
 import * as Popover from ".";
 
 const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
@@ -303,6 +305,86 @@ describe("Popover", () => {
 			expect(screen.queryByTestId("content")).not.toBeInTheDocument();
 			// Focus must NOT jump to the trigger - right-click should not cause focus movement.
 			expect(trigger).not.toHaveFocus();
+		});
+	});
+
+	describe("modal popover without a trigger", () => {
+		it("restores focus to the previously focused element (#768)", async () => {
+			// createFocusTrap restores focus after a double rAF, which jsdom only
+			// runs when rAF is faked.
+			vi.useFakeTimers({ toFake: ["requestAnimationFrame"] });
+
+			try {
+				const [open, setOpen] = createSignal(false);
+
+				const { getByTestId } = render(() => (
+					<div>
+						<button
+							data-testid="opener"
+							type="button"
+							onClick={() => setOpen(true)}
+						>
+							open
+						</button>
+						<Popover.Root open={open()} onOpenChange={setOpen} modal>
+							<Popover.Anchor>anchor</Popover.Anchor>
+							<Popover.Portal>
+								<Popover.Content data-testid="content">
+									<button type="button">inside</button>
+								</Popover.Content>
+							</Popover.Portal>
+						</Popover.Root>
+					</div>
+				));
+
+				const opener = getByTestId("opener");
+				opener.focus();
+				fireEvent.click(opener);
+				await waitFor(() => expect(screen.getByTestId("content")).toBeTruthy());
+				await vi.runAllTimersAsync();
+				expect(document.activeElement).not.toBe(opener);
+
+				fireEvent.keyDown(document.activeElement ?? document.body, {
+					key: "Escape",
+				});
+				await waitFor(() => expect(screen.queryByTestId("content")).toBeNull());
+				await vi.runAllTimersAsync();
+
+				expect(document.activeElement).toBe(opener);
+			} finally {
+				vi.useRealTimers();
+			}
+		});
+	});
+
+	describe("modal popover with a portalled child layer", () => {
+		it("does not make the child layer aria-hidden (#766)", async () => {
+			const [childOpen, setChildOpen] = createSignal(false);
+
+			render(() => (
+				<Popover.Root open modal>
+					<Popover.Trigger>trigger</Popover.Trigger>
+					<Popover.Portal>
+						<Popover.Content>
+							<Portal>
+								{childOpen() && <DismissableLayer data-testid="child" />}
+							</Portal>
+						</Popover.Content>
+					</Popover.Portal>
+				</Popover.Root>
+			));
+
+			setChildOpen(true);
+			flush();
+
+			// Let the inert sweep run before asserting: `waitFor` would pass on its
+			// first check, before the sweep had hidden anything.
+			await wait(50);
+			flush();
+
+			const child = screen.getByTestId("child");
+			expect(child.closest('[aria-hidden="true"]')).toBeNull();
+			expect(child.closest("[inert]")).toBeNull();
 		});
 	});
 });

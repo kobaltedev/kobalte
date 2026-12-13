@@ -362,9 +362,9 @@ describe("Dialog", () => {
 
 	describe("#766 - portalled child overlay inside modal dialog is not aria-hidden", () => {
 		it("portalled child layer rendered via Portal is not aria-hidden by the modal dialog", async () => {
-			// The bug: createHideOutside only included Dialog.Content in its targets.
-			// A DismissableLayer rendered via Portal (outside the dialog's DOM subtree)
-			// was incorrectly hidden by ariaHideOutside.
+			// The bug: createInertOthers only had Dialog.Content as its target, so a
+			// DismissableLayer rendered via Portal (outside the dialog's DOM subtree)
+			// was made inert and aria-hidden along with the rest of the page.
 			const [nestedOpen, setNestedOpen] = createSignal(false);
 
 			const { getByRole } = render(() => (
@@ -376,7 +376,7 @@ describe("Dialog", () => {
 						</button>
 						{/*
 						 * Portal renders outside the dialog's DOM subtree (into document.body).
-						 * Without the fix, ariaHideOutside would set aria-hidden="true" on it
+						 * Without the fix, createInertOthers would set aria-hidden="true" on it
 						 * because it is a sibling of the render root, not inside the target.
 						 */}
 						<Portal>
