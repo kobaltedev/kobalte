@@ -1,4 +1,6 @@
 import { render } from "@solidjs/testing-library";
+import { flush } from "solid-js";
+import { vi } from "vitest";
 
 import * as Statistic from ".";
 
@@ -141,5 +143,36 @@ describe("Statistic", () => {
 
 			expect(container).toHaveTextContent("unchanged");
 		});
+	});
+});
+
+describe("Statistic strict reads", () => {
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<Statistic.Root {...extra}>
+					<Statistic.Label {...extra}>Web traffic</Statistic.Label>
+					<Statistic.Value value={1200} {...extra} />
+					<Statistic.Trend value={0.05} {...extra} />
+					<Statistic.Description {...extra}>
+						vs. last 24 hours
+					</Statistic.Description>
+				</Statistic.Root>
+			));
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(5);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
 	});
 });

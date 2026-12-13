@@ -194,7 +194,7 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 				event.preventDefault();
 			}
 		},
-		onFinalFocus: mergedProps.onCloseAutoFocus,
+		onFinalFocus: (event) => mergedProps.onCloseAutoFocus?.(event),
 	});
 
 	const onKeyDown: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent> = (e) => {
@@ -331,20 +331,20 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 				return context.triggerId();
 			},
 			onKeyDown: composeEventHandlers([
-				mergedProps.onKeyDown,
+				(e) => callHandler(e, mergedProps.onKeyDown),
 				selectableList.onKeyDown,
 				onKeyDown,
 			]),
 			onMouseDown: composeEventHandlers([
-				mergedProps.onMouseDown,
+				(e) => callHandler(e, mergedProps.onMouseDown),
 				selectableList.onMouseDown,
 			]),
 			onFocusIn: composeEventHandlers([
-				mergedProps.onFocusIn,
+				(e) => callHandler(e, mergedProps.onFocusIn),
 				selectableList.onFocusIn,
 			]),
 			onFocusOut: composeEventHandlers([
-				mergedProps.onFocusOut,
+				(e) => callHandler(e, mergedProps.onFocusOut),
 				selectableList.onFocusOut,
 			]),
 			onPointerEnter,

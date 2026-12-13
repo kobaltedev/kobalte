@@ -7,6 +7,8 @@
  */
 
 import { render } from "@solidjs/testing-library";
+import { flush } from "solid-js";
+import { vi } from "vitest";
 
 import * as Image from ".";
 
@@ -110,5 +112,59 @@ describe.skipIf(process.env.GITHUB_ACTIONS)("Image", () => {
 			fallback = await findByText(FALLBACK_TEXT);
 			expect(fallback).toBeInTheDocument();
 		});
+	});
+});
+
+describe("Image strict reads", () => {
+	const originalGlobalImage = window.Image;
+
+	beforeAll(() => {
+		(window.Image as any) = class MockImage {
+			onload: () => void = () => {};
+			crossOrigin: string | null = null;
+			referrerPolicy = "";
+
+			set src(_value: string) {
+				queueMicrotask(() => this.onload());
+			}
+		};
+	});
+
+	afterAll(() => {
+		window.Image = originalGlobalImage;
+	});
+
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<Image.Root onLoadingStatusChange={() => {}} {...extra}>
+					<Image.Fallback {...extra}>{FALLBACK_TEXT}</Image.Fallback>
+					<Image.Img src="/test.jpg" alt={IMAGE_ALT_TEXT} {...extra} />
+				</Image.Root>
+			));
+			flush();
+
+			// Root and Fallback while loading.
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(2);
+			expect(container.querySelector("img")).toBeNull();
+
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			flush();
+
+			// Root and Img once loaded.
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(2);
+			expect(container.querySelector("img")).toHaveAttribute("data-extra");
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
 	});
 });

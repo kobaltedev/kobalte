@@ -9,12 +9,47 @@
 import { installAnimationsMock } from "@kobalte/tests";
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { Portal } from "@solidjs/web";
-import { createSignal } from "solid-js";
+import { createSignal, flush } from "solid-js";
+import { vi } from "vitest";
 
 import { DismissableLayer } from "../dismissable-layer/index.ts";
 import * as Dialog from ".";
 
 describe("Dialog", () => {
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+		try {
+			const extra = () => ({ "data-extra": "" });
+
+			const { baseElement: container } = render(() => (
+				<Dialog.Root defaultOpen {...extra}>
+					<Dialog.Trigger {...extra}>trigger</Dialog.Trigger>
+					<Dialog.Portal {...extra}>
+						<Dialog.Overlay {...extra} />
+						<Dialog.Content {...extra}>
+							<Dialog.Title {...extra}>title</Dialog.Title>
+							<Dialog.Description {...extra}>description</Dialog.Description>
+							<Dialog.CloseButton {...extra}>close</Dialog.CloseButton>
+						</Dialog.Content>
+					</Dialog.Portal>
+				</Dialog.Root>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(6);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
 	it("should be labelled by its dialog title", () => {
 		const { getByRole, getByTestId } = render(() => (
 			<Dialog.Root open>

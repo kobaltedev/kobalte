@@ -1,6 +1,6 @@
 import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { merge, omit } from "solid-js";
+import { merge, omit, untrack } from "solid-js";
 import { useFormControlContext } from "../form-control/index.ts";
 import {
 	type ElementOf,
@@ -30,7 +30,7 @@ export function RatingControl<T extends ValidComponent = "div">(
 	const formControlContext = useFormControlContext();
 	const context = useRatingContext();
 
-	const defaultId = `${formControlContext.generateId("control")}`;
+	const defaultId = untrack(() => formControlContext.generateId("control"));
 
 	const mergedProps = merge(
 		{

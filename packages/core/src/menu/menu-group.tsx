@@ -7,7 +7,7 @@
  */
 
 import type { ValidComponent } from "@solidjs/web";
-import { createSignal, createUniqueId, merge } from "solid-js";
+import { createSignal, createUniqueId, merge, untrack } from "solid-js";
 
 import {
 	type ElementOf,
@@ -56,7 +56,8 @@ export function MenuGroup<T extends ValidComponent = "div">(
 	});
 
 	const context: MenuGroupContextValue = {
-		generateId: (suffix: string) => `${mergedProps.id}-${suffix}`,
+		generateId: (suffix: string) =>
+			`${untrack(() => mergedProps.id)}-${suffix}`,
 		registerLabelId: createRegisterId(setLabelId),
 	};
 

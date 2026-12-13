@@ -402,7 +402,8 @@ export function TooltipRoot(props: TooltipRootProps) {
 		openTooltip,
 		hideTooltip,
 		cancelOpening,
-		generateId: (suffix: string) => `${mergedProps.id}-${suffix}`,
+		generateId: (suffix: string) =>
+			`${untrack(() => mergedProps.id)}-${suffix}`,
 		registerContentId: createRegisterId(setContentId),
 		isTargetOnTooltip,
 		setTriggerRef,

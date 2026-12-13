@@ -423,6 +423,76 @@ describe("DropdownMenu", () => {
 		expect(strict).toEqual([]);
 		warn.mockRestore();
 	});
+
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			render(() => (
+				<DropdownMenu.Root defaultOpen {...extra}>
+					<DropdownMenu.Trigger {...extra}>
+						Open
+						<DropdownMenu.Icon {...extra} />
+					</DropdownMenu.Trigger>
+					<DropdownMenu.Portal {...extra}>
+						<DropdownMenu.Content {...extra}>
+							<DropdownMenu.Arrow {...extra} />
+							<DropdownMenu.Group {...extra}>
+								<DropdownMenu.GroupLabel {...extra}>
+									Group
+								</DropdownMenu.GroupLabel>
+								<DropdownMenu.Item {...extra}>
+									<DropdownMenu.ItemLabel {...extra}>
+										Item
+									</DropdownMenu.ItemLabel>
+									<DropdownMenu.ItemDescription {...extra}>
+										Description
+									</DropdownMenu.ItemDescription>
+								</DropdownMenu.Item>
+							</DropdownMenu.Group>
+							<DropdownMenu.Separator {...extra} />
+							<DropdownMenu.CheckboxItem defaultChecked {...extra}>
+								<DropdownMenu.ItemIndicator {...extra} />
+								Checkbox
+							</DropdownMenu.CheckboxItem>
+							<DropdownMenu.RadioGroup defaultValue="a" {...extra}>
+								<DropdownMenu.RadioItem value="a" {...extra}>
+									<DropdownMenu.ItemIndicator {...extra} />A
+								</DropdownMenu.RadioItem>
+							</DropdownMenu.RadioGroup>
+							<DropdownMenu.Sub {...extra}>
+								<DropdownMenu.SubTrigger {...extra}>
+									More
+								</DropdownMenu.SubTrigger>
+								<DropdownMenu.Portal {...extra}>
+									<DropdownMenu.SubContent {...extra}>
+										<DropdownMenu.Item {...extra}>Sub item</DropdownMenu.Item>
+									</DropdownMenu.SubContent>
+								</DropdownMenu.Portal>
+							</DropdownMenu.Sub>
+						</DropdownMenu.Content>
+					</DropdownMenu.Portal>
+				</DropdownMenu.Root>
+			));
+
+			await flush();
+
+			// Open the submenu so SubContent and its item mount too.
+			fireEvent.keyDown(screen.getByText("More"), { key: "ArrowRight" });
+			await flush();
+
+			expect(document.body.querySelectorAll("[data-extra]")).toHaveLength(18);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
 });
 
 describe("DropdownMenu exit animation", () => {

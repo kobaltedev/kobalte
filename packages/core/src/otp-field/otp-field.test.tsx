@@ -1,5 +1,6 @@
 import { render, screen } from "@solidjs/testing-library";
 
+import { flush } from "solid-js";
 import { vi } from "vitest";
 
 import * as OTPField from ".";
@@ -67,5 +68,33 @@ describe("OTPField", () => {
 		expect(input.id).toBe("custom-input");
 		expect(label.getAttribute("for")).toBe("custom-input");
 		expect(input.getAttribute("aria-labelledby")).toBe(label.id);
+	});
+
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<OTPField.Root maxLength={6} validationState="invalid" {...extra}>
+					<OTPField.Label {...extra}>Code</OTPField.Label>
+					<OTPField.Input {...extra} />
+					<OTPField.Description {...extra}>Description</OTPField.Description>
+					<OTPField.ErrorMessage {...extra}>Error</OTPField.ErrorMessage>
+				</OTPField.Root>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(5);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
 	});
 });

@@ -402,7 +402,7 @@ export function ColorPickerRoot<T extends ValidComponent = "div">(
 		isEyeDropperSupported,
 		openEyeDropper,
 		translations,
-		generateId: (part) => `${id()}-${part}`,
+		generateId: (part) => `${untrack(id)}-${part}`,
 	};
 
 	const inheritedFormState: InheritedFormStateValue = {

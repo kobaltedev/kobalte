@@ -12,6 +12,7 @@ import {
 	createUniqueId,
 	merge,
 	omit,
+	untrack,
 } from "solid-js";
 import { createColorPickerBinding } from "../color-picker/create-color-picker-binding.ts";
 import * as NumberField from "../number-field/index.tsx";
@@ -127,42 +128,46 @@ export function ColorChannelFieldRoot<T extends ValidComponent = "div">(
 		return Math.round(value * 10 ** digits) / 10 ** digits;
 	};
 
-	const onRawValueChange = (value: number) => {
-		if (binding.bound()) {
-			// NumberField reports its raw value from an effect, including on
-			// mount. Don't write an unchanged channel (or a cleared field) back to
-			// the picker: that would fire onChange and convert its color space.
+	// NumberField calls this from an effect callback, which is untracked by
+	// design. Read the color state untracked so those reads don't warn.
+	const onRawValueChange = (value: number) =>
+		untrack(() => {
+			if (binding.bound()) {
+				// NumberField reports its raw value from an effect, including on
+				// mount. Don't write an unchanged channel (or a cleared field) back to
+				// the picker: that would fire onChange and convert its color space.
+				if (Number.isNaN(value)) {
+					return;
+				}
+
+				const next = roundChannelValue(
+					clamp(value * multiplier(), range().minValue, range().maxValue),
+				);
+				const current = color()!.getChannelValue(mergedProps.channel);
+
+				if (next === current || next === roundChannelValue(current)) {
+					return;
+				}
+			}
+
 			if (Number.isNaN(value)) {
+				setValue(color()!.withChannelValue(mergedProps.channel, Number.NaN));
 				return;
 			}
 
-			const next = roundChannelValue(
-				clamp(value * multiplier(), range().minValue, range().maxValue),
+			const clampedValue = clamp(
+				value * multiplier(),
+				range().minValue,
+				range().maxValue,
 			);
-			const current = color()!.getChannelValue(mergedProps.channel);
 
-			if (next === current || next === roundChannelValue(current)) {
-				return;
-			}
-		}
+			const digits = formatOptions().maximumFractionDigits ?? 0;
 
-		if (Number.isNaN(value)) {
-			setValue(color()!.withChannelValue(mergedProps.channel, Number.NaN));
-			return;
-		}
+			const roundedValue =
+				Math.round(clampedValue * 10 ** digits) / 10 ** digits;
 
-		const clampedValue = clamp(
-			value * multiplier(),
-			range().minValue,
-			range().maxValue,
-		);
-
-		const digits = formatOptions().maximumFractionDigits ?? 0;
-
-		const roundedValue = Math.round(clampedValue * 10 ** digits) / 10 ** digits;
-
-		setValue(color()!.withChannelValue(mergedProps.channel, roundedValue));
-	};
+			setValue(color()!.withChannelValue(mergedProps.channel, roundedValue));
+		});
 
 	// Commit to the picker when focus leaves the field, if the color changed.
 	const onFocusOut = (e: FocusEvent) => {

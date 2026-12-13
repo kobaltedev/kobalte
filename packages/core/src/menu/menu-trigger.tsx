@@ -106,7 +106,7 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 	if (optionalMenubarContext !== undefined) {
 		key = () => rootContext.value() ?? mergedProps.id!;
 		if (untrack(() => optionalMenubarContext.lastValue()) === undefined)
-			optionalMenubarContext.setLastValue(key);
+			optionalMenubarContext.setLastValue(untrack(key));
 	}
 
 	const tagName = createTagName(

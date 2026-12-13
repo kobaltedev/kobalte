@@ -131,7 +131,7 @@ export function NavigationMenuRoot<T extends ValidComponent = "ul">(
 	const [autoFocusMenu, setAutoFocusMenu] = createControllableSignal({
 		value: () => mergedProps.autoFocusMenu,
 		defaultValue: () => false,
-		onChange: mergedProps.onAutoFocusMenuChange,
+		onChange: (value) => mergedProps.onAutoFocusMenuChange?.(value),
 	});
 
 	const [viewportRef, setViewportRef] = createSignal<HTMLElement>();

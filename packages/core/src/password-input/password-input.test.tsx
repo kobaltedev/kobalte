@@ -355,4 +355,62 @@ describe("PasswordInput", () => {
 
 		expect(getByTestId("input")).toHaveAttribute("aria-invalid", "true");
 	});
+
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<PasswordInput.Root validationState="invalid" {...extra}>
+					<PasswordInput.Label {...extra}>Password</PasswordInput.Label>
+					<PasswordInput.Input {...extra} />
+					<PasswordInput.VisibilityTrigger {...extra}>
+						<PasswordInput.Indicator {...extra} />
+					</PasswordInput.VisibilityTrigger>
+					<PasswordInput.Description {...extra}>
+						Description
+					</PasswordInput.Description>
+					<PasswordInput.ErrorMessage {...extra}>
+						Error
+					</PasswordInput.ErrorMessage>
+				</PasswordInput.Root>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(7);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
+	it("points aria-controls at the root id when no Input is mounted, and follows it", () => {
+		const [id, setId] = createSignal("first");
+
+		const { getByTestId } = render(() => (
+			<PasswordInput.Root id={id()}>
+				<PasswordInput.VisibilityTrigger data-testid="trigger" />
+			</PasswordInput.Root>
+		));
+
+		expect(getByTestId("trigger")).toHaveAttribute(
+			"aria-controls",
+			"first-input",
+		);
+
+		setId("second");
+		flush();
+
+		expect(getByTestId("trigger")).toHaveAttribute(
+			"aria-controls",
+			"second-input",
+		);
+	});
 });

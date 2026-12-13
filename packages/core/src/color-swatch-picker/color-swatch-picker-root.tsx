@@ -276,7 +276,7 @@ export function ColorSwatchPickerRoot<T extends ValidComponent = "div">(
 		layout,
 		isDisabled,
 		isReadOnly,
-		generateId: (part) => `${id()}-${part}`,
+		generateId: (part) => `${untrack(id)}-${part}`,
 		colorKey,
 		valueKey,
 	};

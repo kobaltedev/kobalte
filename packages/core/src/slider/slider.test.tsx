@@ -371,3 +371,38 @@ describe("Slider reactivity diagnostics", () => {
 		}
 	});
 });
+
+describe("Slider strict reads", () => {
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<Slider.Root defaultValue={[50]} validationState="invalid" {...extra}>
+					<Slider.Label {...extra}>Label</Slider.Label>
+					<Slider.ValueLabel {...extra} />
+					<Slider.Track {...extra}>
+						<Slider.Fill {...extra} />
+						<Slider.Thumb {...extra}>
+							<Slider.Input {...extra} />
+						</Slider.Thumb>
+					</Slider.Track>
+					<Slider.Description {...extra}>Description</Slider.Description>
+					<Slider.ErrorMessage {...extra}>Error</Slider.ErrorMessage>
+				</Slider.Root>
+			));
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(9);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});

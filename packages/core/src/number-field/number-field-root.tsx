@@ -335,7 +335,8 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 		value,
 		setValue,
 		rawValue: () => parseRawValue(value()),
-		generateId: (suffix: string) => `${access(formControlProps.id)}-${suffix}`,
+		generateId: (suffix: string) =>
+			`${untrack(() => access(formControlProps.id))}-${suffix}`,
 		formatNumber,
 		displayValue,
 		format: (nextRawValue?: number) => {
@@ -435,7 +436,7 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 		},
 		(rawValue) => {
 			if (rawValue === undefined) return;
-			mergedProps.onRawValueChange?.(rawValue);
+			untrack(() => mergedProps.onRawValueChange)?.(rawValue);
 		},
 	);
 

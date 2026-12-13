@@ -272,7 +272,7 @@ export function ListboxRoot<
 
 	const context: ListboxContextValue = {
 		listState,
-		generateId: (suffix: string) => `${others.id}-${suffix}`,
+		generateId: (suffix: string) => `${untrack(() => others.id)}-${suffix}`,
 		shouldUseVirtualFocus: () => mergedProps.shouldUseVirtualFocus,
 		shouldSelectOnPressUp: () => mergedProps.shouldSelectOnPressUp,
 		shouldFocusOnHover: () => mergedProps.shouldFocusOnHover,

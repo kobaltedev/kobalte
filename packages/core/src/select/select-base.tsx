@@ -232,7 +232,7 @@ export function SelectBase<
 			id: defaultId,
 			selectionMode: "single",
 			disallowEmptySelection: false,
-			closeOnSelection: props.selectionMode === "single",
+			closeOnSelection: untrack(() => props.selectionMode === "single"),
 			allowDuplicateSelectionEvents: true,
 			gutter: 8,
 			sameWidth: true,
@@ -617,7 +617,8 @@ export function SelectBase<
 		renderItem,
 		renderSection,
 		removeOptionFromSelection,
-		generateId: (suffix: string) => `${access(formControlProps.id)}-${suffix}`,
+		generateId: (suffix: string) =>
+			`${untrack(() => access(formControlProps.id))}-${suffix}`,
 		registerTriggerId: createRegisterId(setTriggerId),
 		registerValueId: createRegisterId(setValueId),
 		registerListboxId: createRegisterId(setListboxId),

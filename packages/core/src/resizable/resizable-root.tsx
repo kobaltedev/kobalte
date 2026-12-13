@@ -151,7 +151,7 @@ export function ResizableRoot<T extends ValidComponent = "div">(
 	const [sizes, setSizes] = createControllableSignal<number[]>({
 		value: () => p.sizes,
 		defaultValue: () => [],
-		onChange: p.onSizesChange,
+		onChange: (sizes: number[]) => p.onSizesChange?.(sizes),
 	}) as unknown as [import("solid-js").Accessor<number[]>, Setter<number[]>];
 
 	const [ref, setRef] = createSignal<HTMLElement | null>(null);

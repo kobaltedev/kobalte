@@ -107,7 +107,7 @@ export function PaginationRoot<T extends ValidComponent = "nav">(
 
 	const state = createControllableSignal({
 		defaultValue: () => mergedProps.defaultPage ?? 1,
-		onChange: mergedProps.onPageChange,
+		onChange: (page: number) => mergedProps.onPageChange?.(page),
 		value: () => mergedProps.page,
 	});
 
@@ -119,7 +119,7 @@ export function PaginationRoot<T extends ValidComponent = "nav">(
 		fixedItems: () => mergedProps.fixedItems ?? false,
 		isDisabled: () => mergedProps.disabled ?? false,
 		renderItem: (page) => mergedProps.itemComponent({ page }),
-		renderEllipsis: mergedProps.ellipsisComponent,
+		renderEllipsis: () => mergedProps.ellipsisComponent(),
 		page: () => Math.min(state[0]() ?? 1, mergedProps.count),
 		setPage: state[1] as Setter<number>,
 	};

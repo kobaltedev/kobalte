@@ -14,7 +14,7 @@ export const SegmentedControlRoot = <T extends ValidComponent = "div">(
 ) => {
 	const mergedProps = merge(
 		{
-			defaultValue: props.value,
+			defaultValue: untrack(() => props.value),
 			orientation: "horizontal",
 		},
 		props,

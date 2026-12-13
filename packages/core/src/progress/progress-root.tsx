@@ -16,6 +16,7 @@ import {
 	createUniqueId,
 	merge,
 	omit,
+	untrack,
 } from "solid-js";
 
 import { createNumberFormatter } from "../i18n/index.tsx";
@@ -140,7 +141,7 @@ export function ProgressRoot<T extends ValidComponent = "div">(
 		valueLabel,
 		labelId,
 		progressFillWidth,
-		generateId: (suffix: string) => `${others.id}-${suffix}`,
+		generateId: (suffix: string) => `${untrack(() => others.id)}-${suffix}`,
 		registerLabelId: createRegisterId(setLabelId),
 	};
 

@@ -76,10 +76,11 @@ export function Menu(props: MenuProps) {
 
 	const mergedProps = merge(
 		{
-			placement:
+			placement: untrack(() =>
 				rootContext.orientation() === "horizontal"
 					? "bottom-start"
 					: "right-start",
+			),
 		} as const,
 		props,
 	);

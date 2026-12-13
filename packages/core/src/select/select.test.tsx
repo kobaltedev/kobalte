@@ -145,6 +145,68 @@ describe("Select", () => {
 		warn.mockRestore();
 	});
 
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			render(() => (
+				<Select.Root
+					{...extra}
+					options={DATA_SOURCE}
+					optionValue="key"
+					optionTextValue="textValue"
+					optionDisabled="disabled"
+					defaultValue={DATA_SOURCE[0]}
+					defaultOpen
+					validationState="invalid"
+					itemComponent={(props) => (
+						<Select.Item {...extra} item={props.item}>
+							<Select.ItemLabel {...extra}>
+								{props.item.rawValue.label}
+							</Select.ItemLabel>
+							<Select.ItemDescription {...extra}>
+								Description
+							</Select.ItemDescription>
+							<Select.ItemIndicator {...extra} forceMount />
+						</Select.Item>
+					)}
+				>
+					<Select.HiddenSelect {...extra} />
+					<Select.Label {...extra}>Label</Select.Label>
+					<Select.Trigger {...extra}>
+						<Select.Value<DataSourceItem> {...extra}>
+							{(state) => state.selectedOption().label}
+						</Select.Value>
+						<Select.Icon {...extra} />
+					</Select.Trigger>
+					<Select.Description {...extra}>Description</Select.Description>
+					<Select.ErrorMessage {...extra}>Error</Select.ErrorMessage>
+					<Select.Portal {...extra}>
+						<Select.Content {...extra}>
+							<Select.Arrow {...extra} />
+							<Select.Listbox {...extra} />
+						</Select.Content>
+					</Select.Portal>
+				</Select.Root>
+			));
+
+			vi.runAllTimers();
+			flush();
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+			// Content is portalled, so count across the whole document. Portal
+			// renders no element of its own; every other part mounts once (3 items).
+			expect(document.body.querySelectorAll("[data-extra]").length).toBe(23);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
 	describe("option mapping", () => {
 		const CUSTOM_DATA_SOURCE_WITH_STRING_KEY = [
 			{

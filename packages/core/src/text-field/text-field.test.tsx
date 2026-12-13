@@ -825,4 +825,33 @@ describe("TextField error message", () => {
 		flush();
 		expect(input).not.toHaveAttribute("aria-describedby");
 	});
+
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<TextField.Root validationState="invalid" {...extra}>
+					<TextField.Label {...extra}>Name</TextField.Label>
+					<TextField.Input {...extra} />
+					<TextField.TextArea {...extra} />
+					<TextField.Description {...extra}>Description</TextField.Description>
+					<TextField.ErrorMessage {...extra}>Error</TextField.ErrorMessage>
+				</TextField.Root>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(6);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
 });

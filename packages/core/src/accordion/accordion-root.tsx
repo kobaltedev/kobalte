@@ -137,7 +137,7 @@ export function AccordionRoot<T extends ValidComponent = "div">(
 
 	const context: AccordionContextValue = {
 		listState: () => listState,
-		generateId: (suffix: string) => `${id()}-${suffix}`,
+		generateId: (suffix: string) => `${untrack(id)}-${suffix}`,
 	};
 
 	return (

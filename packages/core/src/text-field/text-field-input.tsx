@@ -66,7 +66,7 @@ export function TextFieldInputBase<T extends ValidComponent = "input">(
 	const formControlContext = useFormControlContext();
 	const context = useTextFieldContext();
 
-	const defaultId = context.generateId("input");
+	const defaultId = untrack(() => context.generateId("input"));
 
 	const mergedProps = merge(
 		{

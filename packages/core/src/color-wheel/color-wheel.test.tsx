@@ -310,4 +310,36 @@ describe("ColorWheel (characterization)", () => {
 		expect(getByTestId("root")).toHaveAttribute("data-readonly");
 		expect(getByTestId("input")).toHaveAttribute("aria-readonly", "true");
 	});
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<ColorWheel.Root validationState="invalid" {...extra}>
+					<ColorWheel.Label {...extra}>Hue</ColorWheel.Label>
+					<ColorWheel.ValueLabel {...extra} />
+					<ColorWheel.Track {...extra}>
+						<ColorWheel.Thumb {...extra}>
+							<ColorWheel.Input {...extra} />
+						</ColorWheel.Thumb>
+					</ColorWheel.Track>
+					<ColorWheel.Description {...extra}>Help</ColorWheel.Description>
+					<ColorWheel.ErrorMessage {...extra}>Error</ColorWheel.ErrorMessage>
+				</ColorWheel.Root>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(8);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
 });

@@ -367,4 +367,65 @@ describe("Menubar", () => {
 		expect(onValueChange).toHaveBeenCalledWith(undefined);
 		expect(within(document.body).queryByText("Item 1")).not.toBeInTheDocument();
 	});
+
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			render(() => (
+				<Menubar.Root defaultValue="file" autoFocusMenu {...extra}>
+					<Menubar.Menu value="file" {...extra}>
+						<Menubar.Trigger {...extra}>File</Menubar.Trigger>
+						<Menubar.Portal {...extra}>
+							<Menubar.Content {...extra}>
+								<Menubar.Group {...extra}>
+									<Menubar.GroupLabel {...extra}>Group</Menubar.GroupLabel>
+									<Menubar.Item {...extra}>
+										<Menubar.ItemLabel {...extra}>Item</Menubar.ItemLabel>
+										<Menubar.ItemDescription {...extra}>
+											Description
+										</Menubar.ItemDescription>
+									</Menubar.Item>
+								</Menubar.Group>
+								<Menubar.Separator {...extra} />
+								<Menubar.CheckboxItem defaultChecked {...extra}>
+									<Menubar.ItemIndicator {...extra} />
+									Checkbox
+								</Menubar.CheckboxItem>
+								<Menubar.RadioGroup defaultValue="a" {...extra}>
+									<Menubar.RadioItem value="a" {...extra}>
+										<Menubar.ItemIndicator {...extra} />A
+									</Menubar.RadioItem>
+								</Menubar.RadioGroup>
+								<Menubar.Sub defaultOpen {...extra}>
+									<Menubar.SubTrigger {...extra}>More</Menubar.SubTrigger>
+									<Menubar.Portal {...extra}>
+										<Menubar.SubContent {...extra}>
+											<Menubar.Item {...extra}>Sub item</Menubar.Item>
+										</Menubar.SubContent>
+									</Menubar.Portal>
+								</Menubar.Sub>
+							</Menubar.Content>
+						</Menubar.Portal>
+					</Menubar.Menu>
+					<Menubar.Menu value="edit" {...extra}>
+						<Menubar.Trigger {...extra}>Edit</Menubar.Trigger>
+					</Menubar.Menu>
+				</Menubar.Root>
+			));
+
+			await flush();
+
+			expect(document.body.querySelectorAll("[data-extra]")).toHaveLength(18);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
 });

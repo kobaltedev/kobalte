@@ -121,7 +121,7 @@ export function MenubarRoot<T extends ValidComponent = "div">(
 	const [autoFocusMenu, setAutoFocusMenu] = createControllableSignal({
 		value: () => mergedProps.autoFocusMenu,
 		defaultValue: () => false,
-		onChange: mergedProps.onAutoFocusMenuChange,
+		onChange: (value) => mergedProps.onAutoFocusMenuChange?.(value),
 	});
 
 	const expanded = () => {
@@ -202,7 +202,7 @@ export function MenubarRoot<T extends ValidComponent = "div">(
 		},
 		autoFocusMenu: () => autoFocusMenu()!,
 		setAutoFocusMenu: setAutoFocusMenu as Setter<boolean>,
-		generateId: (suffix: string) => `${others.id}-${suffix}`,
+		generateId: (suffix: string) => `${untrack(() => others.id)}-${suffix}`,
 		orientation: () => mergedProps.orientation!,
 	};
 

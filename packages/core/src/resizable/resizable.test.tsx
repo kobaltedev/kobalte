@@ -187,3 +187,35 @@ describe("Resizable", () => {
 		expect(collapsed()).toBe(false);
 	});
 });
+
+describe("Resizable strict reads", () => {
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<Resizable.Root {...extra}>
+					<Resizable.Panel initialSize={0.5} {...extra}>
+						Panel 1
+					</Resizable.Panel>
+					<Resizable.Handle {...extra} />
+					<Resizable.Panel initialSize={0.5} {...extra}>
+						Panel 2
+					</Resizable.Panel>
+				</Resizable.Root>
+			));
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(4);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});

@@ -337,7 +337,8 @@ export function ColorAreaRoot<T extends ValidComponent = "div">(
 		setBackgroundRef,
 		thumbRef,
 		setThumbRef,
-		generateId: (suffix: string) => `${access(mergedProps.id)}-${suffix}`,
+		generateId: (suffix: string) =>
+			`${untrack(() => access(mergedProps.id))}-${suffix}`,
 	};
 
 	return (

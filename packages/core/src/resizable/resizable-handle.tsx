@@ -197,7 +197,7 @@ export function ResizableHandle<T extends ValidComponent = "button">(
 				element: el,
 				orientation: untrack(() => context.orientation()),
 				handleCursorStyle: context.handleCursorStyle,
-				altKey: p.altKey,
+				altKey: untrack(() => p.altKey),
 				startIntersection: {
 					handle: startIntersection,
 					setHandle: (h) => {

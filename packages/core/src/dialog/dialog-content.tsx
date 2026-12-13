@@ -223,7 +223,7 @@ export function DialogContent<T extends ValidComponent = "div">(
 	createFocusTrap({
 		element: ref,
 		enabled: () => context.isOpen() && context.modal(),
-		onInitialFocus: mergedProps.onOpenAutoFocus,
+		onInitialFocus: (e: Event) => mergedProps.onOpenAutoFocus?.(e),
 		onFinalFocus: onCloseAutoFocus,
 	});
 

@@ -55,4 +55,51 @@ describe("NavigationMenu", () => {
 			expect(queryByTestId("viewport")).not.toBeInTheDocument();
 		});
 	});
+
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			render(() => (
+				<NavigationMenu.Root defaultValue="learn" autoFocusMenu {...extra}>
+					<NavigationMenu.Menu value="learn" {...extra}>
+						<NavigationMenu.Trigger {...extra}>
+							Learn
+							<NavigationMenu.Icon {...extra} />
+						</NavigationMenu.Trigger>
+						<NavigationMenu.Portal {...extra}>
+							<NavigationMenu.Content {...extra}>
+								<NavigationMenu.Item href="#a" {...extra}>
+									<NavigationMenu.ItemLabel {...extra}>
+										Item
+									</NavigationMenu.ItemLabel>
+									<NavigationMenu.ItemDescription {...extra}>
+										Description
+									</NavigationMenu.ItemDescription>
+								</NavigationMenu.Item>
+							</NavigationMenu.Content>
+						</NavigationMenu.Portal>
+					</NavigationMenu.Menu>
+					<NavigationMenu.Menu value="other" {...extra}>
+						<NavigationMenu.Trigger {...extra}>Other</NavigationMenu.Trigger>
+					</NavigationMenu.Menu>
+					<NavigationMenu.Viewport {...extra}>
+						<NavigationMenu.Arrow {...extra} />
+					</NavigationMenu.Viewport>
+				</NavigationMenu.Root>
+			));
+			await wait();
+
+			expect(document.body.querySelectorAll("[data-extra]")).toHaveLength(10);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
 });

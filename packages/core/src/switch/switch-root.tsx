@@ -178,7 +178,8 @@ export function SwitchRoot<T extends ValidComponent = "div">(
 		dataset,
 		checked: () => state.isSelected(),
 		inputRef,
-		generateId: (suffix: string) => `${access(mergedProps.id)}-${suffix}`,
+		generateId: (suffix: string) =>
+			`${untrack(() => access(mergedProps.id))}-${suffix}`,
 		toggle: () => state.toggle(),
 		setIsChecked: (isChecked) => state.setIsSelected(isChecked),
 		setIsFocused,

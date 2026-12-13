@@ -322,4 +322,36 @@ describe("ColorArea (characterization)", () => {
 		expect(getByTestId("root")).toHaveAttribute("data-readonly");
 		expect(getByTestId("input-x")).toHaveAttribute("aria-readonly", "true");
 	});
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<ColorArea.Root validationState="invalid" {...extra}>
+					<ColorArea.Label {...extra}>Color</ColorArea.Label>
+					<ColorArea.Background {...extra}>
+						<ColorArea.Thumb {...extra}>
+							<ColorArea.HiddenInputX {...extra} />
+							<ColorArea.HiddenInputY {...extra} />
+						</ColorArea.Thumb>
+					</ColorArea.Background>
+					<ColorArea.Description {...extra}>Help</ColorArea.Description>
+					<ColorArea.ErrorMessage {...extra}>Error</ColorArea.ErrorMessage>
+				</ColorArea.Root>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(8);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
 });

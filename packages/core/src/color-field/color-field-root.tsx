@@ -129,7 +129,7 @@ export function ColorFieldRoot<T extends ValidComponent = "div">(
 		}
 	};
 
-	const [prevValue, setPrevValue] = createSignal(value());
+	const [prevValue, setPrevValue] = createSignal(untrack(value));
 
 	const onChange = (value: string) => {
 		if (isAllowedInput(value)) {

@@ -9,6 +9,7 @@
 import { installAnimationsMock, installPointerEvent } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
 import type { ComponentProps } from "@solidjs/web";
+import { flush } from "solid-js";
 import { vi } from "vitest";
 
 import * as Collapsible from ".";
@@ -118,5 +119,31 @@ describe("Collapsible", () => {
 
 			expect(queryByText(CONTENT_TEXT)).not.toBeInTheDocument();
 		});
+	});
+
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<Collapsible.Root defaultOpen {...extra}>
+					<Collapsible.Trigger {...extra}>{TRIGGER_TEXT}</Collapsible.Trigger>
+					<Collapsible.Content {...extra}>{CONTENT_TEXT}</Collapsible.Content>
+				</Collapsible.Root>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(3);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
 	});
 });

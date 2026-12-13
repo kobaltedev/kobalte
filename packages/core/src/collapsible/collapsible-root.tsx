@@ -14,6 +14,7 @@ import {
 	createUniqueId,
 	merge,
 	omit,
+	untrack,
 } from "solid-js";
 
 import {
@@ -111,7 +112,7 @@ export function CollapsibleRoot<T extends ValidComponent = "div">(
 		shouldMount: () => mergedProps.forceMount || disclosureState.isOpen(),
 		contentId,
 		toggle: disclosureState.toggle,
-		generateId: (suffix: string) => `${others.id}-${suffix}`,
+		generateId: (suffix: string) => `${untrack(() => others.id)}-${suffix}`,
 		registerContentId: createRegisterId(setContentId),
 	};
 

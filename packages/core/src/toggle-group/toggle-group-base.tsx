@@ -149,7 +149,7 @@ export function ToggleGroupBase<T extends ValidComponent = "div">(
 		listState: () => listState,
 		isDisabled: () => mergedProps.disabled ?? false,
 		isMultiple: () => selectionMode() === "multiple",
-		generateId: (suffix: string) => `${id()}-${suffix}`,
+		generateId: (suffix: string) => `${untrack(id)}-${suffix}`,
 		orientation,
 	};
 
