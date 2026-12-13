@@ -81,14 +81,27 @@ export function TabsContent<T extends ValidComponent = "div">(
 		{ transitionDuration: 0, animations: true, element: ref },
 	);
 
+	// `isSelected` is tracked so a `forceMount` panel is checked again when it is shown or hidden,
+	// which changes no observed attribute.
 	createEffect(
-		() => [ref(), present()] as const,
+		() => [ref(), present(), isSelected()] as const,
 		([refEl, isPresent]) => {
 			if (refEl == null || !isPresent) {
 				return;
 			}
 
+			let timeoutId: ReturnType<typeof setTimeout> | undefined;
+
 			const updateTabIndex = () => {
+				timeoutId = undefined;
+
+				// A panel that is not rendered (e.g. a hidden `forceMount` panel) contains no visible
+				// tabbable element, so the walk would find none: skip it.
+				if (refEl.checkVisibility?.({ visibilityProperty: true }) === false) {
+					setTabIndex(0);
+					return;
+				}
+
 				// Detect if there are any tabbable elements and update the tabIndex accordingly.
 				const walker = getFocusableTreeWalker(refEl, { tabbable: true });
 				setTabIndex(walker.nextNode() ? undefined : 0);
@@ -96,7 +109,13 @@ export function TabsContent<T extends ValidComponent = "div">(
 
 			updateTabIndex();
 
-			const observer = new MutationObserver(updateTabIndex);
+			// The walk reads the computed style of each candidate's ancestors, so run it once
+			// per burst of mutations (e.g. streamed content) instead of once per mutation.
+			const observer = new MutationObserver(() => {
+				if (timeoutId === undefined) {
+					timeoutId = setTimeout(updateTabIndex, 100);
+				}
+			});
 
 			// Update when new elements are inserted, or the tabindex/disabled attribute updates.
 			observer.observe(refEl, {
@@ -106,7 +125,10 @@ export function TabsContent<T extends ValidComponent = "div">(
 				attributeFilter: ["tabindex", "disabled"],
 			});
 
-			return () => observer.disconnect();
+			return () => {
+				observer.disconnect();
+				clearTimeout(timeoutId);
+			};
 		},
 	);
 
