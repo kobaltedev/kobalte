@@ -8,6 +8,42 @@ import * as Popover from ".";
 const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
 describe("Popover", () => {
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+		try {
+			const extra = () => ({ "data-extra": "" });
+
+			const { baseElement: container } = render(() => (
+				<Popover.Root defaultOpen {...extra}>
+					<Popover.Anchor {...extra}>
+						<Popover.Trigger {...extra}>trigger</Popover.Trigger>
+					</Popover.Anchor>
+					<Popover.Portal {...extra}>
+						<Popover.Content {...extra}>
+							<Popover.Arrow {...extra} />
+							<Popover.Title {...extra}>title</Popover.Title>
+							<Popover.Description {...extra}>description</Popover.Description>
+							<Popover.CloseButton {...extra}>close</Popover.CloseButton>
+						</Popover.Content>
+					</Popover.Portal>
+				</Popover.Root>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(7);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
 	describe("exit animation", () => {
 		const animations = installAnimationsMock();
 

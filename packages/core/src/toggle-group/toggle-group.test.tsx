@@ -426,3 +426,35 @@ describe("ToggleGroup", () => {
 		},
 	);
 });
+
+describe("ToggleGroup function-spread props", () => {
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<ToggleGroup.Root defaultValue="a" {...extra}>
+					<ToggleGroup.Item value="a" {...extra}>
+						A
+					</ToggleGroup.Item>
+					<ToggleGroup.Item value="b" {...extra}>
+						B
+					</ToggleGroup.Item>
+				</ToggleGroup.Root>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(3);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});

@@ -255,7 +255,8 @@ export function TimeFieldRoot<T extends ValidComponent = "div">(
 		ariaDescribedBy: () =>
 			formControlContext.getAriaDescribedBy(mergedProps["aria-describedby"]),
 		isDisabled: () => formControlContext.isDisabled() ?? false,
-		generateId: (suffix: string) => `${access(mergedProps.id)}-${suffix}`,
+		generateId: (suffix: string) =>
+			`${untrack(() => access(mergedProps.id))}-${suffix}`,
 	});
 	const ariaDescribedBy = context.ariaDescribedBy;
 

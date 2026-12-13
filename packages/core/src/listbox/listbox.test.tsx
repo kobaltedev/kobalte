@@ -8,6 +8,7 @@
 
 import { createPointerEvent } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
+import { flush } from "solid-js";
 import { vi } from "vitest";
 
 import * as Listbox from ".";
@@ -961,5 +962,46 @@ describe("Listbox", () => {
 				expect(indicator).toBeInTheDocument();
 			}
 		});
+	});
+
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<Listbox.Root
+					{...extra}
+					options={DATA_SOURCE}
+					optionValue="key"
+					optionTextValue="textValue"
+					optionDisabled="disabled"
+					defaultValue={["1"]}
+					selectionMode="single"
+					renderItem={(item) => (
+						<Listbox.Item {...extra} item={item}>
+							<Listbox.ItemLabel {...extra}>
+								{item.rawValue.label}
+							</Listbox.ItemLabel>
+							<Listbox.ItemDescription {...extra}>
+								Description
+							</Listbox.ItemDescription>
+							<Listbox.ItemIndicator {...extra} forceMount />
+						</Listbox.Item>
+					)}
+				/>
+			));
+
+			flush();
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+			expect(container.querySelectorAll("[data-extra]").length).toBe(13);
+		} finally {
+			warn.mockRestore();
+		}
 	});
 });

@@ -311,13 +311,14 @@ export function ColorWheelRoot<T extends ValidComponent = "div">(
 		onDrag,
 		onDragEnd,
 		getThumbValueLabel,
-		getValueLabel: mergedProps.getValueLabel,
+		getValueLabel: (param: Color) => mergedProps.getValueLabel!(param),
 		onStepKeyDown,
 		trackRef,
 		setTrackRef,
 		thumbRef,
 		setThumbRef,
-		generateId: (suffix: string) => `${access(formControlProps.id)}-${suffix}`,
+		generateId: (suffix: string) =>
+			`${untrack(() => access(formControlProps.id))}-${suffix}`,
 	};
 
 	return (

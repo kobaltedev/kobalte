@@ -904,4 +904,42 @@ describe("NumberField", () => {
 		flush();
 		expect(input).not.toHaveAttribute("aria-valuenow");
 	});
+
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<NumberField.Root
+					name="amount"
+					defaultValue="1"
+					validationState="invalid"
+					{...extra}
+				>
+					<NumberField.Label {...extra}>Amount</NumberField.Label>
+					<NumberField.HiddenInput {...extra} />
+					<NumberField.Input {...extra} />
+					<NumberField.IncrementTrigger {...extra} />
+					<NumberField.DecrementTrigger {...extra} />
+					<NumberField.Description {...extra}>
+						Description
+					</NumberField.Description>
+					<NumberField.ErrorMessage {...extra}>Error</NumberField.ErrorMessage>
+				</NumberField.Root>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(8);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
 });

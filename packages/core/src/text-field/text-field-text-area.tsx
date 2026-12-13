@@ -66,7 +66,7 @@ export function TextFieldTextArea<T extends ValidComponent = "textarea">(
 
 	const context = useTextFieldContext();
 
-	const defaultId = context.generateId("textarea");
+	const defaultId = untrack(() => context.generateId("textarea"));
 
 	const mergedProps = merge(
 		{

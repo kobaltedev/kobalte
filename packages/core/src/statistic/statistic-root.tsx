@@ -1,6 +1,6 @@
 import { access } from "@solid-primitives/utils";
 import type { ValidComponent } from "@solidjs/web";
-import { createSignal, createUniqueId, merge, omit } from "solid-js";
+import { createSignal, createUniqueId, merge, omit, untrack } from "solid-js";
 
 import {
 	type ElementOf,
@@ -63,7 +63,8 @@ export function StatisticRoot<T extends ValidComponent = "div">(
 	const others = omit(mergedProps, "id");
 
 	const context: StatisticContextValue = {
-		generateId: (suffix: string) => `${access(mergedProps.id)}-${suffix}`,
+		generateId: (suffix: string) =>
+			`${untrack(() => access(mergedProps.id))}-${suffix}`,
 		registerLabelId: createRegisterId(setLabelId),
 		registerDescriptionId: createRegisterId(setDescriptionId),
 	};

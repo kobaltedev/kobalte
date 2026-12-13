@@ -7,7 +7,7 @@
  */
 
 import type { ValidComponent } from "@solidjs/web";
-import { createEffect, createSignal, Show } from "solid-js";
+import { createEffect, createSignal, Show, untrack } from "solid-js";
 
 import {
 	type ElementOf,
@@ -38,7 +38,7 @@ export function ImageFallback<T extends ValidComponent = "span">(
 	const context = useImageContext();
 
 	const [canRender, setCanRender] = createSignal(
-		context.fallbackDelay() === undefined,
+		untrack(() => context.fallbackDelay()) === undefined,
 	);
 
 	createEffect(

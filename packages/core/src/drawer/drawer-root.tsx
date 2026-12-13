@@ -149,7 +149,7 @@ export function DrawerRoot(props: DrawerRootProps) {
 			value: () => mergedProps.activeSnapPoint,
 			defaultValue: () =>
 				initiallyOpen ? (mergedProps.defaultSnapPoint ?? 1) : 0,
-			onChange: mergedProps.onActiveSnapPointChange,
+			onChange: (snapPoint) => mergedProps.onActiveSnapPointChange?.(snapPoint),
 		});
 
 	const setActiveSnapPoint = (sp: DrawerSize) =>
@@ -275,8 +275,9 @@ export function DrawerRoot(props: DrawerRootProps) {
 		setTransitionState,
 		drawerSize,
 		setDrawerSize,
-		dampFunction: mergedProps.dampFunction,
-		velocityFunction: mergedProps.velocityFunction,
+		dampFunction: (distance) => mergedProps.dampFunction(distance),
+		velocityFunction: (distance, time) =>
+			mergedProps.velocityFunction(distance, time),
 		resolvedSnapPoints,
 		closeDrawer,
 	};

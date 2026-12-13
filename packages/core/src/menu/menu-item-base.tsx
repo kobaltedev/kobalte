@@ -333,7 +333,7 @@ export function MenuItemBase<T extends ValidComponent = "div">(
 		isChecked: () => mergedProps.checked,
 		dataset,
 		setLabelRef,
-		generateId: (suffix: string) => `${others.id}-${suffix}`,
+		generateId: (suffix: string) => `${untrack(() => others.id)}-${suffix}`,
 		registerLabel: createRegisterId(setLabelId),
 		registerDescription: createRegisterId(setDescriptionId),
 	};

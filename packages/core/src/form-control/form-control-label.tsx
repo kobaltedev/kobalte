@@ -51,7 +51,7 @@ export function FormControlLabel<T extends ValidComponent = "label">(
 
 	const context = useFormControlContext();
 
-	const defaultId = context.generateId("label");
+	const defaultId = untrack(() => context.generateId("label"));
 
 	const mergedProps = merge(
 		{

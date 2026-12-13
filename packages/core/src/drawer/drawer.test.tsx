@@ -50,6 +50,40 @@ const DrawerExample = (props: ComponentProps<typeof Drawer.Root>) => (
 describe("Drawer", () => {
 	installPointerEvent();
 
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+		try {
+			const extra = () => ({ "data-extra": "" });
+
+			const { baseElement: container } = render(() => (
+				<Drawer.Root defaultOpen {...extra}>
+					<Drawer.Trigger {...extra}>trigger</Drawer.Trigger>
+					<Drawer.Portal {...extra}>
+						<Drawer.Overlay {...extra} />
+						<Drawer.Content {...extra}>
+							<Drawer.Title {...extra}>title</Drawer.Title>
+							<Drawer.Description {...extra}>description</Drawer.Description>
+							<Drawer.CloseButton {...extra}>close</Drawer.CloseButton>
+						</Drawer.Content>
+					</Drawer.Portal>
+				</Drawer.Root>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(6);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
 	it("does not render content when closed", () => {
 		const { queryByTestId } = render(() => <DrawerExample />);
 		expect(queryByTestId("content")).toBeNull();

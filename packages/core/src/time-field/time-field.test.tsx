@@ -291,4 +291,46 @@ describe("TimeField", () => {
 
 		expect(hour).toHaveTextContent("9");
 	});
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<TimeField.Root
+					name="time"
+					validationState="invalid"
+					defaultValue={{ hour: 9, minute: 30 }}
+					{...extra}
+				>
+					<TimeField.Label {...extra}>Time</TimeField.Label>
+					<TimeField.Input {...extra}>
+						{(segment) => (
+							<TimeField.Segment segment={segment()} data-repeat {...extra} />
+						)}
+					</TimeField.Input>
+					<TimeField.HiddenInput {...extra} />
+					<TimeField.Description {...extra}>Help</TimeField.Description>
+					<TimeField.ErrorMessage {...extra}>Error</TimeField.ErrorMessage>
+				</TimeField.Root>
+			));
+
+			flush();
+
+			const segments = container.querySelectorAll("[data-repeat]").length;
+			expect(segments).toBeGreaterThan(0);
+			// Root, Label, Input, HiddenInput, Description, ErrorMessage + segments.
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(
+				6 + segments,
+			);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
 });

@@ -290,7 +290,8 @@ export function CheckboxRoot<T extends ValidComponent = "div">(
 		indeterminate: isIndeterminate,
 		isParent,
 		inputRef,
-		generateId: (suffix: string) => `${access(formControlProps.id)}-${suffix}`,
+		generateId: (suffix: string) =>
+			`${untrack(() => access(formControlProps.id))}-${suffix}`,
 		toggle: () => state.toggle(),
 		setIsChecked: (isChecked) => state.setIsSelected(isChecked),
 		setIsFocused,

@@ -1,4 +1,5 @@
 import { fireEvent, render } from "@solidjs/testing-library";
+import { flush } from "solid-js";
 
 import * as ContextMenu from ".";
 
@@ -53,5 +54,66 @@ describe("ContextMenuTrigger onContextMenu", () => {
 		fireEvent.contextMenu(getByText("Target"));
 
 		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { getByText } = render(() => (
+				<ContextMenu.Root {...extra}>
+					<ContextMenu.Trigger {...extra}>Target</ContextMenu.Trigger>
+					<ContextMenu.Portal {...extra}>
+						<ContextMenu.Content {...extra}>
+							<ContextMenu.Group {...extra}>
+								<ContextMenu.GroupLabel {...extra}>
+									Group
+								</ContextMenu.GroupLabel>
+								<ContextMenu.Item {...extra}>
+									<ContextMenu.ItemLabel {...extra}>Item</ContextMenu.ItemLabel>
+									<ContextMenu.ItemDescription {...extra}>
+										Description
+									</ContextMenu.ItemDescription>
+								</ContextMenu.Item>
+							</ContextMenu.Group>
+							<ContextMenu.Separator {...extra} />
+							<ContextMenu.CheckboxItem defaultChecked {...extra}>
+								<ContextMenu.ItemIndicator {...extra} />
+								Checkbox
+							</ContextMenu.CheckboxItem>
+							<ContextMenu.RadioGroup defaultValue="a" {...extra}>
+								<ContextMenu.RadioItem value="a" {...extra}>
+									<ContextMenu.ItemIndicator {...extra} />A
+								</ContextMenu.RadioItem>
+							</ContextMenu.RadioGroup>
+							<ContextMenu.Sub defaultOpen {...extra}>
+								<ContextMenu.SubTrigger {...extra}>More</ContextMenu.SubTrigger>
+								<ContextMenu.Portal {...extra}>
+									<ContextMenu.SubContent {...extra}>
+										<ContextMenu.Item {...extra}>Sub item</ContextMenu.Item>
+									</ContextMenu.SubContent>
+								</ContextMenu.Portal>
+							</ContextMenu.Sub>
+						</ContextMenu.Content>
+					</ContextMenu.Portal>
+				</ContextMenu.Root>
+			));
+
+			fireEvent.contextMenu(getByText("Target"));
+			flush();
+			await Promise.resolve();
+			flush();
+
+			expect(document.body.querySelectorAll("[data-extra]")).toHaveLength(16);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
 	});
 });

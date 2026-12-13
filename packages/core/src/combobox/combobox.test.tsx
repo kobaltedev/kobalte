@@ -100,6 +100,70 @@ describe("Combobox", () => {
 		expect(label).toBeVisible();
 	});
 
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			render(() => (
+				<Combobox.Root
+					{...extra}
+					options={DATA_SOURCE}
+					optionValue="key"
+					optionTextValue="textValue"
+					optionDisabled="disabled"
+					optionLabel="label"
+					defaultValue={DATA_SOURCE[0]}
+					defaultOpen
+					validationState="invalid"
+					itemComponent={(props) => (
+						<Combobox.Item {...extra} item={props.item}>
+							<Combobox.ItemLabel {...extra}>
+								{props.item.rawValue.label}
+							</Combobox.ItemLabel>
+							<Combobox.ItemDescription {...extra}>
+								Description
+							</Combobox.ItemDescription>
+							<Combobox.ItemIndicator {...extra} forceMount />
+						</Combobox.Item>
+					)}
+				>
+					<Combobox.HiddenSelect {...extra} />
+					<Combobox.Label {...extra}>Label</Combobox.Label>
+					<Combobox.Control {...extra}>
+						<Combobox.Input {...extra} />
+						<Combobox.Trigger {...extra}>
+							<Combobox.Icon {...extra} />
+						</Combobox.Trigger>
+					</Combobox.Control>
+					<Combobox.Description {...extra}>Description</Combobox.Description>
+					<Combobox.ErrorMessage {...extra}>Error</Combobox.ErrorMessage>
+					<Combobox.Portal {...extra}>
+						<Combobox.Content {...extra}>
+							<Combobox.Arrow {...extra} />
+							<Combobox.Listbox {...extra} />
+						</Combobox.Content>
+					</Combobox.Portal>
+				</Combobox.Root>
+			));
+
+			vi.runAllTimers();
+			flush();
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+			// Content is portalled, so count across the whole document. Portal
+			// renders no element of its own; the input value "One" filters the
+			// list to one item.
+			expect(document.body.querySelectorAll("[data-extra]").length).toBe(16);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
 	describe("option mapping", () => {
 		const CUSTOM_DATA_SOURCE_WITH_STRING_KEY = [
 			{

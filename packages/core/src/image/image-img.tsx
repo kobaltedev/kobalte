@@ -7,7 +7,7 @@
  */
 
 import type { ValidComponent } from "@solidjs/web";
-import { createEffect, createSignal, Show } from "solid-js";
+import { createEffect, createSignal, Show, untrack } from "solid-js";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -60,11 +60,16 @@ export function ImageImg<T extends ValidComponent = "img">(
 			};
 
 			setLoadingStatus("loading");
-			if (props.crossOrigin !== undefined) {
-				image.crossOrigin = props.crossOrigin;
+			// Read untracked: changing these alone should not reload the image.
+			const { crossOrigin, referrerPolicy } = untrack(() => ({
+				crossOrigin: props.crossOrigin,
+				referrerPolicy: props.referrerPolicy,
+			}));
+			if (crossOrigin !== undefined) {
+				image.crossOrigin = crossOrigin;
 			}
-			if (props.referrerPolicy !== undefined) {
-				image.referrerPolicy = props.referrerPolicy;
+			if (referrerPolicy !== undefined) {
+				image.referrerPolicy = referrerPolicy;
 			}
 			image.onload = updateStatus("loaded");
 			image.onerror = updateStatus("error");

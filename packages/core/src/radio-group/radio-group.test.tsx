@@ -1653,3 +1653,44 @@ describe("RadioGroup reactivity diagnostics", () => {
 		}
 	});
 });
+
+describe("RadioGroup function-spread props", () => {
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<RadioGroup.Root defaultValue="a" validationState="invalid" {...extra}>
+					<RadioGroup.Label {...extra}>Label</RadioGroup.Label>
+					<RadioGroup.Item value="a" {...extra}>
+						<RadioGroup.ItemInput {...extra} />
+						<RadioGroup.ItemControl {...extra}>
+							<RadioGroup.ItemIndicator {...extra} />
+						</RadioGroup.ItemControl>
+						<RadioGroup.ItemLabel {...extra}>A</RadioGroup.ItemLabel>
+						<RadioGroup.ItemDescription {...extra}>
+							Item description
+						</RadioGroup.ItemDescription>
+					</RadioGroup.Item>
+					<RadioGroup.Description {...extra}>
+						Description
+					</RadioGroup.Description>
+					<RadioGroup.ErrorMessage {...extra}>Error</RadioGroup.ErrorMessage>
+				</RadioGroup.Root>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(10);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});

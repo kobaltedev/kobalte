@@ -9,6 +9,8 @@
 */
 
 import { render } from "@solidjs/testing-library";
+import { flush } from "solid-js";
+import { vi } from "vitest";
 
 import * as Meter from ".";
 
@@ -128,5 +130,35 @@ describe("Meter", () => {
 		const meter = getByRole("meter");
 		expect(meter).toHaveAttribute("aria-valuenow", "0");
 		expect(meter).toHaveAttribute("aria-valuetext", "50%");
+	});
+});
+
+describe("Meter strict reads", () => {
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<Meter.Root value={50} {...extra}>
+					<Meter.Label {...extra}>Meter</Meter.Label>
+					<Meter.ValueLabel {...extra} />
+					<Meter.Track {...extra}>
+						<Meter.Fill {...extra} />
+					</Meter.Track>
+				</Meter.Root>
+			));
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(5);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
 	});
 });

@@ -486,4 +486,41 @@ describe("ColorSwatchPicker", () => {
 			expect(getByRole("listbox")).toHaveAttribute("aria-disabled", "true");
 		});
 	});
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<ColorSwatchPicker
+					aria-label="Colors"
+					defaultValue={parseColor("#00ff00")}
+					{...extra}
+				>
+					<For each={COLORS}>
+						{(color) => (
+							<ColorSwatchPicker.Item value={color} {...extra}>
+								<ColorSwatchPicker.ItemIndicator forceMount {...extra} />
+							</ColorSwatchPicker.Item>
+						)}
+					</For>
+				</ColorSwatchPicker>
+			));
+
+			flush();
+
+			// Root + an Item and an ItemIndicator per color.
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(
+				1 + COLORS.length * 2,
+			);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
 });

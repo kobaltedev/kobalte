@@ -207,8 +207,8 @@ export function SliderRoot<T extends ValidComponent = "div">(
 		orientation: () => mergedProps.orientation!,
 		step: () => mergedProps.step!,
 		numberFormatter: defaultFormatter,
-		onChange: mergedProps.onChange,
-		onChangeEnd: mergedProps.onChangeEnd,
+		onChange: (value: number[]) => mergedProps.onChange?.(value),
+		onChangeEnd: (value: number[]) => mergedProps.onChangeEnd?.(value),
 	});
 
 	const { DomCollectionProvider, items: thumbs } =
@@ -408,8 +408,10 @@ export function SliderRoot<T extends ValidComponent = "div">(
 		startEdge,
 		endEdge,
 		registerTrack: (ref: HTMLElement) => setTrackRef(ref),
-		generateId: (suffix: string) => `${access(mergedProps.id)}-${suffix}`,
-		getValueLabel: mergedProps.getValueLabel,
+		generateId: (suffix: string) =>
+			`${untrack(() => access(mergedProps.id))}-${suffix}`,
+		getValueLabel: (params: GetValueLabelParams) =>
+			mergedProps.getValueLabel?.(params) ?? "",
 	};
 
 	return (

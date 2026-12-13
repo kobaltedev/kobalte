@@ -213,7 +213,7 @@ export function ListboxItem<T extends ValidComponent = "li">(
 	const context: ListboxItemContextValue = {
 		isSelected: selectableItem.isSelected,
 		dataset,
-		generateId: (suffix: string) => `${others.id}-${suffix}`,
+		generateId: (suffix: string) => `${untrack(() => others.id)}-${suffix}`,
 		registerLabelId: createRegisterId(setLabelId),
 		registerDescriptionId: createRegisterId(setDescriptionId),
 	};

@@ -823,3 +823,36 @@ describe("Checkbox indicator exit animation", () => {
 		expect(queryByTestId("indicator")).not.toBeInTheDocument();
 	});
 });
+
+describe("Checkbox function-spread props", () => {
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<Checkbox.Root defaultChecked validationState="invalid" {...extra}>
+					<Checkbox.Input {...extra} />
+					<Checkbox.Control {...extra}>
+						<Checkbox.Indicator {...extra} />
+					</Checkbox.Control>
+					<Checkbox.Label {...extra}>Label</Checkbox.Label>
+					<Checkbox.Description {...extra}>Description</Checkbox.Description>
+					<Checkbox.ErrorMessage {...extra}>Error</Checkbox.ErrorMessage>
+				</Checkbox.Root>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(7);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});

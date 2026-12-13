@@ -282,7 +282,7 @@ export function ComboboxBase<
 			allowsEmptyCollection: false,
 			disallowEmptySelection: false,
 			allowDuplicateSelectionEvents: true,
-			closeOnSelection: props.selectionMode === "single",
+			closeOnSelection: untrack(() => props.selectionMode === "single"),
 			removeOnBackspace: true,
 			gutter: 8,
 			sameWidth: true,
@@ -754,20 +754,25 @@ export function ComboboxBase<
 		return undefined;
 	});
 
-	const resetInputValue = (selectedKeys: Set<string>) => {
-		if (mergedProps.selectionMode === "single") {
-			const selectedKey = [...selectedKeys][0];
+	// Runs as an effect callback (untracked by design), so every prop read here,
+	// including the ones inside getOptionValue/getOptionLabel, is explicitly
+	// untracked: none of them may re-trigger the reset.
+	const resetInputValue = (selectedKeys: Set<string>) =>
+		untrack(() => {
+			const noResetInputOnBlur = mergedProps.noResetInputOnBlur;
+			if (mergedProps.selectionMode === "single") {
+				const selectedKey = [...selectedKeys][0];
 
-			const selectedOption = untrack(allOptions).find(
-				(option) => getOptionValue(option) === selectedKey,
-			);
-			if (mergedProps.noResetInputOnBlur && !selectedOption) return;
-			setInputValue(selectedOption ? getOptionLabel(selectedOption) : "");
-		} else {
-			if (mergedProps.noResetInputOnBlur) return;
-			setInputValue("");
-		}
-	};
+				const selectedOption = allOptions().find(
+					(option) => getOptionValue(option) === selectedKey,
+				);
+				if (noResetInputOnBlur && !selectedOption) return;
+				setInputValue(selectedOption ? getOptionLabel(selectedOption) : "");
+			} else {
+				if (noResetInputOnBlur) return;
+				setInputValue("");
+			}
+		});
 
 	const renderItem = (item: CollectionNode) => {
 		return mergedProps.itemComponent?.({ item });
@@ -803,7 +808,7 @@ export function ComboboxBase<
 				focusedKey !== lastAnnouncedFocusedKey
 			) {
 				const announcement =
-					mergedProps.translations?.focusAnnouncement(
+					untrack(() => mergedProps.translations)?.focusAnnouncement(
 						focusedItem?.textValue || "",
 						isSelected,
 					) ?? "";
@@ -838,7 +843,9 @@ export function ComboboxBase<
 				(didOpenWithoutFocusedItem || optionCount !== lastOptionCount)
 			) {
 				const announcement =
-					mergedProps.translations?.countAnnouncement(optionCount) ?? "";
+					untrack(() => mergedProps.translations)?.countAnnouncement(
+						optionCount,
+					) ?? "";
 				announce(announcement);
 			}
 
@@ -866,7 +873,7 @@ export function ComboboxBase<
 				lastSelectedKey !== lastAnnouncedSelectedKey
 			) {
 				const announcement =
-					mergedProps.translations?.selectedAnnouncement(
+					untrack(() => mergedProps.translations)?.selectedAnnouncement(
 						lastSelectedItem?.textValue || "",
 					) ?? "";
 				announce(announcement);
@@ -925,7 +932,8 @@ export function ComboboxBase<
 		renderSection,
 		removeOptionFromSelection,
 		onInputKeyDown: (e) => selectableCollection.onKeyDown(e),
-		generateId: (suffix: string) => `${access(formControlProps.id)}-${suffix}`,
+		generateId: (suffix: string) =>
+			`${untrack(() => access(formControlProps.id))}-${suffix}`,
 		registerListboxId: createRegisterId(setListboxId),
 	};
 

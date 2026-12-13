@@ -205,7 +205,9 @@ export function NumberFieldInput<T extends ValidComponent = "input">(
 		{ defer: true },
 	);
 
-	const asComponent: ValidComponent = (mergedProps as any).as || "input";
+	const asComponent: ValidComponent = untrack(
+		() => (mergedProps as any).as || "input",
+	);
 
 	return (
 		<Polymorphic<NumberFieldInputRenderProps>

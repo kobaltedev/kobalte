@@ -45,7 +45,7 @@ export function FormControlErrorMessage<T extends ValidComponent = "div">(
 ) {
 	const context = useFormControlContext();
 
-	const defaultId = context.generateId("error-message");
+	const defaultId = untrack(() => context.generateId("error-message"));
 
 	const mergedProps = merge(
 		{

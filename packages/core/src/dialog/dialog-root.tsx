@@ -4,6 +4,7 @@ import {
 	createUniqueId,
 	merge,
 	type ParentProps,
+	untrack,
 } from "solid-js";
 import {
 	createDisclosureState,
@@ -136,7 +137,8 @@ export function DialogRoot(props: DialogRootProps) {
 		close: disclosureState.close,
 		toggle: disclosureState.toggle,
 		setTriggerRef,
-		generateId: (suffix: string) => `${mergedProps.id}-${suffix}`,
+		generateId: (suffix: string) =>
+			`${untrack(() => mergedProps.id)}-${suffix}`,
 		registerContentId: createRegisterId(setContentId),
 		registerTitleId: createRegisterId(setTitleId),
 		registerDescriptionId: createRegisterId(setDescriptionId),

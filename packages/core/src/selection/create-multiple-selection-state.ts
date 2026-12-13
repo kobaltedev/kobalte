@@ -13,6 +13,7 @@ import {
 	createMemo,
 	createSignal,
 	merge,
+	untrack,
 } from "solid-js";
 
 import { createControllableSelectionSignal } from "./create-controllable-selection-signal.ts";
@@ -89,7 +90,10 @@ export function createMultipleSelectionState(
 	});
 
 	const [selectionBehavior, setSelectionBehavior] =
-		createSignal<SelectionBehavior>(access(mergedProps.selectionBehavior)!);
+		createSignal<SelectionBehavior>(
+			// The initial value only; the effect below syncs later changes.
+			untrack(() => access(mergedProps.selectionBehavior)!),
+		);
 
 	const selectionMode = () => access(mergedProps.selectionMode)!;
 	const disallowEmptySelection = () =>

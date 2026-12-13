@@ -129,4 +129,31 @@ describe("ColorField (characterization)", () => {
 		flush();
 		expect(r.getByTestId("input")).toHaveAttribute("readonly");
 	});
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<ColorField.Root validationState="invalid" {...extra}>
+					<ColorField.Label {...extra}>Color</ColorField.Label>
+					<ColorField.Input {...extra} />
+					<ColorField.Description {...extra}>Hex</ColorField.Description>
+					<ColorField.ErrorMessage {...extra}>Error</ColorField.ErrorMessage>
+				</ColorField.Root>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(5);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
 });

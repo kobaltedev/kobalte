@@ -252,7 +252,7 @@ export function PopoverContent<T extends ValidComponent = "div">(
 	createFocusTrap({
 		element: ref,
 		enabled: () => context.isOpen() && context.isModal(),
-		onInitialFocus: mergedProps.onOpenAutoFocus,
+		onInitialFocus: (e: Event) => mergedProps.onOpenAutoFocus?.(e),
 		onFinalFocus: onCloseAutoFocus,
 	});
 
