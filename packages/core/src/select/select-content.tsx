@@ -78,6 +78,10 @@ export function SelectContent<T extends ValidComponent = "div">(
 
 	const context = useSelectContext();
 
+	// Plain signal updated by DismissableLayer whenever a child layer registers/unregisters.
+	// Included in createInertOthers targets so portalled child overlays are not inerted. (#766)
+	const [nestedLayers, setNestedLayers] = createSignal<Element[]>([]);
+
 	const others = omit(
 		props as SelectContentProps,
 		"ref",
@@ -103,10 +107,16 @@ export function SelectContent<T extends ValidComponent = "div">(
 		}
 	};
 
-	// aria-hide everything except the content (better supported equivalent to setting aria-modal)
-	createInertOthers(ref, () => context.isOpen() && context.isModal(), {
-		ignoreSelector: "[data-kb-top-layer], [data-live-announcer]",
-	});
+	// Inert everything except the content (better supported equivalent to setting aria-modal).
+	// Also include nested portalled layers. See: #766
+	createInertOthers(
+		() => {
+			const el = ref();
+			return el ? [el, ...(nestedLayers() as HTMLElement[])] : [];
+		},
+		() => context.isOpen() && context.isModal(),
+		{ ignoreSelector: "[data-kb-top-layer], [data-live-announcer]" },
+	);
 
 	createPreventScroll({
 		element: ref,
@@ -118,8 +128,12 @@ export function SelectContent<T extends ValidComponent = "div">(
 
 		if (!e.defaultPrevented) {
 			// Also called from an effect cleanup, so read the ref untracked.
-			untrack(context.triggerRef)?.focus({ preventScroll: true });
-			e.preventDefault();
+			// Only take over focus-restore when a trigger exists. (#768)
+			const trigger = untrack(context.triggerRef);
+			if (trigger) {
+				trigger.focus({ preventScroll: true });
+				e.preventDefault();
+			}
 		}
 	};
 
@@ -172,6 +186,7 @@ export function SelectContent<T extends ValidComponent = "div">(
 					]}
 					disableOutsidePointerEvents={context.isModal() && context.isOpen()}
 					excludedElements={[context.triggerRef]}
+					_nestedLayersSetter={setNestedLayers}
 					style={combineStyle(
 						{
 							"--kb-select-content-transform-origin":

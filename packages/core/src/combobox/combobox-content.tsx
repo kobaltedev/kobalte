@@ -74,6 +74,10 @@ export function ComboboxContent<T extends ValidComponent = "div">(
 
 	const context = useComboboxContext();
 
+	// Plain signal updated by DismissableLayer whenever a child layer registers/unregisters.
+	// Included in createInertOthers targets so portalled child overlays are not inerted. (#766)
+	const [nestedLayers, setNestedLayers] = createSignal<Element[]>([]);
+
 	const others = omit(
 		props as ComboboxContentProps,
 		"ref",
@@ -102,9 +106,15 @@ export function ComboboxContent<T extends ValidComponent = "div">(
 		}
 	};
 
-	// aria-hide everything except the content (better supported equivalent to setting aria-modal)
+	// Inert everything except the content and control (better supported equivalent to setting aria-modal).
+	// Also include nested portalled layers. See: #766
 	createInertOthers(
-		() => [ref(), context.controlRef()].filter(Boolean) as HTMLElement[],
+		() =>
+			[
+				ref(),
+				context.controlRef(),
+				...(nestedLayers() as HTMLElement[]),
+			].filter(Boolean) as HTMLElement[],
 		() => context.isOpen() && context.isModal(),
 		{ ignoreSelector: "[data-kb-top-layer], [data-live-announcer]" },
 	);
@@ -125,8 +135,12 @@ export function ComboboxContent<T extends ValidComponent = "div">(
 			props.onCloseAutoFocus?.(e);
 
 			if (!e.defaultPrevented) {
-				context.inputRef()?.focus({ preventScroll: true });
-				e.preventDefault();
+				// Only take over focus-restore when input exists. (#768)
+				const input = context.inputRef();
+				if (input) {
+					input.focus({ preventScroll: true });
+					e.preventDefault();
+				}
 			}
 		},
 	});
@@ -148,6 +162,7 @@ export function ComboboxContent<T extends ValidComponent = "div">(
 					]}
 					disableOutsidePointerEvents={context.isModal() && context.isOpen()}
 					excludedElements={[context.controlRef]}
+					_nestedLayersSetter={setNestedLayers}
 					style={combineStyle(
 						{
 							"--kb-combobox-content-transform-origin":

@@ -7,9 +7,11 @@
  */
 
 import { installAnimationsMock } from "@kobalte/tests";
-import { render } from "@solidjs/testing-library";
+import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
+import { Portal } from "@solidjs/web";
 import { createSignal } from "solid-js";
 
+import { DismissableLayer } from "../dismissable-layer/index.ts";
 import * as Dialog from ".";
 
 describe("Dialog", () => {
@@ -256,6 +258,109 @@ describe("Dialog", () => {
 
 			expect(queryByRole("dialog")).not.toBeInTheDocument();
 			expect(queryByTestId("overlay")).not.toBeInTheDocument();
+		});
+	});
+
+	describe("#768 - modal dialog without trigger restores focus correctly", () => {
+		it("restores focus to the previously-focused element when no Dialog.Trigger is rendered", async () => {
+			// The bug: onCloseAutoFocus called e.preventDefault() unconditionally in modal
+			// mode, cancelling createFocusTrap's restore to originalFocusedElement when
+			// triggerRef() was undefined. Focus was left on <body>.
+			//
+			// createFocusTrap's focus-restore path goes through afterPaint (double rAF).
+			// jsdom has no requestAnimationFrame by default, so we fake it here to
+			// exercise the actual code path; without faking rAF this test always passes
+			// because focus never moves in the first place.
+			vi.useFakeTimers({ toFake: ["requestAnimationFrame"] });
+
+			try {
+				const [open, setOpen] = createSignal(false);
+
+				const { getByTestId, getByRole, queryByRole } = render(() => (
+					<div>
+						{/* Plain button - not a Dialog.Trigger, so triggerRef() is undefined */}
+						<button
+							data-testid="opener"
+							type="button"
+							onClick={() => setOpen(true)}
+						>
+							open
+						</button>
+						<Dialog.Root open={open()} onOpenChange={setOpen} modal>
+							<Dialog.Content>
+								<Dialog.Title>title</Dialog.Title>
+							</Dialog.Content>
+						</Dialog.Root>
+					</div>
+				));
+
+				const opener = getByTestId("opener");
+				opener.focus();
+				expect(document.activeElement).toBe(opener);
+
+				// Open the dialog - opener becomes originalFocusedElement inside createFocusTrap
+				fireEvent.click(opener);
+				await waitFor(() => expect(getByRole("dialog")).toBeTruthy());
+
+				// Advance rAF to let triggerInitialFocus run; focus moves into the dialog
+				await vi.runAllTimersAsync();
+				expect(document.activeElement).not.toBe(opener);
+
+				// Close via Escape - createFocusTrap cleanup schedules triggerRestoreFocus
+				fireEvent.keyDown(document.activeElement ?? document.body, {
+					key: "Escape",
+					code: "Escape",
+				});
+				await waitFor(() => expect(queryByRole("dialog")).toBeNull());
+
+				// Advance rAF to let scheduleFocusRestore run.
+				// Bug: main unconditionally called e.preventDefault() in onCloseAutoFocus,
+				// which blocked createFocusTrap from calling originalFocusedElement.focus().
+				// Fix: e.preventDefault() is only called when triggerRef() is defined.
+				await vi.runAllTimersAsync();
+				expect(document.activeElement).toBe(opener);
+			} finally {
+				vi.useRealTimers();
+			}
+		});
+	});
+
+	describe("#766 - portalled child overlay inside modal dialog is not aria-hidden", () => {
+		it("portalled child layer rendered via Portal is not aria-hidden by the modal dialog", async () => {
+			// The bug: createHideOutside only included Dialog.Content in its targets.
+			// A DismissableLayer rendered via Portal (outside the dialog's DOM subtree)
+			// was incorrectly hidden by ariaHideOutside.
+			const [nestedOpen, setNestedOpen] = createSignal(false);
+
+			const { getByRole } = render(() => (
+				<Dialog.Root open modal>
+					<Dialog.Content>
+						<Dialog.Title>title</Dialog.Title>
+						<button type="button" onClick={() => setNestedOpen(true)}>
+							open nested
+						</button>
+						{/*
+						 * Portal renders outside the dialog's DOM subtree (into document.body).
+						 * Without the fix, ariaHideOutside would set aria-hidden="true" on it
+						 * because it is a sibling of the render root, not inside the target.
+						 */}
+						<Portal>
+							{nestedOpen() && (
+								<DismissableLayer data-testid="portalled-layer" />
+							)}
+						</Portal>
+					</Dialog.Content>
+				</Dialog.Root>
+			));
+
+			fireEvent.click(getByRole("button", { name: "open nested" }));
+
+			await waitFor(() => {
+				expect(screen.getByTestId("portalled-layer")).not.toHaveAttribute(
+					"aria-hidden",
+					"true",
+				);
+			});
 		});
 	});
 });

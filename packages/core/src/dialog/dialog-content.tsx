@@ -119,6 +119,10 @@ export function DialogContent<T extends ValidComponent = "div">(
 	let hasInteractedOutside = false;
 	let hasPointerDownOutside = false;
 
+	// Plain signal updated by DismissableLayer whenever a child layer registers/unregisters.
+	// Included in createInertOthers targets so portalled child overlays are not inerted. (#766)
+	const [nestedLayers, setNestedLayers] = createSignal<Element[]>([]);
+
 	const onPointerDownOutside = (e: PointerDownOutsideEvent) => {
 		mergedProps.onPointerDownOutside?.(e);
 
@@ -176,8 +180,14 @@ export function DialogContent<T extends ValidComponent = "div">(
 		mergedProps.onCloseAutoFocus?.(e);
 
 		if (context.modal()) {
-			e.preventDefault();
-			context.triggerRef()?.focus({ preventScroll: true });
+			// Only take over focus-restore when a trigger exists. When there is no
+			// Dialog.Trigger, leave the event un-prevented so createFocusTrap falls
+			// back to the element that was focused before the dialog opened. (#768)
+			const trigger = context.triggerRef();
+			if (trigger) {
+				e.preventDefault();
+				trigger.focus({ preventScroll: true });
+			}
 		} else {
 			if (!e.defaultPrevented) {
 				if (!hasInteractedOutside) {
@@ -193,10 +203,14 @@ export function DialogContent<T extends ValidComponent = "div">(
 		}
 	};
 
-	// aria-hide everything except the content (better supported equivalent to setting aria-modal)
-	// Use context.contentRef (a signal) so the effect re-runs when the element mounts.
+	// Inert everything outside the content (better supported equivalent to setting aria-modal).
+	// Also include nested portalled layers (e.g. Select.Content inside this dialog)
+	// so they are not incorrectly inerted by createInertOthers. See: #766
 	createInertOthers(
-		context.contentRef,
+		() => {
+			const el = context.contentRef();
+			return el ? [el, ...(nestedLayers() as HTMLElement[])] : [];
+		},
 		() => context.isOpen() && context.modal(),
 		{ ignoreSelector: "[data-kb-top-layer], [data-live-announcer]" },
 	);
@@ -230,6 +244,7 @@ export function DialogContent<T extends ValidComponent = "div">(
 				tabindex={-1}
 				disableOutsidePointerEvents={context.modal() && context.isOpen()}
 				excludedElements={[context.triggerRef]}
+				_nestedLayersSetter={setNestedLayers}
 				aria-labelledby={context.titleId()}
 				aria-describedby={context.descriptionId()}
 				data-expanded={context.isOpen() ? "" : undefined}

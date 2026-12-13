@@ -188,4 +188,85 @@ describe("Popover", () => {
 			expect(outside).toHaveFocus();
 		});
 	});
+
+	describe("modal focus", () => {
+		beforeEach(() => {
+			vi.useFakeTimers();
+		});
+
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		async function settle() {
+			flush();
+			await Promise.resolve();
+			vi.runAllTimers();
+			await Promise.resolve();
+			flush();
+		}
+
+		it("moves focus into the content on open and back to the trigger on close", async () => {
+			render(() => (
+				<Popover.Root modal>
+					<Popover.Trigger data-testid="trigger">trigger</Popover.Trigger>
+					<Popover.Content data-testid="content">
+						<button type="button" data-testid="inside">
+							inside
+						</button>
+					</Popover.Content>
+				</Popover.Root>
+			));
+
+			const trigger = screen.getByTestId("trigger");
+			trigger.focus();
+			fireEvent.click(trigger);
+			await settle();
+
+			expect(screen.getByTestId("inside")).toHaveFocus();
+
+			fireEvent.keyDown(screen.getByTestId("inside"), { key: "Escape" });
+			await settle();
+
+			expect(screen.queryByTestId("content")).not.toBeInTheDocument();
+			expect(trigger).toHaveFocus();
+		});
+
+		it("does not move focus to the trigger after a right-click outside", async () => {
+			// The right-click path: onPointerDownOutside sets isRightClickOutside=true.
+			// onCloseAutoFocus then calls e.preventDefault() (suppressing focus restore)
+			// but does NOT call trigger.focus() - focus stays where right-click landed.
+			render(() => (
+				<>
+					<Popover.Root modal>
+						<Popover.Trigger data-testid="trigger">trigger</Popover.Trigger>
+						<Popover.Content data-testid="content">
+							<button type="button" data-testid="inside">
+								inside
+							</button>
+						</Popover.Content>
+					</Popover.Root>
+					<button type="button" data-testid="outside">
+						outside
+					</button>
+				</>
+			));
+
+			const trigger = screen.getByTestId("trigger");
+			trigger.focus();
+			fireEvent.click(trigger);
+			await settle();
+
+			expect(screen.getByTestId("inside")).toHaveFocus();
+
+			// Simulate right-click outside: button=2 triggers isContextMenu detection
+			// in @solid-primitives/interaction's interactOutside.
+			fireEvent.pointerDown(screen.getByTestId("outside"), { button: 2 });
+			await settle();
+
+			expect(screen.queryByTestId("content")).not.toBeInTheDocument();
+			// Focus must NOT jump to the trigger - right-click should not cause focus movement.
+			expect(trigger).not.toHaveFocus();
+		});
+	});
 });
