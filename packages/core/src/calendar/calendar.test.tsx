@@ -64,14 +64,14 @@ describe("Calendar", () => {
 	});
 
 	it("does not render a page-level header landmark by default", () => {
-		const { container } = render(() => (
+		const { queryByRole } = render(() => (
 			<CalendarExample
 				selectionMode="single"
 				defaultFocusedValue={new Date(2024, 0, 15)}
 			/>
 		));
 
-		expect(container.querySelectorAll("header")).toHaveLength(0);
+		expect(queryByRole("banner")).toBeNull();
 	});
 
 	it("selects a date by click in 'single' selection mode", () => {
