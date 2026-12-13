@@ -400,6 +400,29 @@ describe("DropdownMenu", () => {
 			expect(document.activeElement).toBe(screen.getByText("Expelliarmus"));
 		});
 	});
+
+	it("does not log STRICT_READ_UNTRACKED for a reactive placement", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const [placement] = createSignal<"top" | "bottom">("top");
+
+		render(() => (
+			<DropdownMenu.Root placement={placement()}>
+				<DropdownMenu.Trigger>trigger</DropdownMenu.Trigger>
+				<DropdownMenu.Portal>
+					<DropdownMenu.Content>
+						<DropdownMenu.Item>item</DropdownMenu.Item>
+					</DropdownMenu.Content>
+				</DropdownMenu.Portal>
+			</DropdownMenu.Root>
+		));
+
+		const strict = warn.mock.calls
+			.map((c) => c.join(" "))
+			.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+		expect(strict).toEqual([]);
+		warn.mockRestore();
+	});
 });
 
 describe("DropdownMenu exit animation", () => {

@@ -18,6 +18,7 @@ import {
 	onCleanup,
 	type ParentProps,
 	Show,
+	untrack,
 } from "solid-js";
 import { createListState } from "../list/index.ts";
 import { useOptionalMenubarContext } from "../menubar/menubar-context.tsx";
@@ -111,7 +112,7 @@ export function Menu(props: MenuProps) {
 		FocusStrategy | boolean
 	>(true);
 	const [currentPlacement, setCurrentPlacement] = createSignal<Placement>(
-		others.placement!,
+		untrack(() => others.placement!),
 	);
 	const [nestedMenus, setNestedMenus] = createSignal<HTMLElement[]>([]);
 
