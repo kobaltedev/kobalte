@@ -10,7 +10,14 @@ import type { Orientation } from "@kobalte/utils";
 import { getFocusableTreeWalker } from "@solid-primitives/focus";
 import { createPresence } from "@solid-primitives/presence";
 import type { ValidComponent } from "@solidjs/web";
-import { createEffect, createSignal, omit, type Ref, Show } from "solid-js";
+import {
+	createEffect,
+	createSignal,
+	omit,
+	type Ref,
+	Show,
+	untrack,
+} from "solid-js";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -155,7 +162,7 @@ export function TabsContent<T extends ValidComponent = "div">(
 		<Show when={present()}>
 			<Polymorphic<TabsContentRenderProps>
 				as="div"
-				ref={[setRef, (props as TabsContentProps).ref]}
+				ref={[setRef, untrack(() => (props as TabsContentProps).ref)]}
 				id={id()}
 				role="tabpanel"
 				tabindex={tabIndex()}

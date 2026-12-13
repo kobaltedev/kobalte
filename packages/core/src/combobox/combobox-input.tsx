@@ -9,7 +9,7 @@
 
 import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createSignal, merge, omit, type Ref } from "solid-js";
+import { createSignal, merge, omit, type Ref, untrack } from "solid-js";
 
 import {
 	createFormControlField,
@@ -307,7 +307,7 @@ export function ComboboxInput<T extends ValidComponent = "input">(
 						context.setInputRef(el);
 						setRef(el);
 					},
-					mergedProps.ref,
+					untrack(() => mergedProps.ref),
 				] as any
 			}
 			id={fieldProps.id()}

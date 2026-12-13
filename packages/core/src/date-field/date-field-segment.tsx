@@ -547,7 +547,7 @@ export function DateFieldSegment<T extends ValidComponent = "div">(
 			}
 		>
 			<SpinButton.Root
-				ref={[setRef, mergedProps.ref]}
+				ref={[setRef, untrack(() => mergedProps.ref)]}
 				tabindex={formControlContext.isDisabled() ? undefined : 0}
 				value={mergedProps.segment.value}
 				textValue={textValue()}

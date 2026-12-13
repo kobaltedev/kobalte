@@ -9,6 +9,7 @@ import {
 	merge,
 	omit,
 	type Ref,
+	untrack,
 } from "solid-js";
 import {
 	createFormControl,
@@ -191,7 +192,7 @@ export function TextFieldRoot<T extends ValidComponent = "div">(
 			<TextFieldContext value={context}>
 				<Polymorphic<TextFieldRootRenderProps>
 					as="div"
-					ref={[setRef, mergedProps.ref]}
+					ref={[setRef, untrack(() => mergedProps.ref)]}
 					role="group"
 					id={id()}
 					{...formControlContext.dataset()}

@@ -7,6 +7,7 @@ import {
 	merge,
 	omit,
 	type Ref,
+	untrack,
 } from "solid-js";
 
 import { useFormControlContext } from "../form-control/index.ts";
@@ -135,7 +136,7 @@ export function TimeFieldInput<T extends ValidComponent = "div">(
 		<Polymorphic<TimeFieldInputRenderProps>
 			as="div"
 			role="presentation"
-			ref={[timeFieldContext.setInputRef, mergedProps.ref]}
+			ref={[timeFieldContext.setInputRef, untrack(() => mergedProps.ref)]}
 			aria-labelledby={timeFieldContext.fieldAriaLabelledBy()}
 			aria-describedby={timeFieldContext.fieldAriaDescribedBy()}
 			onKeyDown={onKeyDown}

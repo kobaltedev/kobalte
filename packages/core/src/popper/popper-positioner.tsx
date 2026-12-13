@@ -1,6 +1,6 @@
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { omit, type Ref } from "solid-js";
+import { omit, type Ref, untrack } from "solid-js";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -43,7 +43,7 @@ export function PopperPositioner<T extends ValidComponent = "div">(
 			ref={
 				[
 					context.setPositionerRef,
-					props.ref as (el: HTMLElement) => void,
+					untrack(() => props.ref) as (el: HTMLElement) => void,
 				] as any
 			}
 			data-popper-positioner=""

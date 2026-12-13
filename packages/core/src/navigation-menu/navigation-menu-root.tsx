@@ -225,7 +225,7 @@ export function NavigationMenuRoot<T extends ValidComponent = "ul">(
 						>
 					>
 						as="ul"
-						ref={[context.setRootRef, mergedProps.ref]}
+						ref={[context.setRootRef, untrack(() => mergedProps.ref)]}
 						value={value() ?? null}
 						onValueChange={setValue}
 						autoFocusMenu={autoFocusMenu()}

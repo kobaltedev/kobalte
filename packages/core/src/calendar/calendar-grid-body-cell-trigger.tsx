@@ -287,7 +287,7 @@ export function CalendarGridBodyCellTrigger<T extends ValidComponent = "div">(
 	return (
 		<Polymorphic<CalendarGridBodyCellTriggerRenderProps>
 			as="div"
-			ref={[setRef, p.ref]}
+			ref={[setRef, untrack(() => p.ref)]}
 			role="button"
 			tabindex={tabIndex()}
 			aria-disabled={!context.isSelectable() ? "true" : undefined}

@@ -1,7 +1,7 @@
 import { composeEventHandlers } from "@kobalte/utils";
 import { createFormResetListener } from "@solid-primitives/form";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createSignal, For, omit, type Ref } from "solid-js";
+import { createSignal, For, omit, type Ref, untrack } from "solid-js";
 
 import {
 	type ElementOf,
@@ -83,7 +83,7 @@ export function ColorPickerFormatSelect<T extends ValidComponent = "select">(
 	return (
 		<Polymorphic<ColorPickerFormatSelectRenderProps>
 			as="select"
-			ref={[setRef, (props as ColorPickerFormatSelectProps).ref]}
+			ref={[setRef, untrack(() => (props as ColorPickerFormatSelectProps).ref)]}
 			aria-label={props["aria-label"] ?? context.translations().format}
 			value={context.format()}
 			disabled={context.isDisabled()}

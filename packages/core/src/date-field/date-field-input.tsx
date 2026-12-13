@@ -7,6 +7,7 @@ import {
 	merge,
 	omit,
 	type Ref,
+	untrack,
 } from "solid-js";
 import { useFormControlContext } from "../form-control/index.ts";
 import { useLocale } from "../i18n/index.tsx";
@@ -134,7 +135,7 @@ export function DateFieldInput<T extends ValidComponent = "div">(
 		<Polymorphic<DateFieldInputRenderProps>
 			as="div"
 			role="presentation"
-			ref={[dateFieldContext.setInputRef, mergedProps.ref]}
+			ref={[dateFieldContext.setInputRef, untrack(() => mergedProps.ref)]}
 			aria-labelledby={dateFieldContext.fieldAriaLabelledBy()}
 			aria-describedby={dateFieldContext.fieldAriaDescribedBy()}
 			{...formControlContext.dataset()}

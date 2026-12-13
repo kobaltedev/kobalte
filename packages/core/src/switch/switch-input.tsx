@@ -10,7 +10,7 @@
 import { callHandler, visuallyHiddenStyles } from "@kobalte/utils";
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { merge, omit, type Ref } from "solid-js";
+import { merge, omit, type Ref, untrack } from "solid-js";
 import {
 	createFormControlField,
 	FORM_CONTROL_FIELD_PROP_NAMES,
@@ -128,7 +128,7 @@ export function SwitchInput<T extends ValidComponent = "input">(
 	return (
 		<Polymorphic<SwitchInputRenderProps>
 			as="input"
-			ref={[context.setInputRef, mergedProps.ref]}
+			ref={[context.setInputRef, untrack(() => mergedProps.ref)]}
 			type="checkbox"
 			role="switch"
 			id={fieldProps.id()}

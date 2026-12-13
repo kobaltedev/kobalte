@@ -287,7 +287,7 @@ export function ColorSwatchPickerRoot<T extends ValidComponent = "div">(
 				<ColorSwatchPickerContext value={context}>
 					<Polymorphic<ColorSwatchPickerRootRenderProps>
 						as="div"
-						ref={[setRef, mergedProps.ref]}
+						ref={[setRef, untrack(() => mergedProps.ref)]}
 						role="listbox"
 						id={id()}
 						tabindex={isDisabled() ? undefined : selectableList.tabIndex()}

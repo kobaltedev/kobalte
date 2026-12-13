@@ -5,6 +5,7 @@ import {
 	createSignal,
 	merge,
 	omit,
+	untrack,
 } from "solid-js";
 
 import { useMenubarContext } from "../menubar/menubar-context.tsx";
@@ -97,7 +98,7 @@ export function NavigationMenuArrow<T extends ValidComponent = "div">(
 				Omit<NavigationMenuArrowRenderProps, keyof PopperArrowRenderProps>
 			>
 		>
-			ref={[setRef, mergedProps.ref]}
+			ref={[setRef, untrack(() => mergedProps.ref)]}
 			style={{
 				transform: `translate${horizontal() ? "X" : "Y"}(${offset()}px)`,
 				color: "red",

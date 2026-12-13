@@ -442,7 +442,7 @@ export function ToastRoot<T extends ValidComponent = "li">(
 			<ToastContext value={context}>
 				<Polymorphic<ToastRootRenderProps>
 					as="li"
-					ref={[setRef, mergedProps.ref]}
+					ref={[setRef, untrack(() => mergedProps.ref)]}
 					role="status"
 					tabindex={0}
 					style={combineStyle(

@@ -1,6 +1,13 @@
 import { composeEventHandlers, type Orientation } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createSignal, createUniqueId, merge, omit, type Ref } from "solid-js";
+import {
+	createSignal,
+	createUniqueId,
+	merge,
+	omit,
+	type Ref,
+	untrack,
+} from "solid-js";
 import { useLocale } from "../i18n/index.tsx";
 import { createListState } from "../list/index.ts";
 import {
@@ -152,7 +159,7 @@ export function ToggleGroupBase<T extends ValidComponent = "div">(
 				<Polymorphic<ToggleGroupBaseRenderProps>
 					as="div"
 					role="group"
-					ref={[setRef, mergedProps.ref]}
+					ref={[setRef, untrack(() => mergedProps.ref)]}
 					tabindex={
 						!mergedProps.disabled ? selectableList.tabIndex() : undefined
 					}

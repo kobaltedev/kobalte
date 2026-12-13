@@ -18,6 +18,7 @@ import {
 	merge,
 	omit,
 	type Ref,
+	untrack,
 } from "solid-js";
 import {
 	createFormControl,
@@ -417,7 +418,7 @@ export function SliderRoot<T extends ValidComponent = "div">(
 				<SliderContext value={context}>
 					<Polymorphic<SliderRootRenderProps>
 						as="div"
-						ref={[setRef, mergedProps.ref]}
+						ref={[setRef, untrack(() => mergedProps.ref)]}
 						role="group"
 						id={access(mergedProps.id)!}
 						{...dataset()}

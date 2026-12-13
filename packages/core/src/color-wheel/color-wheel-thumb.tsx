@@ -1,7 +1,7 @@
 import { callHandler } from "@kobalte/utils";
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createSignal, merge, omit } from "solid-js";
+import { createSignal, merge, omit, untrack } from "solid-js";
 import {
 	createFormControlField,
 	FORM_CONTROL_FIELD_PROP_NAMES,
@@ -142,7 +142,7 @@ export function ColorWheelThumb<T extends ValidComponent = "span">(
 	return (
 		<Polymorphic<ColorWheelThumbRenderProps>
 			as="span"
-			ref={[context.setThumbRef, props.ref]}
+			ref={[context.setThumbRef, untrack(() => props.ref)]}
 			role="slider"
 			id={fieldProps.id()}
 			tabindex={context.state.isDisabled() ? undefined : 0}

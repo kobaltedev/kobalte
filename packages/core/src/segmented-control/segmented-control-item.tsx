@@ -5,6 +5,7 @@ import {
 	createSignal,
 	omit,
 	type Ref,
+	untrack,
 } from "solid-js";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import {
@@ -60,7 +61,7 @@ export const SegmentedControlItem = <T extends ValidComponent = "div">(
 				Omit<SegmentedControlItemRenderProps, keyof RadioGroupItemRenderProps>
 			>
 		>
-			ref={[setRef, props.ref]}
+			ref={[setRef, untrack(() => props.ref)]}
 			{...otherProps}
 		/>
 	);

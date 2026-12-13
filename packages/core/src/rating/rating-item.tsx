@@ -8,6 +8,7 @@ import {
 	merge,
 	omit,
 	type Ref,
+	untrack,
 } from "solid-js";
 
 import { useFormControlContext } from "../form-control/index.ts";
@@ -270,7 +271,7 @@ export function RatingItem<T extends ValidComponent = "div">(
 		<RatingItemContext value={context}>
 			<Polymorphic<RatingItemRenderProps>
 				as="div"
-				ref={[setRef, mergedProps.ref]}
+				ref={[setRef, untrack(() => mergedProps.ref)]}
 				role="radio"
 				tabindex={tabIndex()}
 				aria-checked={equal() ? "true" : "false"}

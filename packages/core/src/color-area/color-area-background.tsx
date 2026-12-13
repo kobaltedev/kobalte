@@ -6,7 +6,7 @@ import {
 	parseColor,
 } from "@solid-primitives/utils/colors";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createMemo, createSignal, omit } from "solid-js";
+import { createMemo, createSignal, omit, untrack } from "solid-js";
 import {
 	type FormControlDataSet,
 	useFormControlContext,
@@ -213,7 +213,7 @@ export function ColorAreaBackground<T extends ValidComponent = "div">(
 	return (
 		<Polymorphic<ColorAreaBackgroundRenderProps>
 			as="div"
-			ref={[context.setBackgroundRef, props.ref]}
+			ref={[context.setBackgroundRef, untrack(() => props.ref)]}
 			style={combineStyle(
 				{
 					"touch-action": "none",

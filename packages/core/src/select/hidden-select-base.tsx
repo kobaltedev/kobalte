@@ -134,7 +134,7 @@ export function HiddenSelectBase(props: HiddenSelectBaseProps) {
 				onFocus={() => props.focusTrigger()}
 			/>
 			<select
-				ref={[setRef, props.ref]}
+				ref={[setRef, untrack(() => props.ref)]}
 				tabindex={-1}
 				multiple={props.isMultiple}
 				name={formControlContext.name()}

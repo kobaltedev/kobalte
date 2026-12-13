@@ -555,7 +555,7 @@ export function ResizableRoot<T extends ValidComponent = "div">(
 								rootElement = el;
 								setRef(el);
 							},
-							p.ref,
+							untrack(() => p.ref),
 						] as Ref<HTMLDivElement>
 					}
 					style={combineStyle(

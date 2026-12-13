@@ -1,6 +1,6 @@
 import { composeEventHandlers } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createSignal, omit, type Ref } from "solid-js";
+import { createSignal, omit, type Ref, untrack } from "solid-js";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -123,7 +123,7 @@ export function FileFieldDropzone<T extends ValidComponent = "div">(
 			ref={
 				[
 					(el: HTMLElement) => context.setDropzoneRef(el),
-					props.ref as (el: HTMLElement) => void,
+					untrack(() => props.ref) as (el: HTMLElement) => void,
 				] as any
 			}
 			onClick={composeEventHandlers([props.onClick, onClick])}

@@ -178,7 +178,7 @@ export function ColorFieldRoot<T extends ValidComponent = "div">(
 					>
 				>
 			>
-				ref={[setRef, mergedProps.ref]}
+				ref={[setRef, untrack(() => mergedProps.ref)]}
 				value={value()}
 				defaultValue={defaultValue()}
 				onChange={onChange}
