@@ -52,4 +52,31 @@ describe("FileField", () => {
 			expect(root.hasAttribute(name)).toBe(false);
 		}
 	});
+
+	it("falls back to its default id when 'id' is explicitly undefined", () => {
+		// A wrapper forwarding an unset `id` passes an explicit `undefined`.
+		const { container } = render(() => (
+			<>
+				<FileField.Root id={undefined}>
+					<FileField.Label>First</FileField.Label>
+					<FileField.HiddenInput />
+				</FileField.Root>
+				<FileField.Root id={undefined}>
+					<FileField.Label>Second</FileField.Label>
+					<FileField.HiddenInput />
+				</FileField.Root>
+			</>
+		));
+
+		const roots = [...container.querySelectorAll('[role="group"]')];
+		const inputs = [...container.querySelectorAll('input[type="file"]')];
+		const labels = [...container.querySelectorAll("label")];
+
+		for (const [i, root] of roots.entries()) {
+			expect(root.id).toMatch(/^FileField-/);
+			expect(inputs[i]!.id).toBe(`${root.id}-input`);
+			expect(labels[i]!.getAttribute("for")).toBe(inputs[i]!.id);
+		}
+		expect(inputs[0]!.id).not.toBe(inputs[1]!.id);
+	});
 });
