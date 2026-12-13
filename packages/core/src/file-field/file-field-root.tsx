@@ -198,6 +198,9 @@ export function FileField<T extends ValidComponent = "div">(
 		});
 	};
 
+	// `merge` treats an explicit `undefined` as a value, so fall back to the default when reading.
+	const id = () => mergedProps.id ?? defaultId;
+
 	const others = omit(
 		mergedProps,
 		...FORM_CONTROL_PROP_NAMES,
@@ -207,7 +210,7 @@ export function FileField<T extends ValidComponent = "div">(
 	const { formControlContext } = createFormControl(mergedProps);
 
 	const context: FileFieldContextValue = {
-		inputId: () => `${mergedProps.id}-input`,
+		inputId: () => `${id()}-input`,
 		fileInputRef,
 		setFileInputRef,
 		dropzoneRef,
@@ -229,7 +232,7 @@ export function FileField<T extends ValidComponent = "div">(
 				<Polymorphic<FileFieldRootRenderProps>
 					as="div"
 					role="group"
-					id={mergedProps.id}
+					id={id()}
 					{...formControlContext.dataset()}
 					{...others}
 				/>
