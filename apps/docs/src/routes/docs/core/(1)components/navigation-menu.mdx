@@ -489,6 +489,7 @@ export function App() {
 | orientation       | `'horizontal' \| 'vertical'` <br/> The orientation of the menu (default horizontal).                                                                                  |
 | focusOnAlt        | `boolean` <br/> When true, click on alt by itself will focus this NavigationMenu (some browsers interfere).                                                           |
 | forceMount        | `boolean` <br/> Used to force mounting the menu (portal and content) when more control is needed. Useful when controlling animation with SolidJS animation libraries. |
+| boundary          | `Boundary \| null \| (() => Boundary \| null \| undefined)` <br/> The area the menu content must stay inside: an element, a list of elements, a `Rect`, or a function returning one. Applies to every menu and submenu of this navigation menu. Defaults to the nearest `PopperBoundaryProvider`, then to the content's clipping ancestors within the viewport. `null` skips the provider. |
 
 ### NavigationMenu.Viewport
 
@@ -532,7 +533,6 @@ export function App() {
 | detachedPadding  | `number` <br/> The minimum padding in order to consider the trigger element occluded.                                                                                                                                                                                                                                                                                |
 | arrowPadding     | `number` <br/> The minimum padding between the arrow and the menu content corner.                                                                                                                                                                                                                                                                                    |
 | overflowPadding  | `number` <br/> The minimum padding between the menu content and the viewport edge. This will be exposed to CSS as `--kb-popper-overflow-padding`.                                                                                                                                                                                                                    |
-| boundary         | `Boundary \| (() => Boundary \| undefined)` <br/> The area the content must stay inside: an element, a list of elements, a `Rect`, or a function returning one. Defaults to the nearest `PopperBoundaryProvider`, then the viewport.                                                                                                                                 |
 
 ### NavigationMenu.Trigger
 
@@ -648,7 +648,6 @@ export function App() {
 | detachedPadding  | `number` <br/> The minimum padding in order to consider the trigger element occluded.                                                                                                                                                                                              |
 | arrowPadding     | `number` <br/> The minimum padding between the arrow and the sub menu content corner.                                                                                                                                                                                              |
 | overflowPadding  | `number` <br/> The minimum padding between the sub menu content and the viewport edge. This will be exposed to CSS as `--kb-popper-overflow-padding`.                                                                                                                              |
-| boundary         | `Boundary \| (() => Boundary \| undefined)` <br/> The area the content must stay inside: an element, a list of elements, a `Rect`, or a function returning one. Defaults to the nearest `PopperBoundaryProvider`, then the viewport.                                               |
 
 ### NavigationMenu.SubTrigger
 

@@ -124,7 +124,7 @@ export interface PopperRootOptions {
 	 * function returning one. A function is called on every position update and
 	 * never cached, so it can follow a moving layout.
 	 * Defaults to the nearest `PopperBoundaryProvider`'s boundary, then to the
-	 * popper's clipping ancestors within the viewport.
+	 * popper's clipping ancestors within the viewport. `null` skips the provider.
 	 */
 	boundary?: PopperBoundary;
 }
@@ -194,7 +194,8 @@ export function PopperRoot(props: PopperRootProps) {
 
 		// Read once per update, so flip, shift and size never see two different
 		// readings of a boundary that is moving. The prop wins over the context
-		// default; `undefined` leaves floating-ui's own default in place.
+		// default (`null` skips it); `null` and `undefined` leave floating-ui's
+		// own default in place.
 		const boundary = resolvePopperBoundary(
 			mergedProps.boundary !== undefined
 				? mergedProps.boundary

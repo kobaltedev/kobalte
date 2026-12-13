@@ -1,39 +1,83 @@
-import * as floatingUi from "@floating-ui/dom";
-import { fireEvent, render } from "@solidjs/testing-library";
+import { platform } from "@floating-ui/dom";
+import { fireEvent, render, waitFor } from "@solidjs/testing-library";
 import type { JSX } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
-import { type Mock, vi } from "vitest";
+import { type MockInstance, vi } from "vitest";
 import * as Popover from "../popover";
 import * as Select from "../select";
 import { Popper, type PopperBoundary, PopperBoundaryProvider } from ".";
 
-vi.mock("@floating-ui/dom", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("@floating-ui/dom")>();
+/*
+ * Vitest runs with `isolate: false`, so a `vi.mock("@floating-ui/dom")` here
+ * never applies once another file has loaded popper-root.tsx with the real
+ * module. Instead, these tests spy on `platform.getClippingRect`.
+ *
+ * popper-root.tsx passes computePosition `{ ...platform, isRTL }`, built at
+ * call time from the shared `platform` object, so the spy sees every
+ * `detectOverflow` call:
+ * - flip, shift and size call it with the floating element and the boundary
+ *   they were given (floating-ui's default is "clippingAncestors");
+ * - hide calls it with `elementContext: "reference"`, so with the reference
+ *   element and its own default boundary;
+ * - arrow never calls it.
+ *
+ * The boundary each middleware receives is therefore read from the
+ * `getClippingRect` calls whose element is the floating element, and the
+ * calls on the reference element (one per update, from hide) count updates.
+ */
 
-	return {
-		...actual,
-		flip: vi.fn(actual.flip),
-		shift: vi.fn(actual.shift),
-		size: vi.fn(actual.size),
-		hide: vi.fn(actual.hide),
-		arrow: vi.fn(actual.arrow),
-	};
-});
+type ClippingRectArgs = Parameters<typeof platform.getClippingRect>[0];
 
-const flip = floatingUi.flip as unknown as Mock;
-const shift = floatingUi.shift as unknown as Mock;
-const size = floatingUi.size as unknown as Mock;
-const hide = floatingUi.hide as unknown as Mock;
-const arrow = floatingUi.arrow as unknown as Mock;
+const DEFAULT_BOUNDARY = "clippingAncestors";
 
 const RECT = { x: 165, y: 32, width: 1000, height: 700 };
 const OTHER_RECT = { x: 41, y: 0, width: 1200, height: 800 };
 
-/** The options the middleware factory was last called with. */
-function lastOptions(middleware: Mock) {
-	const calls = middleware.mock.calls;
+let getClippingRect: MockInstance<typeof platform.getClippingRect>;
 
-	return calls[calls.length - 1]?.[0] as Record<string, unknown>;
+function clippingCalls() {
+	return getClippingRect.mock.calls.map((call) => call[0] as ClippingRectArgs);
+}
+
+/** Calls made by flip, shift and size: not on the reference element. */
+function floatingCalls(reference?: Element) {
+	return clippingCalls().filter((args) => args.element !== reference);
+}
+
+/** Calls made by hide: on the reference element. One per position update. */
+function referenceCalls(reference: Element) {
+	return clippingCalls().filter((args) => args.element === reference);
+}
+
+/** The boundaries flip, shift and size received, deduplicated. */
+function floatingBoundaries(reference?: Element) {
+	return [...new Set(floatingCalls(reference).map((args) => args.boundary))];
+}
+
+/** Lets any pending (async) computePosition run to completion. */
+async function settle() {
+	for (let i = 0; i < 3; i++) {
+		await new Promise((resolve) => setTimeout(resolve, 0));
+	}
+}
+
+/** Waits for the first position update to complete. */
+async function firstUpdate(reference?: Element) {
+	await waitFor(() => {
+		// flip, shift and size each ran at least once.
+		expect(floatingCalls(reference).length).toBeGreaterThanOrEqual(3);
+	});
+	await settle();
+}
+
+/** Triggers a new position update and waits for it to complete. */
+async function reposition() {
+	getClippingRect.mockClear();
+	fireEvent(window, new Event("resize"));
+	await waitFor(() => {
+		expect(getClippingRect).toHaveBeenCalled();
+	});
+	await settle();
 }
 
 function TestPopper(props: {
@@ -50,11 +94,11 @@ function TestPopper(props: {
 			boundary={props.boundary}
 			hideWhenDetached
 		>
-			<button type="button" ref={setAnchor}>
+			<button type="button" data-testid="anchor" ref={setAnchor}>
 				Anchor
 			</button>
 			<Popper.Positioner>
-				<div ref={setContent}>
+				<div data-testid="content" ref={setContent}>
 					<Popper.Arrow />
 					Content
 				</div>
@@ -64,131 +108,189 @@ function TestPopper(props: {
 	);
 }
 
+/** Renders a TestPopper and waits for its first position update. */
+async function renderPopper(ui: () => JSX.Element) {
+	const result = render(ui);
+	const anchor = result.getByTestId("anchor");
+	const content = result.getByTestId("content");
+
+	await firstUpdate(anchor);
+
+	return { ...result, anchor, content };
+}
+
 describe("Popper boundary", () => {
 	beforeEach(() => {
-		for (const mock of [flip, shift, size, hide, arrow]) {
-			mock.mockClear();
+		getClippingRect = vi.spyOn(platform, "getClippingRect");
+	});
+
+	afterEach(() => {
+		getClippingRect.mockRestore();
+	});
+
+	// The original test also asserted `padding: 8` on each middleware. Padding
+	// never reaches `getClippingRect` (detectOverflow applies it afterwards),
+	// so that unrelated assertion is dropped.
+	it("passes no boundary by default, leaving floating-ui's own", async () => {
+		const { anchor } = await renderPopper(() => <TestPopper />);
+
+		expect(floatingBoundaries(anchor)).toEqual([DEFAULT_BOUNDARY]);
+	});
+
+	// The original asserted the middleware factories' options; here each
+	// middleware's boundary is observed through `getClippingRect`. Arrow never
+	// calls detectOverflow, so "not to arrow" is covered by every call being
+	// either the floating element's (flip/shift/size) or the reference's (hide).
+	it("passes the 'boundary' prop to flip, shift and size, and not to hide or arrow", async () => {
+		const { anchor, content } = await renderPopper(() => (
+			<TestPopper boundary={RECT} />
+		));
+
+		// floating-ui's floating element is the positioner around the content.
+		const positioner = content.closest("[data-popper-positioner]");
+		const floating = floatingCalls(anchor);
+
+		expect(positioner).not.toBeNull();
+		expect(floating.length).toBeGreaterThanOrEqual(3);
+
+		for (const args of floating) {
+			expect(args.element).toBe(positioner);
+			expect(args.boundary).toBe(RECT);
+		}
+
+		const hide = referenceCalls(anchor);
+		expect(hide.length).toBeGreaterThan(0);
+
+		for (const args of hide) {
+			expect(args.boundary).toBe(DEFAULT_BOUNDARY);
 		}
 	});
 
-	it("passes no boundary by default, leaving floating-ui's own", () => {
-		render(() => <TestPopper />);
-
-		expect(flip).toHaveBeenCalled();
-
-		for (const middleware of [flip, shift, size]) {
-			expect(lastOptions(middleware)).not.toHaveProperty("boundary");
-			expect(lastOptions(middleware).padding).toBe(8);
-		}
-	});
-
-	it("passes the 'boundary' prop to flip, shift and size, and not to hide or arrow", () => {
-		render(() => <TestPopper boundary={RECT} />);
-
-		for (const middleware of [flip, shift, size]) {
-			expect(lastOptions(middleware).boundary).toBe(RECT);
-			expect(lastOptions(middleware).padding).toBe(8);
-		}
-
-		expect(hide).toHaveBeenCalled();
-		expect(arrow).toHaveBeenCalled();
-		expect(lastOptions(hide)).not.toHaveProperty("boundary");
-		expect(lastOptions(arrow)).not.toHaveProperty("boundary");
-	});
-
-	it("accepts an element as boundary", () => {
+	it("accepts an element as boundary", async () => {
 		const element = document.createElement("div");
 		document.body.append(element);
 
-		render(() => <TestPopper boundary={element} />);
+		const { anchor } = await renderPopper(() => (
+			<TestPopper boundary={element} />
+		));
 
-		expect(lastOptions(shift).boundary).toBe(element);
+		expect(floatingBoundaries(anchor)).toEqual([element]);
 
 		element.remove();
 	});
 
-	it("calls a function boundary once per position update and never caches it", () => {
+	// The original compared the function's call count with the number of
+	// `flip(...)` factory calls (one per update). Here updates are counted by
+	// hide's `getClippingRect` calls on the reference element, one per update.
+	it("calls a function boundary once per position update and never caches it", async () => {
 		let current = RECT;
 		const boundary = vi.fn(() => ({ ...current }));
 
-		render(() => <TestPopper boundary={boundary} />);
+		const { anchor } = await renderPopper(() => (
+			<TestPopper boundary={boundary} />
+		));
 
-		const callsAfterMount = boundary.mock.calls.length;
-		const updatesAfterMount = flip.mock.calls.length;
+		const updatesAfterMount = referenceCalls(anchor).length;
 
-		expect(callsAfterMount).toBe(updatesAfterMount);
-		expect(lastOptions(flip).boundary).toEqual(RECT);
+		expect(updatesAfterMount).toBeGreaterThan(0);
+		expect(boundary.mock.calls.length).toBe(updatesAfterMount);
 
-		// One reading is shared by the three middleware of an update.
-		expect(lastOptions(shift).boundary).toBe(lastOptions(flip).boundary);
-		expect(lastOptions(size).boundary).toBe(lastOptions(flip).boundary);
+		// One reading (a fresh object on every call) is shared by the three
+		// middleware of an update.
+		const lastReading = boundary.mock.results.at(-1)?.value;
+		const lastUpdate = floatingCalls(anchor).slice(-3);
+
+		expect(lastReading).toEqual(RECT);
+		expect(lastUpdate).toHaveLength(3);
+
+		for (const args of lastUpdate) {
+			expect(args.boundary).toBe(lastReading);
+		}
 
 		// The layout moves, then something makes floating-ui place again.
+		const callsBefore = boundary.mock.calls.length;
 		current = OTHER_RECT;
-		fireEvent(window, new Event("resize"));
+		await reposition();
 
-		expect(flip.mock.calls.length).toBe(updatesAfterMount + 1);
-		expect(boundary.mock.calls.length).toBe(callsAfterMount + 1);
+		expect(referenceCalls(anchor)).toHaveLength(1);
+		expect(boundary.mock.calls.length).toBe(callsBefore + 1);
 
-		for (const middleware of [flip, shift, size]) {
-			expect(lastOptions(middleware).boundary).toEqual(OTHER_RECT);
-		}
+		const newReading = boundary.mock.results.at(-1)?.value;
+
+		expect(newReading).toEqual(OTHER_RECT);
+		expect(floatingBoundaries(anchor)).toEqual([newReading]);
 	});
 
-	it("falls back to floating-ui's default when a function boundary returns undefined", () => {
-		render(() => (
+	it("falls back to floating-ui's default when a function boundary returns undefined", async () => {
+		const { anchor } = await renderPopper(() => (
 			<PopperBoundaryProvider boundary={OTHER_RECT}>
 				<TestPopper boundary={() => undefined} />
 			</PopperBoundaryProvider>
 		));
 
-		for (const middleware of [flip, shift, size]) {
-			expect(lastOptions(middleware)).not.toHaveProperty("boundary");
-		}
+		expect(floatingBoundaries(anchor)).toEqual([DEFAULT_BOUNDARY]);
 	});
 
-	it("uses the provider's boundary when the popper has none", () => {
-		render(() => (
+	it("falls back to floating-ui's default when a function boundary returns null", async () => {
+		// e.g. `() => document.getElementById("app")` before #app is rendered.
+		// floating-ui would throw on a null boundary in every update.
+		const { anchor } = await renderPopper(() => (
+			<TestPopper boundary={() => document.getElementById("missing")} />
+		));
+
+		expect(floatingBoundaries(anchor)).toEqual([DEFAULT_BOUNDARY]);
+	});
+
+	it("skips the provider when the 'boundary' prop is null", async () => {
+		const { anchor } = await renderPopper(() => (
+			<PopperBoundaryProvider boundary={RECT}>
+				<TestPopper boundary={null} />
+			</PopperBoundaryProvider>
+		));
+
+		expect(floatingBoundaries(anchor)).toEqual([DEFAULT_BOUNDARY]);
+	});
+
+	it("uses the provider's boundary when the popper has none", async () => {
+		const { anchor } = await renderPopper(() => (
 			<PopperBoundaryProvider boundary={RECT}>
 				<TestPopper />
 			</PopperBoundaryProvider>
 		));
 
-		for (const middleware of [flip, shift, size]) {
-			expect(lastOptions(middleware).boundary).toBe(RECT);
-		}
+		expect(floatingBoundaries(anchor)).toEqual([RECT]);
 	});
 
-	it("calls a provider's function boundary on every position update", () => {
+	it("calls a provider's function boundary on every position update", async () => {
 		let current = RECT;
 		const boundary = vi.fn(() => current);
 
-		render(() => (
+		const { anchor } = await renderPopper(() => (
 			<PopperBoundaryProvider boundary={boundary}>
 				<TestPopper />
 			</PopperBoundaryProvider>
 		));
 
-		expect(lastOptions(shift).boundary).toBe(RECT);
+		expect(floatingBoundaries(anchor)).toEqual([RECT]);
 
 		current = OTHER_RECT;
-		fireEvent(window, new Event("resize"));
+		await reposition();
 
-		expect(lastOptions(shift).boundary).toBe(OTHER_RECT);
+		expect(floatingBoundaries(anchor)).toEqual([OTHER_RECT]);
 	});
 
-	it("prefers the 'boundary' prop over the provider's", () => {
-		render(() => (
+	it("prefers the 'boundary' prop over the provider's", async () => {
+		const { anchor } = await renderPopper(() => (
 			<PopperBoundaryProvider boundary={OTHER_RECT}>
 				<TestPopper boundary={RECT} />
 			</PopperBoundaryProvider>
 		));
 
-		expect(lastOptions(flip).boundary).toBe(RECT);
+		expect(floatingBoundaries(anchor)).toEqual([RECT]);
 	});
 
-	it("restores floating-ui's default below a nested provider without boundary", () => {
-		render(() => (
+	it("restores floating-ui's default below a nested provider without boundary", async () => {
+		const { anchor } = await renderPopper(() => (
 			<PopperBoundaryProvider boundary={RECT}>
 				<PopperBoundaryProvider>
 					<TestPopper />
@@ -196,35 +298,33 @@ describe("Popper boundary", () => {
 			</PopperBoundaryProvider>
 		));
 
-		expect(flip).toHaveBeenCalled();
-
-		for (const middleware of [flip, shift, size]) {
-			expect(lastOptions(middleware)).not.toHaveProperty("boundary");
-		}
+		expect(floatingBoundaries(anchor)).toEqual([DEFAULT_BOUNDARY]);
 	});
 
-	it("follows a provider whose boundary changes", () => {
+	it("follows a provider whose boundary changes", async () => {
 		const [boundary, setBoundary] = createSignal<PopperBoundary | undefined>(
 			RECT,
 		);
 
-		render(() => (
+		const { anchor } = await renderPopper(() => (
 			<PopperBoundaryProvider boundary={boundary()}>
 				<TestPopper />
 			</PopperBoundaryProvider>
 		));
 
-		expect(lastOptions(flip).boundary).toBe(RECT);
+		expect(floatingBoundaries(anchor)).toEqual([RECT]);
 
 		setBoundary(undefined);
 		flush();
-		fireEvent(window, new Event("resize"));
+		await reposition();
 
-		expect(lastOptions(flip)).not.toHaveProperty("boundary");
+		expect(floatingBoundaries(anchor)).toEqual([DEFAULT_BOUNDARY]);
 	});
 
-	it("reaches a Popover through the provider, and through its own prop", () => {
-		render(() => (
+	// Popover and Select have no `hideWhenDetached`, so every
+	// `getClippingRect` call comes from flip, shift or size.
+	it("reaches a Popover through the provider, and through its own prop", async () => {
+		const first = render(() => (
 			<PopperBoundaryProvider boundary={RECT}>
 				<Popover.Root open>
 					<Popover.Trigger>Trigger</Popover.Trigger>
@@ -235,9 +335,13 @@ describe("Popper boundary", () => {
 			</PopperBoundaryProvider>
 		));
 
-		expect(lastOptions(flip).boundary).toBe(RECT);
+		await firstUpdate();
 
-		flip.mockClear();
+		expect(floatingBoundaries()).toEqual([RECT]);
+
+		first.unmount();
+		await settle();
+		getClippingRect.mockClear();
 
 		render(() => (
 			<Popover.Root open boundary={OTHER_RECT}>
@@ -248,10 +352,12 @@ describe("Popper boundary", () => {
 			</Popover.Root>
 		));
 
-		expect(lastOptions(flip).boundary).toBe(OTHER_RECT);
+		await firstUpdate();
+
+		expect(floatingBoundaries()).toEqual([OTHER_RECT]);
 	});
 
-	it("forwards a Select's 'boundary' prop to its popper, not to the DOM", () => {
+	it("forwards a Select's 'boundary' prop to its popper, not to the DOM", async () => {
 		const { container } = render(() => (
 			<Select.Root
 				open
@@ -274,7 +380,10 @@ describe("Popper boundary", () => {
 			</Select.Root>
 		));
 
-		expect(lastOptions(flip).boundary).toBe(RECT);
+		await firstUpdate();
+
+		expect(floatingBoundaries()).toEqual([RECT]);
 		expect(container.querySelector("[boundary]")).toBeNull();
+		expect(document.querySelector("[boundary]")).toBeNull();
 	});
 });

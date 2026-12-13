@@ -13,9 +13,16 @@ import {
  *
  * A function is called again on every position update and its result is never
  * cached, so it can follow a layout that moves (a collapsing sidebar, full
- * screen). Returning `undefined` means floating-ui's default for that update.
+ * screen). Returning `null` or `undefined` (for example while the element is
+ * not rendered) means floating-ui's default for that update.
+ *
+ * `null` itself also means floating-ui's default. On a component, it skips the
+ * nearest `PopperBoundaryProvider`.
  */
-export type PopperBoundary = Boundary | (() => Boundary | undefined);
+export type PopperBoundary =
+	| Boundary
+	| null
+	| (() => Boundary | null | undefined);
 
 export interface PopperBoundaryContextValue {
 	boundary: Accessor<PopperBoundary | undefined>;
@@ -57,9 +64,12 @@ export function usePopperBoundary(): Accessor<PopperBoundary | undefined> {
 	return useContext(PopperBoundaryContext).boundary;
 }
 
-/** Reads a `PopperBoundary` once: calls it when it is a function. */
+/**
+ * Reads a `PopperBoundary` once: calls it when it is a function. `null` becomes
+ * `undefined`, so floating-ui never receives a missing element.
+ */
 export function resolvePopperBoundary(
 	boundary: PopperBoundary | undefined,
 ): Boundary | undefined {
-	return typeof boundary === "function" ? boundary() : boundary;
+	return (typeof boundary === "function" ? boundary() : boundary) ?? undefined;
 }
