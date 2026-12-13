@@ -15,7 +15,7 @@ import {
 	createSignal,
 	merge,
 	omit,
-	onCleanup,
+	onSettled,
 	type ParentProps,
 	Show,
 	untrack,
@@ -280,7 +280,9 @@ export function Menu(props: MenuProps) {
 		},
 	);
 
-	onCleanup(() => {
+	// Unregister through onSettled's cleanup: Solid 2.0.5 throws
+	// REACTIVE_WRITE_IN_OWNED_SCOPE for a signal write inside `onCleanup`.
+	onSettled(() => () => {
 		if (parentMenuContext !== undefined) return;
 		optionalMenubarContext?.unregisterMenu(rootContext.value()!);
 	});
