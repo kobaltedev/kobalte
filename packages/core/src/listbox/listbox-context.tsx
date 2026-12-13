@@ -8,6 +8,7 @@ export interface ListboxContextValue {
 	shouldUseVirtualFocus: Accessor<boolean | undefined>;
 	shouldSelectOnPressUp: Accessor<boolean | undefined>;
 	shouldFocusOnHover: Accessor<boolean | undefined>;
+	allowsDifferentPressOrigin?: Accessor<boolean | undefined>;
 	isVirtualized: Accessor<boolean | undefined>;
 }
 
