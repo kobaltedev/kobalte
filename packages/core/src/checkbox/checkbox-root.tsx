@@ -290,7 +290,8 @@ export function CheckboxRoot<T extends ValidComponent = "div">(
 		indeterminate: isIndeterminate,
 		isParent,
 		inputRef,
-		generateId: (suffix: string) => `${access(formControlProps.id)}-${suffix}`,
+		generateId: (suffix: string) =>
+			`${untrack(() => access(formControlProps.id))}-${suffix}`,
 		toggle: () => state.toggle(),
 		setIsChecked: (isChecked) => state.setIsSelected(isChecked),
 		setIsFocused,
@@ -302,7 +303,7 @@ export function CheckboxRoot<T extends ValidComponent = "div">(
 			<CheckboxContext value={context}>
 				<Polymorphic<CheckboxRootRenderProps>
 					as="div"
-					ref={[setRef, mergedProps.ref]}
+					ref={[setRef, untrack(() => mergedProps.ref)]}
 					role="group"
 					id={access(formControlProps.id)}
 					onPointerDown={onPointerDown}

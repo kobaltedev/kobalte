@@ -19,6 +19,7 @@ import {
 	merge,
 	omit,
 	type Ref,
+	untrack,
 } from "solid-js";
 import {
 	createFormControl,
@@ -177,7 +178,8 @@ export function SwitchRoot<T extends ValidComponent = "div">(
 		dataset,
 		checked: () => state.isSelected(),
 		inputRef,
-		generateId: (suffix: string) => `${access(mergedProps.id)}-${suffix}`,
+		generateId: (suffix: string) =>
+			`${untrack(() => access(mergedProps.id))}-${suffix}`,
 		toggle: () => state.toggle(),
 		setIsChecked: (isChecked) => state.setIsSelected(isChecked),
 		setIsFocused,
@@ -189,7 +191,7 @@ export function SwitchRoot<T extends ValidComponent = "div">(
 			<SwitchContext value={context}>
 				<Polymorphic<SwitchRootRenderProps>
 					as="div"
-					ref={[setRef, mergedProps.ref]}
+					ref={[setRef, untrack(() => mergedProps.ref)]}
 					role="group"
 					id={access(mergedProps.id)}
 					onPointerDown={onPointerDown}

@@ -69,17 +69,19 @@ interface StateOpts {
 	defaultValue: Accessor<number[] | undefined>;
 	orientation?: Accessor<"horizontal" | "vertical">;
 	isDisabled?: Accessor<boolean>;
+	isReadOnly?: Accessor<boolean>;
 	onChangeEnd?: (value: number[]) => void;
 	onChange?: (value: number[]) => void;
 	minValue?: Accessor<number>;
 	maxValue?: Accessor<number>;
 	step?: Accessor<number>;
-	numberFormatter: Intl.NumberFormat;
+	numberFormatter: Accessor<Intl.NumberFormat>;
 	minStepsBetweenThumbs?: Accessor<number>;
 }
 
 export function createSliderState(props: StateOpts): SliderState {
 	let dirty = false;
+	const isReadOnly = props.isReadOnly ?? (() => false);
 
 	const mergedProps: StateOpts = merge(
 		{
@@ -114,12 +116,10 @@ export function createSliderState(props: StateOpts): SliderState {
 		onChange: (values) => mergedProps.onChange?.(values),
 	});
 
-	const [isDragging, setIsDragging] = createSignal(
-		new Array(values().length).fill(false),
-	);
-	const [isEditables, setEditables] = createSignal(
-		new Array(values().length).fill(false),
-	);
+	// Per-thumb flags, written by index. A missing entry reads as `false`, so
+	// the arrays start empty instead of being sized from `values()`.
+	const [isDragging, setIsDragging] = createSignal<boolean[]>([]);
+	const [isEditables, setEditables] = createSignal<boolean[]>([]);
 	const [focusedIndex, setFocusedIndex] = createSignal<number | undefined>(
 		undefined,
 	);
@@ -148,7 +148,7 @@ export function createSliderState(props: StateOpts): SliderState {
 	};
 
 	const isThumbEditable = (index: number) => {
-		return isEditables()[index];
+		return isEditables()[index] ?? false;
 	};
 
 	const setThumbEditable = (index: number) => {
@@ -159,7 +159,8 @@ export function createSliderState(props: StateOpts): SliderState {
 	};
 
 	const updateValue = (index: number, value: number) => {
-		if (mergedProps.isDisabled!() || !isThumbEditable(index)) return;
+		if (mergedProps.isDisabled!() || isReadOnly() || !isThumbEditable(index))
+			return;
 
 		const snappedValue = snapValueToStep(
 			value,
@@ -186,12 +187,18 @@ export function createSliderState(props: StateOpts): SliderState {
 	};
 
 	const updateDragging = (index: number, dragging: boolean) => {
-		if (mergedProps.isDisabled!() || !isThumbEditable(index)) return;
+		if (
+			mergedProps.isDisabled!() ||
+			!isThumbEditable(index) ||
+			(dragging && isReadOnly())
+		)
+			return;
 
-		const wasDragging = isDragging()[index];
+		const wasDragging = isDragging()[index] ?? false;
 		// Read back the array being written: the signal still holds the
 		// previous one until the next flush.
-		const nextDragging = [...replaceIndex(isDragging(), index, dragging)];
+		const nextDragging = isDragging().slice();
+		nextDragging[index] = dragging;
 		setIsDragging(nextDragging);
 
 		if (wasDragging && !nextDragging.some(Boolean)) {
@@ -200,7 +207,7 @@ export function createSliderState(props: StateOpts): SliderState {
 	};
 
 	const getFormattedValue = (value: number) => {
-		return mergedProps.numberFormatter.format(value);
+		return mergedProps.numberFormatter().format(value);
 	};
 
 	const setThumbPercent = (index: number, percent: number) => {
@@ -227,6 +234,9 @@ export function createSliderState(props: StateOpts): SliderState {
 	};
 
 	const snapThumbValue = (index: number, value: number) => {
+		if (isReadOnly()) return;
+
+		dirty = true;
 		const nextValue = values()[index] + value;
 		const nextValues = getNextSortedValues(values(), nextValue, index);
 		if (
@@ -248,12 +258,10 @@ export function createSliderState(props: StateOpts): SliderState {
 	};
 
 	const incrementThumb = (index: number, stepSize = 1) => {
-		dirty = true;
 		snapThumbValue(index, Math.max(stepSize, props.step!()));
 	};
 
 	const decrementThumb = (index: number, stepSize = 1) => {
-		dirty = true;
 		snapThumbValue(index, -Math.max(stepSize, props.step!()));
 	};
 
@@ -262,7 +270,7 @@ export function createSliderState(props: StateOpts): SliderState {
 		getThumbValue: (index) => values()[index],
 		setThumbValue: updateValue,
 		setThumbPercent,
-		isThumbDragging: (index) => isDragging()[index],
+		isThumbDragging: (index) => isDragging()[index] ?? false,
 		setThumbDragging: updateDragging,
 		focusedThumb: focusedIndex,
 		setFocusedThumb: (index: number | undefined) => {

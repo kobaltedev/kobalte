@@ -8,7 +8,7 @@
 
 import { composeEventHandlers } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { merge, omit, type Ref } from "solid-js";
+import { merge, omit, type Ref, untrack } from "solid-js";
 
 import {
 	createFormControlField,
@@ -66,7 +66,7 @@ export function TextFieldInputBase<T extends ValidComponent = "input">(
 	const formControlContext = useFormControlContext();
 	const context = useTextFieldContext();
 
-	const defaultId = context.generateId("input");
+	const defaultId = untrack(() => context.generateId("input"));
 
 	const mergedProps = merge(
 		{
@@ -92,7 +92,7 @@ export function TextFieldInputBase<T extends ValidComponent = "input">(
 		<Polymorphic<TextFieldInputRenderProps>
 			as="input"
 			id={fieldProps.id()}
-			ref={[context.setInputRef, mergedProps.ref]}
+			ref={[context.setInputRef, untrack(() => mergedProps.ref)]}
 			name={formControlContext.name()}
 			value={context.value() ?? ""}
 			required={formControlContext.isRequired()}

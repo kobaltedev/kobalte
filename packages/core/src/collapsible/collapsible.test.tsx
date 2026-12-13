@@ -6,15 +6,18 @@
  * https://github.com/radix-ui/primitives/blob/21a7c97dc8efa79fecca36428eec49f187294085/packages/react/collapsible/src/Collapsible.test.tsx
  */
 
-import { installPointerEvent } from "@kobalte/tests";
+import { installAnimationsMock, installPointerEvent } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
 import type { ComponentProps } from "@solidjs/web";
+import { flush } from "solid-js";
 import { vi } from "vitest";
 
 import * as Collapsible from ".";
 
 const TRIGGER_TEXT = "Trigger";
 const CONTENT_TEXT = "Content";
+
+const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
 const Example = (props: ComponentProps<typeof Collapsible.Root>) => (
 	<Collapsible.Root {...props}>
@@ -87,5 +90,60 @@ describe("Collapsible", () => {
 
 		expect(content).toBeVisible();
 		expect(onOpenChangeSpy).toHaveBeenCalledWith(false);
+	});
+
+	describe("exit animation", () => {
+		const animations = installAnimationsMock();
+
+		it("should keep the content mounted until its exit animation finishes", async () => {
+			const { getByText, queryByText } = render(() => <Example defaultOpen />);
+
+			const finish = animations.animate(getByText(CONTENT_TEXT));
+
+			fireEvent.click(getByText(TRIGGER_TEXT));
+			await wait();
+
+			expect(queryByText(CONTENT_TEXT)).toBeInTheDocument();
+
+			finish();
+			await wait();
+
+			expect(queryByText(CONTENT_TEXT)).not.toBeInTheDocument();
+		});
+
+		it("should unmount the content when no exit animation runs", async () => {
+			const { getByText, queryByText } = render(() => <Example defaultOpen />);
+
+			fireEvent.click(getByText(TRIGGER_TEXT));
+			await wait();
+
+			expect(queryByText(CONTENT_TEXT)).not.toBeInTheDocument();
+		});
+	});
+
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<Collapsible.Root defaultOpen {...extra}>
+					<Collapsible.Trigger {...extra}>{TRIGGER_TEXT}</Collapsible.Trigger>
+					<Collapsible.Content {...extra}>{CONTENT_TEXT}</Collapsible.Content>
+				</Collapsible.Root>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(3);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
 	});
 });

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@solidjs/testing-library";
+import { flush } from "solid-js";
 import { vi } from "vitest";
 
 import { FormValidationContext } from "../form-control/form-validation-context.ts";
@@ -201,5 +202,105 @@ describe("DatePicker", () => {
 		fireEvent.click(screen.getByRole("button"));
 
 		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+	});
+});
+
+describe("DatePicker strict reads", () => {
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { unmount } = render(() => (
+				<DatePicker.Root
+					selectionMode="single"
+					defaultOpen
+					defaultValue={new Date(2024, 0, 15)}
+					validationState="invalid"
+					{...extra}
+				>
+					<DatePicker.Label {...extra}>Date</DatePicker.Label>
+					<DatePicker.Trigger {...extra}>
+						<DatePicker.Value {...extra}>Pick a date</DatePicker.Value>
+					</DatePicker.Trigger>
+					<DatePicker.Description {...extra}>Help</DatePicker.Description>
+					<DatePicker.ErrorMessage {...extra}>Error</DatePicker.ErrorMessage>
+					<DatePicker.Portal>
+						<DatePicker.Content {...extra}>
+							<DatePicker.Calendar {...extra}>
+								<DatePicker.CalendarHeader {...extra}>
+									<DatePicker.CalendarPrevTrigger {...extra}>
+										Previous
+									</DatePicker.CalendarPrevTrigger>
+									<DatePicker.CalendarHeading {...extra} />
+									<DatePicker.CalendarNextTrigger {...extra}>
+										Next
+									</DatePicker.CalendarNextTrigger>
+								</DatePicker.CalendarHeader>
+								<DatePicker.CalendarBody {...extra}>
+									<DatePicker.CalendarGrid {...extra}>
+										<DatePicker.CalendarGridHeader {...extra}>
+											<DatePicker.CalendarGridHeaderRow {...extra}>
+												{(weekDay: any) => (
+													<DatePicker.CalendarGridHeaderCell
+														data-repeat
+														{...extra}
+													>
+														{weekDay()}
+													</DatePicker.CalendarGridHeaderCell>
+												)}
+											</DatePicker.CalendarGridHeaderRow>
+										</DatePicker.CalendarGridHeader>
+										<DatePicker.CalendarGridBody {...extra}>
+											{(weekIndex: any) => (
+												<DatePicker.CalendarGridBodyRow
+													weekIndex={weekIndex()}
+													data-repeat
+													{...extra}
+												>
+													{(date: any) => (
+														<DatePicker.CalendarGridBodyCell
+															date={date()!}
+															data-repeat
+															{...extra}
+														>
+															<DatePicker.CalendarGridBodyCellTrigger
+																data-repeat
+																{...extra}
+															/>
+														</DatePicker.CalendarGridBodyCell>
+													)}
+												</DatePicker.CalendarGridBodyRow>
+											)}
+										</DatePicker.CalendarGridBody>
+									</DatePicker.CalendarGrid>
+								</DatePicker.CalendarBody>
+							</DatePicker.Calendar>
+						</DatePicker.Content>
+					</DatePicker.Portal>
+				</DatePicker.Root>
+			));
+
+			flush();
+
+			// Content is portalled to document.body, so count across the document.
+			const repeated = document.querySelectorAll("[data-repeat]").length;
+			expect(repeated).toBeGreaterThan(0);
+			// Root, Label, Trigger, Value, Description, ErrorMessage, Content,
+			// Calendar, Header, PrevTrigger, Heading, NextTrigger, Body, Grid,
+			// GridHeader, GridHeaderRow, GridBody + every repeated row/cell.
+			expect(document.querySelectorAll("[data-extra]")).toHaveLength(
+				17 + repeated,
+			);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+			unmount();
+		} finally {
+			warn.mockRestore();
+		}
 	});
 });

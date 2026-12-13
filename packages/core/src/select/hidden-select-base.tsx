@@ -119,13 +119,22 @@ export function HiddenSelectBase(props: HiddenSelectBaseProps) {
 				type="text"
 				tabindex={props.selectionManager.isFocused() || props.isOpen ? -1 : 0}
 				style={{ "font-size": "16px" }}
-				required={formControlContext.isRequired()}
+				// This input never holds a value, so it only stands in for the empty
+				// state: required for native validation until an option in the
+				// collection is selected. The <select> below cannot enforce it itself:
+				// with a size above 1 its empty <option /> counts as a real choice.
+				// A selected key that matches no option (e.g. a controlled value set
+				// before async options load) still counts as empty.
+				required={
+					formControlContext.isRequired() &&
+					props.selectionManager.firstSelectedKey() == null
+				}
 				disabled={formControlContext.isDisabled()}
 				readonly={formControlContext.isReadOnly()}
 				onFocus={() => props.focusTrigger()}
 			/>
 			<select
-				ref={[setRef, props.ref]}
+				ref={[setRef, untrack(() => props.ref)]}
 				tabindex={-1}
 				multiple={props.isMultiple}
 				name={formControlContext.name()}

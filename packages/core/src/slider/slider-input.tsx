@@ -1,7 +1,7 @@
 import { callHandler, visuallyHiddenStyles } from "@kobalte/utils";
 import { combineStyle } from "@solid-primitives/props";
 import type { ComponentProps, JSX } from "@solidjs/web";
-import { createEffect, createSignal, merge, omit } from "solid-js";
+import { merge, omit } from "solid-js";
 import {
 	createFormControlField,
 	FORM_CONTROL_FIELD_PROP_NAMES,
@@ -39,8 +39,6 @@ export function SliderInput(props: SliderInputProps) {
 
 	const { fieldProps } = createFormControlField(formControlFieldProps as any);
 
-	const [valueText, setValueText] = createSignal("");
-
 	const onChange: JSX.ChangeEventHandlerUnion<HTMLInputElement, Event> = (
 		e,
 	) => {
@@ -63,15 +61,8 @@ export function SliderInput(props: SliderInputProps) {
 		target.value = String(context.state.values()[thumb.index()]) ?? "";
 	};
 
-	createEffect(
-		() =>
-			thumb.index() === -1
-				? ""
-				: context.state.getThumbValueLabel(thumb.index()),
-		(value) => {
-			setValueText(value);
-		},
-	);
+	const valueText = () =>
+		thumb.index() === -1 ? "" : context.state.getThumbValueLabel(thumb.index());
 
 	return (
 		<input

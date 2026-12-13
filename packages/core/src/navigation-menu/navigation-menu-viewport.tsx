@@ -15,6 +15,7 @@ import {
 	omit,
 	type Ref,
 	Show,
+	untrack,
 } from "solid-js";
 import {
 	DismissableLayer,
@@ -135,7 +136,7 @@ export function NavigationMenuViewport<T extends ValidComponent = "li">(
 				>
 					as="li"
 					role="presentation"
-					ref={[context.setViewportRef, props.ref]}
+					ref={[context.setViewportRef, untrack(() => props.ref)]}
 					excludedElements={[context.rootRef]}
 					bypassTopMostLayerCheck
 					style={combineStyle(

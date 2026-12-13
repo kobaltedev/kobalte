@@ -324,8 +324,10 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 
 			input.value = text;
 
-			const position = Math.min(caretPosition ?? text.length, text.length);
-			input.setSelectionRange?.(position, position);
+			if (typeof input.selectionStart === "number") {
+				const position = Math.min(caretPosition ?? text.length, text.length);
+				input.setSelectionRange?.(position, position);
+			}
 		},
 	);
 
@@ -333,7 +335,8 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 		value,
 		setValue,
 		rawValue: () => parseRawValue(value()),
-		generateId: (suffix: string) => `${access(formControlProps.id)}-${suffix}`,
+		generateId: (suffix: string) =>
+			`${untrack(() => access(formControlProps.id))}-${suffix}`,
 		formatNumber,
 		displayValue,
 		format: (nextRawValue?: number) => {
@@ -433,7 +436,7 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 		},
 		(rawValue) => {
 			if (rawValue === undefined) return;
-			mergedProps.onRawValueChange?.(rawValue);
+			untrack(() => mergedProps.onRawValueChange)?.(rawValue);
 		},
 	);
 
@@ -442,7 +445,7 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 			<NumberFieldContext value={context}>
 				<Polymorphic<NumberFieldRootRenderProps>
 					as="div"
-					ref={[setRef, mergedProps.ref]}
+					ref={[setRef, untrack(() => mergedProps.ref)]}
 					role="group"
 					id={access(formControlProps.id)}
 					{...formControlContext.dataset()}

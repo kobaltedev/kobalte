@@ -18,6 +18,7 @@ import {
 	omit,
 	onSettled,
 	type Ref,
+	untrack,
 } from "solid-js";
 import {
 	createFormControl,
@@ -127,7 +128,7 @@ export function OTPFieldRoot<T extends ValidComponent = "div">(
 	);
 
 	// Track controllability on first render only.
-	const initialIsControlled = mergedProps.value !== undefined;
+	const initialIsControlled = untrack(() => mergedProps.value !== undefined);
 
 	const [value, setValueRaw] = createControllableSignal<string>({
 		value: () => (initialIsControlled ? (mergedProps.value ?? "") : undefined),
@@ -154,9 +155,13 @@ export function OTPFieldRoot<T extends ValidComponent = "div">(
 	createEffect(
 		() => value() ?? "",
 		(v) => {
-			if (v.length === mergedProps.maxLength) {
-				mergedProps.onComplete?.(v);
-			}
+			// The callback is untracked; read the props as a snapshot so a
+			// `maxLength` change alone does not fire `onComplete`.
+			untrack(() => {
+				if (v.length === mergedProps.maxLength) {
+					mergedProps.onComplete?.(v);
+				}
+			});
 		},
 	);
 
@@ -189,7 +194,8 @@ export function OTPFieldRoot<T extends ValidComponent = "div">(
 		activeSlots,
 		shiftPWManagers: () => mergedProps.shiftPWManagers ?? true,
 		rootHeight,
-		generateId: (suffix: string) => `${access(mergedProps.id)}-${suffix}`,
+		generateId: (suffix: string) =>
+			`${untrack(() => access(mergedProps.id))}-${suffix}`,
 		setValue,
 		setIsFocused,
 		setIsHovered,
@@ -202,7 +208,7 @@ export function OTPFieldRoot<T extends ValidComponent = "div">(
 			<OTPFieldContext value={context}>
 				<Polymorphic<OTPFieldRootRenderProps>
 					as="div"
-					ref={[setRef, mergedProps.ref] as any}
+					ref={[setRef, untrack(() => mergedProps.ref)] as any}
 					style={resolvedStyle()}
 					role="group"
 					id={access(mergedProps.id)}

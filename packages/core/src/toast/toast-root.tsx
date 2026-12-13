@@ -171,12 +171,14 @@ export function ToastRoot<T extends ValidComponent = "li">(
 		{ ownedWrite: true },
 	);
 	const [isAnimationEnabled, setIsAnimationEnabled] = createSignal(true);
-	const [_ref, setRef] = createSignal<HTMLElement | undefined>(undefined, {
+	const [ref, setRef] = createSignal<HTMLElement | undefined>(undefined, {
 		ownedWrite: true,
 	});
 
 	const { isMounted: present } = createPresence(() => isOpen() || undefined, {
 		transitionDuration: 0,
+		animations: true,
+		element: ref,
 	});
 
 	const duration = createMemo(
@@ -197,12 +199,14 @@ export function ToastRoot<T extends ValidComponent = "li">(
 		setIsAnimationEnabled(true);
 	};
 
+	// The timer and removal helpers below run from effect callbacks, which are
+	// untracked by design, so the props they consult are read untracked.
 	const deleteToast = () => {
-		toastStore.remove(mergedProps.toastId!);
+		toastStore.remove(untrack(() => mergedProps.toastId!));
 	};
 
 	const startTimer = (duration: number) => {
-		if (!duration || mergedProps.persistent) {
+		if (!duration || untrack(() => mergedProps.persistent)) {
 			return;
 		}
 
@@ -215,7 +219,7 @@ export function ToastRoot<T extends ValidComponent = "li">(
 	const resumeTimer = () => {
 		startTimer(closeTimerRemainingTime);
 
-		mergedProps.onResume?.();
+		untrack(() => mergedProps.onResume?.());
 	};
 
 	const pauseTimer = () => {
@@ -224,7 +228,7 @@ export function ToastRoot<T extends ValidComponent = "li">(
 
 		window.clearTimeout(closeTimerId);
 
-		mergedProps.onPause?.();
+		untrack(() => mergedProps.onPause?.());
 	};
 
 	const onKeyDown: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent> = (e) => {
@@ -430,7 +434,7 @@ export function ToastRoot<T extends ValidComponent = "li">(
 		duration,
 		isPersistent: () => mergedProps.persistent ?? false,
 		closeTimerStartTime: () => closeTimerStartTime,
-		generateId: (suffix: string) => `${others.id}-${suffix}`,
+		generateId: (suffix: string) => `${untrack(() => others.id)}-${suffix}`,
 		registerTitleId: createRegisterId(setTitleId),
 		registerDescriptionId: createRegisterId(setDescriptionId),
 	};
@@ -440,7 +444,7 @@ export function ToastRoot<T extends ValidComponent = "li">(
 			<ToastContext value={context}>
 				<Polymorphic<ToastRootRenderProps>
 					as="li"
-					ref={[setRef, mergedProps.ref]}
+					ref={[setRef, untrack(() => mergedProps.ref)]}
 					role="status"
 					tabindex={0}
 					style={combineStyle(

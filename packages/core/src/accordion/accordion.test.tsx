@@ -10,7 +10,7 @@ import { installPointerEvent } from "@kobalte/tests";
 import { fireEvent, render, within } from "@solidjs/testing-library";
 import type { ComponentProps } from "@solidjs/web";
 import userEvent from "@testing-library/user-event";
-import { For } from "solid-js";
+import { For, flush } from "solid-js";
 import { vi } from "vitest";
 
 import * as Accordion from ".";
@@ -465,5 +465,35 @@ describe.skipIf(process.env.GITHUB_ACTIONS)("Accordion", () => {
 
 			expect(onChangeSpy).toHaveBeenCalledTimes(2);
 		});
+	});
+
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<Accordion.Root defaultValue={["one"]} {...extra}>
+					<Accordion.Item value="one" {...extra}>
+						<Accordion.Header {...extra}>
+							<Accordion.Trigger {...extra}>Trigger</Accordion.Trigger>
+						</Accordion.Header>
+						<Accordion.Content {...extra}>Content</Accordion.Content>
+					</Accordion.Item>
+				</Accordion.Root>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(5);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
 	});
 });

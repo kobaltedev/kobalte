@@ -232,7 +232,7 @@ export function SelectBase<
 			id: defaultId,
 			selectionMode: "single",
 			disallowEmptySelection: false,
-			closeOnSelection: props.selectionMode === "single",
+			closeOnSelection: untrack(() => props.selectionMode === "single"),
 			allowDuplicateSelectionEvents: true,
 			gutter: 8,
 			sameWidth: true,
@@ -312,6 +312,7 @@ export function SelectBase<
 		"detachedPadding",
 		"arrowPadding",
 		"overflowPadding",
+		"boundary",
 	);
 	const others = omit(
 		mergedProps,
@@ -354,6 +355,7 @@ export function SelectBase<
 		"detachedPadding",
 		"arrowPadding",
 		"overflowPadding",
+		"boundary",
 		...FORM_CONTROL_PROP_NAMES,
 	);
 
@@ -481,7 +483,7 @@ export function SelectBase<
 
 	const { isMounted: contentPresent } = createPresence(
 		() => mergedProps.forceMount || disclosureState.isOpen() || undefined,
-		{ transitionDuration: 0 },
+		{ transitionDuration: 0, animations: true, element: contentRef },
 	);
 
 	const focusListbox = () => {
@@ -617,7 +619,8 @@ export function SelectBase<
 		renderItem,
 		renderSection,
 		removeOptionFromSelection,
-		generateId: (suffix: string) => `${access(formControlProps.id)}-${suffix}`,
+		generateId: (suffix: string) =>
+			`${untrack(() => access(formControlProps.id))}-${suffix}`,
 		registerTriggerId: createRegisterId(setTriggerId),
 		registerValueId: createRegisterId(setValueId),
 		registerListboxId: createRegisterId(setListboxId),

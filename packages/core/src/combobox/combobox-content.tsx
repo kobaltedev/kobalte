@@ -1,6 +1,6 @@
 import { createFocusTrap } from "@solid-primitives/focus";
 import {
-	createHideOutside,
+	createInertOthers,
 	type FocusOutsideEvent,
 	type InteractOutsideEvent,
 	type PointerDownOutsideEvent,
@@ -9,7 +9,7 @@ import {
 import { combineStyle } from "@solid-primitives/props";
 import { createPreventScroll } from "@solid-primitives/scroll";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { type Component, createSignal, omit, Show } from "solid-js";
+import { type Component, createSignal, omit, Show, untrack } from "solid-js";
 import {
 	DismissableLayer,
 	type DismissableLayerCommonProps,
@@ -74,6 +74,10 @@ export function ComboboxContent<T extends ValidComponent = "div">(
 
 	const context = useComboboxContext();
 
+	// Plain signal updated by DismissableLayer whenever a child layer registers/unregisters.
+	// Included in createInertOthers targets so portalled child overlays are not inerted. (#766)
+	const [nestedLayers, setNestedLayers] = createSignal<Element[]>([]);
+
 	const others = omit(
 		props as ComboboxContentProps,
 		"ref",
@@ -102,25 +106,18 @@ export function ComboboxContent<T extends ValidComponent = "div">(
 		}
 	};
 
-	// aria-hide everything except the content (better supported equivalent to setting aria-modal)
-	createHideOutside({
-		disabled: () => !(context.isOpen() && context.isModal()),
-		targets: () => {
-			const excludedElements = [];
-
-			if (ref()) {
-				excludedElements.push(ref()!);
-			}
-
-			const controlEl = context.controlRef();
-			if (controlEl) {
-				excludedElements.push(controlEl);
-			}
-
-			return excludedElements;
-		},
-		alwaysVisibleSelector: "[data-kb-top-layer], [data-live-announcer]",
-	});
+	// Inert everything except the content and control (better supported equivalent to setting aria-modal).
+	// Also include nested portalled layers. See: #766
+	createInertOthers(
+		() =>
+			[
+				ref(),
+				context.controlRef(),
+				...(nestedLayers() as HTMLElement[]),
+			].filter(Boolean) as HTMLElement[],
+		() => context.isOpen() && context.isModal(),
+		{ ignoreSelector: "[data-kb-top-layer], [data-live-announcer]" },
+	);
 
 	createPreventScroll({
 		element: ref,
@@ -138,8 +135,12 @@ export function ComboboxContent<T extends ValidComponent = "div">(
 			props.onCloseAutoFocus?.(e);
 
 			if (!e.defaultPrevented) {
-				context.inputRef()?.focus({ preventScroll: true });
-				e.preventDefault();
+				// Only take over focus-restore when input exists. (#768)
+				const input = context.inputRef();
+				if (input) {
+					input.focus({ preventScroll: true });
+					e.preventDefault();
+				}
 			}
 		},
 	});
@@ -157,10 +158,11 @@ export function ComboboxContent<T extends ValidComponent = "div">(
 							context.setContentRef(el);
 							setRef(el);
 						},
-						props.ref,
+						untrack(() => props.ref),
 					]}
 					disableOutsidePointerEvents={context.isModal() && context.isOpen()}
 					excludedElements={[context.controlRef]}
+					_nestedLayersSetter={setNestedLayers}
 					style={combineStyle(
 						{
 							"--kb-combobox-content-transform-origin":

@@ -63,6 +63,17 @@ describe("Calendar", () => {
 		expect(dayButtons.length).toBeGreaterThanOrEqual(31);
 	});
 
+	it("does not render a page-level header landmark by default", () => {
+		const { queryByRole } = render(() => (
+			<CalendarExample
+				selectionMode="single"
+				defaultFocusedValue={new Date(2024, 0, 15)}
+			/>
+		));
+
+		expect(queryByRole("banner")).toBeNull();
+	});
+
 	it("selects a date by click in 'single' selection mode", () => {
 		const onChangeSpy = vi.fn();
 

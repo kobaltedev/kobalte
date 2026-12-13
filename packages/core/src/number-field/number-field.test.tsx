@@ -49,6 +49,51 @@ describe("NumberField", () => {
 		expect(input.value).toBe("4");
 	});
 
+	it("syncs a controlled number input without halting reactivity", () => {
+		const [count, setCount] = createSignal(0);
+		const { getByRole } = render(() => (
+			<>
+				<NumberField.Root value="5">
+					<NumberField.Input type="number" />
+				</NumberField.Root>
+				<output>{count()}</output>
+			</>
+		));
+
+		const input = getByRole("spinbutton") as HTMLInputElement;
+		const status = getByRole("status");
+		expect(input.value).toBe("5");
+		expect(input.selectionStart).toBeNull();
+		expect(status).toHaveTextContent("0");
+
+		fireEvent.input(input, { target: { value: "56" } });
+		flush();
+		expect(input.value).toBe("5");
+
+		setCount(1);
+		flush();
+		expect(status).toHaveTextContent("1");
+	});
+
+	it("restores the caret when a controlled text input rejects an edit", () => {
+		const { getByRole } = render(() => (
+			<NumberField.Root value="123">
+				<NumberField.Input />
+			</NumberField.Root>
+		));
+
+		const input = getByRole("spinbutton") as HTMLInputElement;
+		expect(input.type).toBe("text");
+		input.value = "1423";
+		input.setSelectionRange(2, 2);
+		fireEvent.input(input);
+		flush();
+
+		expect(input.value).toBe("123");
+		expect(input.selectionStart).toBe(2);
+		expect(input.selectionEnd).toBe(2);
+	});
+
 	it("name can be controlled", async () => {
 		const { getByTestId } = render(() => (
 			<NumberField.Root name="favorite-number">
@@ -858,5 +903,43 @@ describe("NumberField", () => {
 		// Once the batch completes, `aria-valuenow` is dropped with the value.
 		flush();
 		expect(input).not.toHaveAttribute("aria-valuenow");
+	});
+
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<NumberField.Root
+					name="amount"
+					defaultValue="1"
+					validationState="invalid"
+					{...extra}
+				>
+					<NumberField.Label {...extra}>Amount</NumberField.Label>
+					<NumberField.HiddenInput {...extra} />
+					<NumberField.Input {...extra} />
+					<NumberField.IncrementTrigger {...extra} />
+					<NumberField.DecrementTrigger {...extra} />
+					<NumberField.Description {...extra}>
+						Description
+					</NumberField.Description>
+					<NumberField.ErrorMessage {...extra}>Error</NumberField.ErrorMessage>
+				</NumberField.Root>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(8);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
 	});
 });

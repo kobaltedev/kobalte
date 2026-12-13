@@ -1,4 +1,4 @@
-import { renderToString } from "@solidjs/web";
+import { type ComponentProps, renderToString } from "@solidjs/web";
 import { describe, expect, it } from "vitest";
 
 import * as TextField from ".";
@@ -72,5 +72,22 @@ describe("TextField (SSR)", () => {
 		// The error message id is only derived when the field is invalid.
 		const described = attr(html, "aria-describedby")[0]?.split(" ") ?? [];
 		expect(described.some((id) => id.endsWith("-error-message"))).toBe(false);
+	});
+
+	it("keeps the label's 'for' when the label renders a component", () => {
+		// biome-ignore lint/a11y/noLabelWithoutControl: `for` arrives through the spread props.
+		const MyLabel = (props: ComponentProps<"label">) => <label {...props} />;
+
+		const html = renderToString(() => (
+			<TextField.Root>
+				<TextField.Label as={MyLabel}>Email</TextField.Label>
+				<TextField.Input />
+			</TextField.Root>
+		));
+
+		// There is no ref on the server, so `for` relies on the "label" seed.
+		const inputId = attr(html, "id").find((id) => id.endsWith("-input"));
+		expect(inputId).toBeDefined();
+		expect(attr(html, "for")).toEqual([inputId]);
 	});
 });

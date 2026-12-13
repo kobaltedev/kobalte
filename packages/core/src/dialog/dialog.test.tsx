@@ -6,11 +6,50 @@
  * https://github.com/adobe/react-spectrum/blob/810579b671791f1593108f62cdc1893de3a220e3/packages/@react-spectrum/dialog/test/Dialog.test.js
  */
 
-import { render } from "@solidjs/testing-library";
+import { installAnimationsMock } from "@kobalte/tests";
+import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
+import { Portal } from "@solidjs/web";
+import { createSignal, flush } from "solid-js";
+import { vi } from "vitest";
 
+import { DismissableLayer } from "../dismissable-layer/index.ts";
 import * as Dialog from ".";
 
 describe("Dialog", () => {
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+		try {
+			const extra = () => ({ "data-extra": "" });
+
+			const { baseElement: container } = render(() => (
+				<Dialog.Root defaultOpen {...extra}>
+					<Dialog.Trigger {...extra}>trigger</Dialog.Trigger>
+					<Dialog.Portal {...extra}>
+						<Dialog.Overlay {...extra} />
+						<Dialog.Content {...extra}>
+							<Dialog.Title {...extra}>title</Dialog.Title>
+							<Dialog.Description {...extra}>description</Dialog.Description>
+							<Dialog.CloseButton {...extra}>close</Dialog.CloseButton>
+						</Dialog.Content>
+					</Dialog.Portal>
+				</Dialog.Root>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(6);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
 	it("should be labelled by its dialog title", () => {
 		const { getByRole, getByTestId } = render(() => (
 			<Dialog.Root open>
@@ -41,5 +80,322 @@ describe("Dialog", () => {
 		const description = getByTestId("description");
 
 		expect(panel).toHaveAttribute("aria-describedby", description.id);
+	});
+
+	describe("hide outside", () => {
+		const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+
+		const outside: HTMLElement[] = [];
+
+		const addToBody = (attrs: Record<string, string> = {}) => {
+			const el = document.createElement("div");
+			for (const [name, value] of Object.entries(attrs)) {
+				el.setAttribute(name, value);
+			}
+			document.body.appendChild(el);
+			outside.push(el);
+			return el;
+		};
+
+		afterEach(() => {
+			for (const el of outside.splice(0)) el.remove();
+		});
+
+		it("should aria-hide everything outside a modal dialog while open and restore it on close", async () => {
+			const sibling = addToBody();
+			const topLayer = addToBody({ "data-kb-top-layer": "" });
+			const announcer = addToBody({ "data-live-announcer": "true" });
+
+			const [open, setOpen] = createSignal(false);
+
+			render(() => (
+				<Dialog.Root open={open()}>
+					<Dialog.Portal>
+						<Dialog.Content>content</Dialog.Content>
+					</Dialog.Portal>
+				</Dialog.Root>
+			));
+
+			setOpen(true);
+			await wait();
+
+			const dialog = document.querySelector<HTMLElement>("[role=dialog]")!;
+			expect(dialog).toBeInTheDocument();
+			expect(sibling).toHaveAttribute("aria-hidden", "true");
+			expect(topLayer).not.toHaveAttribute("aria-hidden");
+			expect(announcer).not.toHaveAttribute("aria-hidden");
+			expect(dialog.closest("[aria-hidden]")).toBeNull();
+
+			const late = addToBody();
+			await wait();
+
+			expect(late).toHaveAttribute("aria-hidden", "true");
+
+			// A top layer nested in content added while open stays visible.
+			const lateWrapper = addToBody();
+			const lateTopLayer = document.createElement("div");
+			lateTopLayer.setAttribute("data-kb-top-layer", "");
+			lateWrapper.appendChild(lateTopLayer);
+			await wait();
+
+			expect(lateTopLayer.closest('[aria-hidden="true"]')).toBeNull();
+
+			setOpen(false);
+			await wait();
+
+			expect(sibling).not.toHaveAttribute("aria-hidden");
+			expect(late).not.toHaveAttribute("aria-hidden");
+		});
+
+		it("should not aria-hide anything outside a non-modal dialog", async () => {
+			const sibling = addToBody();
+
+			render(() => (
+				<Dialog.Root open modal={false}>
+					<Dialog.Portal>
+						<Dialog.Content>content</Dialog.Content>
+					</Dialog.Portal>
+				</Dialog.Root>
+			));
+
+			await wait();
+
+			expect(sibling).not.toHaveAttribute("aria-hidden");
+		});
+
+		it("should keep the lower dialog's nodes hidden until both stacked dialogs close", async () => {
+			const sibling = addToBody();
+
+			const [outerOpen, setOuterOpen] = createSignal(true);
+			const [innerOpen, setInnerOpen] = createSignal(false);
+
+			render(() => (
+				<Dialog.Root open={outerOpen()}>
+					<Dialog.Portal>
+						<Dialog.Content>
+							outer
+							<Dialog.Root open={innerOpen()}>
+								<Dialog.Portal>
+									<Dialog.Content>inner</Dialog.Content>
+								</Dialog.Portal>
+							</Dialog.Root>
+						</Dialog.Content>
+					</Dialog.Portal>
+				</Dialog.Root>
+			));
+
+			await wait();
+			setInnerOpen(true);
+			await wait();
+
+			const [outer, inner] = Array.from(
+				document.querySelectorAll<HTMLElement>("[role=dialog]"),
+			);
+			expect(inner.closest("[aria-hidden]")).toBeNull();
+			expect(outer.closest("[aria-hidden]")).not.toBeNull();
+			expect(sibling).toHaveAttribute("aria-hidden", "true");
+
+			setInnerOpen(false);
+			await wait();
+
+			expect(outer.closest("[aria-hidden]")).toBeNull();
+			expect(sibling).toHaveAttribute("aria-hidden", "true");
+
+			setOuterOpen(false);
+			await wait();
+
+			expect(sibling).not.toHaveAttribute("aria-hidden");
+		});
+	});
+
+	describe("exit animation", () => {
+		const animations = installAnimationsMock();
+
+		const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+
+		const renderDialog = () => {
+			const [open, setOpen] = createSignal(true);
+
+			const result = render(() => (
+				<Dialog.Root open={open()}>
+					<Dialog.Overlay data-testid="overlay" />
+					<Dialog.Content>content</Dialog.Content>
+				</Dialog.Root>
+			));
+
+			return { ...result, setOpen };
+		};
+
+		it("should keep the content mounted until its exit animation finishes", async () => {
+			const { getByRole, queryByRole, queryByTestId, setOpen } = renderDialog();
+
+			const finish = animations.animate(getByRole("dialog"));
+
+			setOpen(false);
+			await wait();
+
+			expect(queryByRole("dialog")).toBeInTheDocument();
+			expect(queryByTestId("overlay")).not.toBeInTheDocument();
+
+			finish();
+			await wait();
+
+			expect(queryByRole("dialog")).not.toBeInTheDocument();
+		});
+
+		it("should keep the overlay mounted until its exit animation finishes", async () => {
+			const { getByTestId, queryByRole, queryByTestId, setOpen } =
+				renderDialog();
+
+			const finish = animations.animate(getByTestId("overlay"));
+
+			setOpen(false);
+			await wait();
+
+			expect(queryByTestId("overlay")).toBeInTheDocument();
+			expect(queryByRole("dialog")).not.toBeInTheDocument();
+
+			finish();
+			await wait();
+
+			expect(queryByTestId("overlay")).not.toBeInTheDocument();
+		});
+
+		it("should restore body pointer events and scrolling at the right time during the exit animation", async () => {
+			const { getByRole, queryByRole, setOpen } = renderDialog();
+
+			expect(document.body.style.pointerEvents).toBe("none");
+			expect(document.documentElement.style.overflow).toBe("hidden");
+
+			const finish = animations.animate(getByRole("dialog"));
+
+			setOpen(false);
+			await wait();
+
+			// Pointer blocking follows the open state, so it ends when the close starts.
+			expect(queryByRole("dialog")).toBeInTheDocument();
+			expect(document.body.style.pointerEvents).not.toBe("none");
+			// Scroll locking follows the mounted content, so it lasts until the exit ends.
+			expect(document.documentElement.style.overflow).toBe("hidden");
+
+			finish();
+			await wait();
+
+			expect(queryByRole("dialog")).not.toBeInTheDocument();
+			expect(document.documentElement.style.overflow).not.toBe("hidden");
+		});
+
+		it("should unmount the content and overlay when no exit animation runs", async () => {
+			const { queryByRole, queryByTestId, setOpen } = renderDialog();
+
+			setOpen(false);
+			await wait();
+
+			expect(queryByRole("dialog")).not.toBeInTheDocument();
+			expect(queryByTestId("overlay")).not.toBeInTheDocument();
+		});
+	});
+
+	describe("#768 - modal dialog without trigger restores focus correctly", () => {
+		it("restores focus to the previously-focused element when no Dialog.Trigger is rendered", async () => {
+			// The bug: onCloseAutoFocus called e.preventDefault() unconditionally in modal
+			// mode, cancelling createFocusTrap's restore to originalFocusedElement when
+			// triggerRef() was undefined. Focus was left on <body>.
+			//
+			// createFocusTrap's focus-restore path goes through afterPaint (double rAF).
+			// jsdom has no requestAnimationFrame by default, so we fake it here to
+			// exercise the actual code path; without faking rAF this test always passes
+			// because focus never moves in the first place.
+			vi.useFakeTimers({ toFake: ["requestAnimationFrame"] });
+
+			try {
+				const [open, setOpen] = createSignal(false);
+
+				const { getByTestId, getByRole, queryByRole } = render(() => (
+					<div>
+						{/* Plain button - not a Dialog.Trigger, so triggerRef() is undefined */}
+						<button
+							data-testid="opener"
+							type="button"
+							onClick={() => setOpen(true)}
+						>
+							open
+						</button>
+						<Dialog.Root open={open()} onOpenChange={setOpen} modal>
+							<Dialog.Content>
+								<Dialog.Title>title</Dialog.Title>
+							</Dialog.Content>
+						</Dialog.Root>
+					</div>
+				));
+
+				const opener = getByTestId("opener");
+				opener.focus();
+				expect(document.activeElement).toBe(opener);
+
+				// Open the dialog - opener becomes originalFocusedElement inside createFocusTrap
+				fireEvent.click(opener);
+				await waitFor(() => expect(getByRole("dialog")).toBeTruthy());
+
+				// Advance rAF to let triggerInitialFocus run; focus moves into the dialog
+				await vi.runAllTimersAsync();
+				expect(document.activeElement).not.toBe(opener);
+
+				// Close via Escape - createFocusTrap cleanup schedules triggerRestoreFocus
+				fireEvent.keyDown(document.activeElement ?? document.body, {
+					key: "Escape",
+					code: "Escape",
+				});
+				await waitFor(() => expect(queryByRole("dialog")).toBeNull());
+
+				// Advance rAF to let scheduleFocusRestore run.
+				// Bug: main unconditionally called e.preventDefault() in onCloseAutoFocus,
+				// which blocked createFocusTrap from calling originalFocusedElement.focus().
+				// Fix: e.preventDefault() is only called when triggerRef() is defined.
+				await vi.runAllTimersAsync();
+				expect(document.activeElement).toBe(opener);
+			} finally {
+				vi.useRealTimers();
+			}
+		});
+	});
+
+	describe("#766 - portalled child overlay inside modal dialog is not aria-hidden", () => {
+		it("portalled child layer rendered via Portal is not aria-hidden by the modal dialog", async () => {
+			// The bug: createInertOthers only had Dialog.Content as its target, so a
+			// DismissableLayer rendered via Portal (outside the dialog's DOM subtree)
+			// was made inert and aria-hidden along with the rest of the page.
+			const [nestedOpen, setNestedOpen] = createSignal(false);
+
+			const { getByRole } = render(() => (
+				<Dialog.Root open modal>
+					<Dialog.Content>
+						<Dialog.Title>title</Dialog.Title>
+						<button type="button" onClick={() => setNestedOpen(true)}>
+							open nested
+						</button>
+						{/*
+						 * Portal renders outside the dialog's DOM subtree (into document.body).
+						 * Without the fix, createInertOthers would set aria-hidden="true" on it
+						 * because it is a sibling of the render root, not inside the target.
+						 */}
+						<Portal>
+							{nestedOpen() && (
+								<DismissableLayer data-testid="portalled-layer" />
+							)}
+						</Portal>
+					</Dialog.Content>
+				</Dialog.Root>
+			));
+
+			fireEvent.click(getByRole("button", { name: "open nested" }));
+
+			await waitFor(() => {
+				expect(screen.getByTestId("portalled-layer")).not.toHaveAttribute(
+					"aria-hidden",
+					"true",
+				);
+			});
+		});
 	});
 });

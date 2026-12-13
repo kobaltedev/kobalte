@@ -1,4 +1,5 @@
 import { fireEvent, render } from "@solidjs/testing-library";
+import { flush } from "solid-js";
 import { vi } from "vitest";
 
 import * as Pagination from ".";
@@ -273,5 +274,46 @@ describe("Pagination", () => {
 
 		expect(onPageChange).toBeCalledTimes(1);
 		expect(onPageChange).toHaveBeenCalledWith(5);
+	});
+});
+
+describe("Pagination strict reads", () => {
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<Pagination.Root
+					count={10}
+					defaultPage={5}
+					itemComponent={(props) => (
+						<Pagination.Item page={props.page} {...extra}>
+							{props.page}
+						</Pagination.Item>
+					)}
+					ellipsisComponent={() => (
+						<Pagination.Ellipsis {...extra}>...</Pagination.Ellipsis>
+					)}
+					{...extra}
+				>
+					<Pagination.Previous {...extra}>Previous</Pagination.Previous>
+					<Pagination.Items />
+					<Pagination.Next {...extra}>Next</Pagination.Next>
+				</Pagination.Root>
+			));
+			flush();
+
+			// Root, Previous, Next, 5 items (1, 4, 5, 6, 10) and 2 ellipses.
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(10);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
 	});
 });

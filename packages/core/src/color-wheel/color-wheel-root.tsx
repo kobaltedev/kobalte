@@ -16,6 +16,7 @@ import {
 	merge,
 	omit,
 	type Ref,
+	untrack,
 } from "solid-js";
 import { createColorPickerBinding } from "../color-picker/create-color-picker-binding.ts";
 import {
@@ -310,13 +311,14 @@ export function ColorWheelRoot<T extends ValidComponent = "div">(
 		onDrag,
 		onDragEnd,
 		getThumbValueLabel,
-		getValueLabel: mergedProps.getValueLabel,
+		getValueLabel: (param: Color) => mergedProps.getValueLabel!(param),
 		onStepKeyDown,
 		trackRef,
 		setTrackRef,
 		thumbRef,
 		setThumbRef,
-		generateId: (suffix: string) => `${access(formControlProps.id)}-${suffix}`,
+		generateId: (suffix: string) =>
+			`${untrack(() => access(formControlProps.id))}-${suffix}`,
 	};
 
 	return (
@@ -324,7 +326,7 @@ export function ColorWheelRoot<T extends ValidComponent = "div">(
 			<ColorWheelContext value={context}>
 				<Polymorphic<ColorWheelRootRenderProps>
 					as="div"
-					ref={[setRef, mergedProps.ref]}
+					ref={[setRef, untrack(() => mergedProps.ref)]}
 					role="group"
 					id={access(formControlProps.id)!}
 					{...formControlContext.dataset()}

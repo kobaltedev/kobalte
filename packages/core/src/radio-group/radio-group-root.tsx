@@ -211,7 +211,7 @@ export function RadioGroupRoot<T extends ValidComponent = "div">(
 			<RadioGroupContext value={context}>
 				<Polymorphic<RadioGroupRootRenderProps>
 					as="div"
-					ref={[setRef, mergedProps.ref]}
+					ref={[setRef, untrack(() => mergedProps.ref)]}
 					role="radiogroup"
 					id={access(formControlProps.id)!}
 					aria-invalid={

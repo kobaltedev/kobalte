@@ -197,7 +197,7 @@ export function ResizableHandle<T extends ValidComponent = "button">(
 				element: el,
 				orientation: untrack(() => context.orientation()),
 				handleCursorStyle: context.handleCursorStyle,
-				altKey: p.altKey,
+				altKey: untrack(() => p.altKey),
 				startIntersection: {
 					handle: startIntersection,
 					setHandle: (h) => {
@@ -325,7 +325,7 @@ export function ResizableHandle<T extends ValidComponent = "button">(
 	return (
 		// biome-ignore lint/a11y/useSemanticElements: Resizable separator
 		<button
-			ref={[setRef, p.ref] as Ref<HTMLButtonElement>}
+			ref={[setRef, untrack(() => p.ref)] as Ref<HTMLButtonElement>}
 			type="button"
 			style={combineStyle(
 				{

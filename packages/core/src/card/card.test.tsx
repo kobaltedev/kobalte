@@ -1,4 +1,6 @@
 import { render } from "@solidjs/testing-library";
+import { flush } from "solid-js";
+import { vi } from "vitest";
 
 import * as Card from ".";
 
@@ -89,5 +91,36 @@ describe("Card", () => {
 		expect(getByTestId("header-action")).toBeInstanceOf(HTMLDivElement);
 		expect(getByTestId("content")).toBeInstanceOf(HTMLDivElement);
 		expect(getByTestId("footer")).toBeInstanceOf(HTMLDivElement);
+	});
+
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<Card.Root {...extra}>
+					<Card.Header {...extra}>
+						<Card.Title {...extra}>Title</Card.Title>
+						<Card.Description {...extra}>Description</Card.Description>
+						<Card.HeaderAction {...extra}>Action</Card.HeaderAction>
+					</Card.Header>
+					<Card.Content {...extra}>Content</Card.Content>
+					<Card.Footer {...extra}>Footer</Card.Footer>
+				</Card.Root>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(7);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
 	});
 });

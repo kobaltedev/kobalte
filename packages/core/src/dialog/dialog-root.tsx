@@ -4,6 +4,7 @@ import {
 	createUniqueId,
 	merge,
 	type ParentProps,
+	untrack,
 } from "solid-js";
 import {
 	createDisclosureState,
@@ -110,12 +111,12 @@ export function DialogRoot(props: DialogRootProps) {
 
 	const { isMounted: overlayPresent } = createPresence(
 		() => shouldMount() || undefined,
-		{ transitionDuration: 0 },
+		{ transitionDuration: 0, animations: true, element: overlayRef },
 	);
 
 	const { isMounted: contentPresent } = createPresence(
 		() => shouldMount() || undefined,
-		{ transitionDuration: 0 },
+		{ transitionDuration: 0, animations: true, element: contentRef },
 	);
 
 	const context: DialogContextValue = {
@@ -136,7 +137,8 @@ export function DialogRoot(props: DialogRootProps) {
 		close: disclosureState.close,
 		toggle: disclosureState.toggle,
 		setTriggerRef,
-		generateId: (suffix: string) => `${mergedProps.id}-${suffix}`,
+		generateId: (suffix: string) =>
+			`${untrack(() => mergedProps.id)}-${suffix}`,
 		registerContentId: createRegisterId(setContentId),
 		registerTitleId: createRegisterId(setTitleId),
 		registerDescriptionId: createRegisterId(setDescriptionId),

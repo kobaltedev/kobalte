@@ -21,6 +21,7 @@ import {
 	type Setter,
 	untrack,
 } from "solid-js";
+import { isInTopLayer } from "../dismissable-layer/layer-stack.tsx";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -120,7 +121,7 @@ export function MenubarRoot<T extends ValidComponent = "div">(
 	const [autoFocusMenu, setAutoFocusMenu] = createControllableSignal({
 		value: () => mergedProps.autoFocusMenu,
 		defaultValue: () => false,
-		onChange: mergedProps.onAutoFocusMenuChange,
+		onChange: (value) => mergedProps.onAutoFocusMenuChange?.(value),
 	});
 
 	const expanded = () => {
@@ -201,7 +202,7 @@ export function MenubarRoot<T extends ValidComponent = "div">(
 		},
 		autoFocusMenu: () => autoFocusMenu()!,
 		setAutoFocusMenu: setAutoFocusMenu as Setter<boolean>,
-		generateId: (suffix: string) => `${others.id}-${suffix}`,
+		generateId: (suffix: string) => `${untrack(() => others.id)}-${suffix}`,
 		orientation: () => mergedProps.orientation!,
 	};
 
@@ -218,9 +219,12 @@ export function MenubarRoot<T extends ValidComponent = "div">(
 			setTimeout(() => context.closeMenu());
 		},
 		shouldExcludeElement: (element) => {
-			return untrack(() => [ref(), ...menuRefs().values()])
-				.flat()
-				.some((ref) => ref?.contains(element));
+			return (
+				isInTopLayer(element) ||
+				untrack(() => [ref(), ...menuRefs().values()])
+					.flat()
+					.some((ref) => ref?.contains(element))
+			);
 		},
 	});
 
@@ -254,7 +258,9 @@ export function MenubarRoot<T extends ValidComponent = "div">(
 		<MenubarContext value={context}>
 			<Polymorphic<MenubarRootRenderProps>
 				as="div"
-				ref={[interactOutsideRef, setRef, mergedProps.ref] as any}
+				ref={
+					[interactOutsideRef, setRef, untrack(() => mergedProps.ref)] as any
+				}
 				role="menubar"
 				data-orientation={mergedProps.orientation!}
 				aria-orientation={mergedProps.orientation!}

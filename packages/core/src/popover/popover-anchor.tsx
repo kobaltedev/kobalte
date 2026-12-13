@@ -1,5 +1,5 @@
 import type { ValidComponent } from "@solidjs/web";
-import { omit, type Ref } from "solid-js";
+import { omit, type Ref, untrack } from "solid-js";
 
 import {
 	type ElementOf,
@@ -37,7 +37,10 @@ export function PopoverAnchor<T extends ValidComponent = "div">(
 		<Polymorphic<PopoverAnchorRenderProps>
 			as="div"
 			ref={
-				[context.setDefaultAnchorRef, (props as PopoverAnchorProps).ref] as any
+				[
+					context.setDefaultAnchorRef,
+					untrack(() => (props as PopoverAnchorProps).ref),
+				] as any
 			}
 			{...context.dataset()}
 			{...others}

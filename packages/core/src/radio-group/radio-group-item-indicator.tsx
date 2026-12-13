@@ -1,6 +1,6 @@
 import { createPresence } from "@solid-primitives/presence";
 import type { ValidComponent } from "@solidjs/web";
-import { createSignal, merge, omit, type Ref, Show } from "solid-js";
+import { createSignal, merge, omit, type Ref, Show, untrack } from "solid-js";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -53,18 +53,18 @@ export function RadioGroupItemIndicator<T extends ValidComponent = "div">(
 
 	const others = omit(mergedProps, "ref", "forceMount");
 
-	const [_ref, setRef] = createSignal<HTMLElement>();
+	const [ref, setRef] = createSignal<HTMLElement>();
 
 	const { isMounted: present } = createPresence(
 		() => mergedProps.forceMount || context.isSelected() || undefined,
-		{ transitionDuration: 0 },
+		{ transitionDuration: 0, animations: true, element: ref },
 	);
 
 	return (
 		<Show when={present()}>
 			<Polymorphic<RadioGroupItemIndicatorRenderProps>
 				as="div"
-				ref={[setRef, mergedProps.ref]}
+				ref={[setRef, untrack(() => mergedProps.ref)]}
 				{...context.dataset()}
 				{...others}
 			/>

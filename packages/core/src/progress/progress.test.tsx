@@ -8,6 +8,8 @@
  */
 
 import { render } from "@solidjs/testing-library";
+import { flush } from "solid-js";
+import { vi } from "vitest";
 
 import * as Progress from ".";
 
@@ -240,5 +242,35 @@ describe("Progress", () => {
 				expect(el).toHaveAttribute("data-indeterminate");
 			}
 		});
+	});
+});
+
+describe("Progress strict reads", () => {
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<Progress.Root value={50} {...extra}>
+					<Progress.Label {...extra}>Progress</Progress.Label>
+					<Progress.ValueLabel {...extra} />
+					<Progress.Track {...extra}>
+						<Progress.Fill {...extra} />
+					</Progress.Track>
+				</Progress.Root>
+			));
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(5);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
 	});
 });

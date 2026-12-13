@@ -67,6 +67,32 @@ export interface FileFieldRootOptions {
 	readOnly?: boolean;
 }
 
+/** The root options that are not form control props, so they stay off the DOM. */
+const FILE_FIELD_ROOT_OPTION_NAMES = [
+	"translations",
+	"multiple",
+	"accept",
+	"maxFiles",
+	"allowDragAndDrop",
+	"maxFileSize",
+	"minFileSize",
+	"onFileAccept",
+	"onFileReject",
+	"onFileChange",
+	"validate",
+] as const satisfies readonly (keyof FileFieldRootOptions)[];
+
+// Fails to compile when FileFieldRootOptions gains an option that neither list omits,
+// which would otherwise be spread onto the root element.
+type AssertNever<T extends never> = T;
+type _FileFieldRootOptionsAllOmitted = AssertNever<
+	Exclude<
+		keyof FileFieldRootOptions,
+		| (typeof FORM_CONTROL_PROP_NAMES)[number]
+		| (typeof FILE_FIELD_ROOT_OPTION_NAMES)[number]
+	>
+>;
+
 export interface FileFieldRootCommonProps<
 	_T extends HTMLElement = HTMLElement,
 > {
@@ -172,12 +198,19 @@ export function FileField<T extends ValidComponent = "div">(
 		});
 	};
 
-	const others = omit(mergedProps, ...FORM_CONTROL_PROP_NAMES);
+	// `merge` treats an explicit `undefined` as a value, so fall back to the default when reading.
+	const id = () => mergedProps.id ?? defaultId;
+
+	const others = omit(
+		mergedProps,
+		...FORM_CONTROL_PROP_NAMES,
+		...FILE_FIELD_ROOT_OPTION_NAMES,
+	);
 
 	const { formControlContext } = createFormControl(mergedProps);
 
 	const context: FileFieldContextValue = {
-		inputId: () => mergedProps.id,
+		inputId: () => `${id()}-input`,
 		fileInputRef,
 		setFileInputRef,
 		dropzoneRef,
@@ -199,7 +232,7 @@ export function FileField<T extends ValidComponent = "div">(
 				<Polymorphic<FileFieldRootRenderProps>
 					as="div"
 					role="group"
-					id={mergedProps.id}
+					id={id()}
 					{...formControlContext.dataset()}
 					{...others}
 				/>

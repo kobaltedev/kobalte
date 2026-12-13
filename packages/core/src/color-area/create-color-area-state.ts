@@ -5,7 +5,13 @@ import {
 	type ColorSpace,
 	parseColor,
 } from "@solid-primitives/utils/colors";
-import { type Accessor, createMemo, createSignal, merge } from "solid-js";
+import {
+	type Accessor,
+	createMemo,
+	createSignal,
+	merge,
+	untrack,
+} from "solid-js";
 import { createControllableSignal } from "../primitives/index.ts";
 
 export interface ColorAreaState {
@@ -98,7 +104,7 @@ export function createColorAreaState(props: StateOpts): ColorAreaState {
 
 	const [isDragging, setIsDragging] = createSignal(false);
 
-	const initialValue = color();
+	const initialValue = untrack(color);
 	const resetValue = () => {
 		setValue(initialValue);
 	};

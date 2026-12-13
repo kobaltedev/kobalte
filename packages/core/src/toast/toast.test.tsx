@@ -1,5 +1,11 @@
-import { createPointerEvent, installPointerEvent } from "@kobalte/tests";
-import { fireEvent, render } from "@solidjs/testing-library";
+import {
+	createPointerEvent,
+	installAnimationsMock,
+	installPointerEvent,
+} from "@kobalte/tests";
+import { fireEvent, render, screen } from "@solidjs/testing-library";
+import { Portal } from "@solidjs/web";
+import { flush } from "solid-js";
 import { vi } from "vitest";
 import { I18nProvider } from "../i18n/index.tsx";
 import * as Toast from ".";
@@ -42,6 +48,66 @@ describe("Toast", () => {
 			options,
 		);
 	};
+
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const {
+				baseElement: container,
+				getByRole,
+				getByTestId,
+			} = render(() => (
+				<>
+					<button
+						type="button"
+						data-testid="trigger"
+						onClick={() =>
+							toaster.show((props) => (
+								<Toast.Root toastId={props.toastId} {...extra}>
+									<Toast.Title {...extra}>Title</Toast.Title>
+									<Toast.Description {...extra}>Description</Toast.Description>
+									<Toast.ProgressTrack {...extra}>
+										<Toast.ProgressFill {...extra} />
+									</Toast.ProgressTrack>
+									<Toast.CloseButton {...extra} />
+								</Toast.Root>
+							))
+						}
+					>
+						Show
+					</button>
+					<Toast.Region {...extra}>
+						<Toast.List data-testid="list" {...extra} />
+					</Toast.Region>
+				</>
+			));
+
+			fireEvent.click(getByTestId("trigger"));
+			await Promise.resolve();
+			flush();
+
+			expect(getByRole("status")).toBeInTheDocument();
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(8);
+
+			// Pause and resume the timers so the effect-driven timer helpers run.
+			fireEvent.focusIn(getByTestId("list"));
+			await Promise.resolve();
+			flush();
+			fireEvent.focusOut(getByTestId("list"));
+			await Promise.resolve();
+			flush();
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
 
 	it("renders correctly", async () => {
 		const { getByRole, getByTestId } = render(() => (
@@ -725,5 +791,89 @@ describe("Toast", () => {
 				//				expect(toast).not.toBeInTheDocument(); // TODO: fix solid-presence vitest
 			},
 		);
+
+		it("focuses the list when pressing the hotkey", async () => {
+			render(() => (
+				<Portal>
+					<Toast.Region>
+						<Toast.List data-testid="list" />
+					</Toast.Region>
+				</Portal>
+			));
+
+			await Promise.resolve();
+
+			const list = screen.getByTestId("list");
+
+			expect(list).not.toHaveFocus();
+
+			fireEvent.keyDown(document, { altKey: true, code: "KeyT" });
+
+			expect(list).toHaveFocus();
+		});
+
+		it("focuses the list when pressing a custom hotkey", async () => {
+			render(() => (
+				<Portal>
+					<Toast.Region hotkey={["ctrlKey", "KeyN"]}>
+						<Toast.List data-testid="list" />
+					</Toast.Region>
+				</Portal>
+			));
+
+			await Promise.resolve();
+
+			const list = screen.getByTestId("list");
+
+			fireEvent.keyDown(document, { altKey: true, code: "KeyT" });
+
+			expect(list).not.toHaveFocus();
+
+			fireEvent.keyDown(document, { ctrlKey: true, code: "KeyN" });
+
+			expect(list).toHaveFocus();
+		});
+	});
+});
+
+describe("Toast exit animation", () => {
+	const animations = installAnimationsMock();
+
+	const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+
+	beforeEach(() => {
+		toaster.clear();
+	});
+
+	afterEach(() => {
+		toaster.clear();
+	});
+
+	it("should keep the toast mounted until its exit animation finishes", async () => {
+		const { getByTestId, queryByTestId } = render(() => (
+			<Toast.Region>
+				<Toast.List />
+			</Toast.Region>
+		));
+
+		toaster.show((props) => (
+			<Toast.Root toastId={props.toastId} persistent data-testid="toast">
+				<Toast.Title>Title</Toast.Title>
+				<Toast.CloseButton data-testid="close-button" />
+			</Toast.Root>
+		));
+		await wait();
+
+		const finish = animations.animate(getByTestId("toast"));
+
+		fireEvent.click(getByTestId("close-button"));
+		await wait();
+
+		expect(queryByTestId("toast")).toBeInTheDocument();
+
+		finish();
+		await wait();
+
+		expect(queryByTestId("toast")).not.toBeInTheDocument();
 	});
 });

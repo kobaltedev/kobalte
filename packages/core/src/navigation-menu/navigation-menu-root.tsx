@@ -119,6 +119,7 @@ export function NavigationMenuRoot<T extends ValidComponent = "ul">(
 		"detachedPadding",
 		"arrowPadding",
 		"overflowPadding",
+		"boundary",
 	);
 
 	const [value, setValue] = createControllableSignal<string | undefined | null>(
@@ -131,7 +132,7 @@ export function NavigationMenuRoot<T extends ValidComponent = "ul">(
 	const [autoFocusMenu, setAutoFocusMenu] = createControllableSignal({
 		value: () => mergedProps.autoFocusMenu,
 		defaultValue: () => false,
-		onChange: mergedProps.onAutoFocusMenuChange,
+		onChange: (value) => mergedProps.onAutoFocusMenuChange?.(value),
 	});
 
 	const [viewportRef, setViewportRef] = createSignal<HTMLElement>();
@@ -174,7 +175,7 @@ export function NavigationMenuRoot<T extends ValidComponent = "ul">(
 
 	const { isMounted: viewportPresent } = createPresence(
 		() => mergedProps.forceMount || show() || expanded() || undefined,
-		{ transitionDuration: 0 },
+		{ transitionDuration: 0, animations: true, element: viewportRef },
 	);
 
 	createEffect(
@@ -225,7 +226,7 @@ export function NavigationMenuRoot<T extends ValidComponent = "ul">(
 						>
 					>
 						as="ul"
-						ref={[context.setRootRef, mergedProps.ref]}
+						ref={[context.setRootRef, untrack(() => mergedProps.ref)]}
 						value={value() ?? null}
 						onValueChange={setValue}
 						autoFocusMenu={autoFocusMenu()}

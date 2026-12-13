@@ -6,8 +6,7 @@
  * https://github.com/radix-ui/primitives/blob/81b25f4b40c54f72aeb106ca0e64e1e09655153e/packages/react/menu/src/Menu.tsx
  */
 
-import { createHideOutside } from "@solid-primitives/interaction";
-
+import { createInertOthers } from "@solid-primitives/interaction";
 import { createPresence } from "@solid-primitives/presence";
 import {
 	type Accessor,
@@ -19,6 +18,7 @@ import {
 	onCleanup,
 	type ParentProps,
 	Show,
+	untrack,
 } from "solid-js";
 import { createListState } from "../list/index.ts";
 import { useOptionalMenubarContext } from "../menubar/menubar-context.tsx";
@@ -76,10 +76,11 @@ export function Menu(props: MenuProps) {
 
 	const mergedProps = merge(
 		{
-			placement:
+			placement: untrack(() =>
 				rootContext.orientation() === "horizontal"
 					? "bottom-start"
 					: "right-start",
+			),
 		} as const,
 		props,
 	);
@@ -112,7 +113,7 @@ export function Menu(props: MenuProps) {
 		FocusStrategy | boolean
 	>(true);
 	const [currentPlacement, setCurrentPlacement] = createSignal<Placement>(
-		others.placement!,
+		untrack(() => others.placement!),
 	);
 	const [nestedMenus, setNestedMenus] = createSignal<HTMLElement[]>([]);
 
@@ -131,7 +132,7 @@ export function Menu(props: MenuProps) {
 
 	const { isMounted: contentPresent } = createPresence(
 		() => rootContext.forceMount() || disclosureState.isOpen() || undefined,
-		{ transitionDuration: 0 },
+		{ transitionDuration: 0, animations: true, element: contentRef },
 	);
 
 	const listState = createListState({
@@ -210,17 +211,14 @@ export function Menu(props: MenuProps) {
 	};
 
 	// aria-hide everything except the content (better supported equivalent to setting aria-modal)
-	createHideOutside({
-		disabled: () =>
-			!(
-				parentMenuContext == null &&
-				disclosureState.isOpen() &&
-				rootContext.isModal()
-			),
-		targets: () =>
-			[contentRef(), ...nestedMenus()].filter(Boolean) as Element[],
-		alwaysVisibleSelector: "[data-kb-top-layer], [data-live-announcer]",
-	});
+	createInertOthers(
+		() => [contentRef(), ...nestedMenus()].filter(Boolean) as HTMLElement[],
+		() =>
+			parentMenuContext == null &&
+			disclosureState.isOpen() &&
+			rootContext.isModal(),
+		{ ignoreSelector: "[data-kb-top-layer], [data-live-announcer]" },
+	);
 
 	createEffect(
 		() => contentRef(),

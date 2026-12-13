@@ -1022,7 +1022,6 @@ describe("ColorPicker", () => {
 		});
 
 		it("opens a labelled dialog, closes on Escape and refocuses the trigger", async () => {
-			// Popover moves focus into the content and back only when modal.
 			render(() => <Popup modal />);
 			flush();
 
@@ -1125,6 +1124,44 @@ describe("ColorPicker", () => {
 
 			expect(screen.queryByTestId("content")).toBeNull();
 			expect(document.activeElement).toBe(outside);
+		});
+
+		it("calls prevented 'onOpenAutoFocus' and 'onCloseAutoFocus' once without modal", async () => {
+			const onOpenAutoFocus = vi.fn((e: Event) => e.preventDefault());
+			const onCloseAutoFocus = vi.fn((e: Event) => e.preventDefault());
+
+			render(() => (
+				<ColorPicker>
+					<ColorPicker.Trigger data-testid="trigger">
+						<ColorPicker.ValueSwatch />
+					</ColorPicker.Trigger>
+					<ColorPicker.Portal>
+						<ColorPicker.Content
+							data-testid="content"
+							onOpenAutoFocus={onOpenAutoFocus}
+							onCloseAutoFocus={onCloseAutoFocus}
+						>
+							<ColorSwatchPicker aria-label="Swatches">
+								<ColorSwatchPicker.Item value="#00ff00" data-testid="green" />
+							</ColorSwatchPicker>
+						</ColorPicker.Content>
+					</ColorPicker.Portal>
+				</ColorPicker>
+			));
+			flush();
+
+			fireEvent.click(screen.getByTestId("trigger"));
+			await settle();
+
+			expect(onOpenAutoFocus).toHaveBeenCalledTimes(1);
+
+			const swatch = screen.getByTestId("green");
+			swatch.focus();
+			fireEvent.keyDown(swatch, { key: "Escape" });
+			await settle();
+
+			expect(screen.queryByTestId("content")).toBeNull();
+			expect(onCloseAutoFocus).toHaveBeenCalledTimes(1);
 		});
 
 		it("falls back to an aria-label on the content without a label", async () => {
@@ -1301,5 +1338,54 @@ describe("ColorPicker", () => {
 		expect(messages).not.toMatch(
 			/STRICT_READ_UNTRACKED|REACTIVE_WRITE_IN_OWNED_SCOPE/,
 		);
+	});
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<ColorPicker
+					defaultOpen
+					validationState="invalid"
+					name="fill"
+					{...extra}
+				>
+					<ColorPicker.Label {...extra}>Fill</ColorPicker.Label>
+					<ColorPicker.Trigger {...extra}>
+						<ColorPicker.ValueSwatch {...extra} />
+					</ColorPicker.Trigger>
+					<ColorPicker.ValueText {...extra} />
+					<ColorPicker.HiddenInput {...extra} />
+					<ColorPicker.FormatTrigger {...extra} />
+					<ColorPicker.FormatSelect {...extra} />
+					<ColorPicker.EyeDropperTrigger forceMount {...extra} />
+					<ColorPicker.Description {...extra}>Help</ColorPicker.Description>
+					<ColorPicker.ErrorMessage {...extra}>Error</ColorPicker.ErrorMessage>
+					<ColorPicker.Portal>
+						<ColorPicker.Content {...extra}>
+							<ColorPicker.Arrow {...extra} />
+							<ColorPicker.CloseButton {...extra} />
+						</ColorPicker.Content>
+					</ColorPicker.Portal>
+				</ColorPicker>
+			));
+
+			flush();
+
+			// Root, Label, Trigger, ValueSwatch, ValueText, HiddenInput,
+			// FormatTrigger, FormatSelect, EyeDropperTrigger, Description,
+			// ErrorMessage inline; Content, Arrow, CloseButton portalled.
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(11);
+			expect(document.querySelectorAll("[data-extra]")).toHaveLength(14);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
 	});
 });

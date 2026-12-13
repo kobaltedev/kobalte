@@ -8,7 +8,14 @@
 
 import { composeEventHandlers } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createSignal, createUniqueId, merge, omit, type Ref } from "solid-js";
+import {
+	createSignal,
+	createUniqueId,
+	merge,
+	omit,
+	type Ref,
+	untrack,
+} from "solid-js";
 
 import { createListState, createSelectableList } from "../list/index.ts";
 import {
@@ -130,7 +137,7 @@ export function AccordionRoot<T extends ValidComponent = "div">(
 
 	const context: AccordionContextValue = {
 		listState: () => listState,
-		generateId: (suffix: string) => `${id()}-${suffix}`,
+		generateId: (suffix: string) => `${untrack(id)}-${suffix}`,
 	};
 
 	return (
@@ -139,7 +146,7 @@ export function AccordionRoot<T extends ValidComponent = "div">(
 				<Polymorphic<AccordionRootRenderProps>
 					as="div"
 					id={id()}
-					ref={[setRef, mergedProps.ref]}
+					ref={[setRef, untrack(() => mergedProps.ref)]}
 					onKeyDown={composeEventHandlers([
 						mergedProps.onKeyDown,
 						selectableList.onKeyDown,

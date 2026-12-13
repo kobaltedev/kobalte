@@ -154,6 +154,11 @@ export function createSelectableItem<T extends HTMLElement>(
 			return;
 		}
 
+		// Space scrolls the page by default; the item is handling it as a selection instead.
+		if (e.key === " ") {
+			e.preventDefault();
+		}
+
 		if (isNonContiguousSelectionModifier(e)) {
 			manager().toggleSelection(key());
 		} else {

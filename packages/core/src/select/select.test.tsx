@@ -5,7 +5,12 @@
  * Credits to the React Spectrum team:
  * https://github.com/adobe/react-spectrum/blob/5c1920e50d4b2b80c826ca91aff55c97350bf9f9/packages/@react-spectrum/picker/test/Picker.test.js
  */
-import { createPointerEvent, installPointerEvent } from "@kobalte/tests";
+import {
+	captureReactivityDiagnostics,
+	createPointerEvent,
+	installAnimationsMock,
+	installPointerEvent,
+} from "@kobalte/tests";
 import { fireEvent, render, screen, within } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
 import { createMemo, createSignal, flush } from "solid-js";
@@ -94,6 +99,112 @@ describe("Select", () => {
 
 		expect(label).toBeVisible();
 		expect(value).toBeVisible();
+	});
+
+	it("does not log STRICT_READ_UNTRACKED when the trigger props are spread from a function", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		const { getByRole } = render(() => (
+			<Select.Root<DataSourceItem>
+				options={DATA_SOURCE}
+				optionValue="key"
+				optionTextValue="textValue"
+				optionDisabled="disabled"
+				placeholder="Placeholder"
+				itemComponent={(props) => (
+					<Select.Item item={props.item}>
+						{props.item.rawValue.label}
+					</Select.Item>
+				)}
+			>
+				<Select.HiddenSelect />
+				<Select.Label>Label</Select.Label>
+				<Select.Trigger {...extra}>
+					<Select.Value<DataSourceItem>>
+						{(state) => state.selectedOption().label}
+					</Select.Value>
+				</Select.Trigger>
+				<Select.Portal>
+					<Select.Content>
+						<Select.Listbox />
+					</Select.Content>
+				</Select.Portal>
+			</Select.Root>
+		));
+
+		flush();
+
+		expect(getByRole("button")).toHaveAttribute("data-extra");
+
+		const strict = warn.mock.calls
+			.map((c) => c.join(" "))
+			.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+		expect(strict).toEqual([]);
+		warn.mockRestore();
+	});
+
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			render(() => (
+				<Select.Root
+					{...extra}
+					options={DATA_SOURCE}
+					optionValue="key"
+					optionTextValue="textValue"
+					optionDisabled="disabled"
+					defaultValue={DATA_SOURCE[0]}
+					defaultOpen
+					validationState="invalid"
+					itemComponent={(props) => (
+						<Select.Item {...extra} item={props.item}>
+							<Select.ItemLabel {...extra}>
+								{props.item.rawValue.label}
+							</Select.ItemLabel>
+							<Select.ItemDescription {...extra}>
+								Description
+							</Select.ItemDescription>
+							<Select.ItemIndicator {...extra} forceMount />
+						</Select.Item>
+					)}
+				>
+					<Select.HiddenSelect {...extra} />
+					<Select.Label {...extra}>Label</Select.Label>
+					<Select.Trigger {...extra}>
+						<Select.Value<DataSourceItem> {...extra}>
+							{(state) => state.selectedOption().label}
+						</Select.Value>
+						<Select.Icon {...extra} />
+					</Select.Trigger>
+					<Select.Description {...extra}>Description</Select.Description>
+					<Select.ErrorMessage {...extra}>Error</Select.ErrorMessage>
+					<Select.Portal {...extra}>
+						<Select.Content {...extra}>
+							<Select.Arrow {...extra} />
+							<Select.Listbox {...extra} />
+						</Select.Content>
+					</Select.Portal>
+				</Select.Root>
+			));
+
+			vi.runAllTimers();
+			flush();
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+			// Content is portalled, so count across the whole document. Portal
+			// renders no element of its own; every other part mounts once (3 items).
+			expect(document.body.querySelectorAll("[data-extra]").length).toBe(23);
+		} finally {
+			warn.mockRestore();
+		}
 	});
 
 	describe("option mapping", () => {
@@ -4367,5 +4478,96 @@ describe("Select reactive reads", () => {
 
 		expect(document.activeElement).toBe(trigger);
 		expect(strictReadWarnings()).toEqual([]);
+	});
+});
+
+describe("Select exit animation", () => {
+	const animations = installAnimationsMock();
+
+	const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+
+	const renderSelect = () => {
+		const [open, setOpen] = createSignal(true);
+
+		const result = render(() => (
+			<Select.Root
+				open={open()}
+				options={DATA_SOURCE}
+				optionValue="key"
+				optionTextValue="textValue"
+				optionDisabled="disabled"
+				itemComponent={(props) => (
+					<Select.Item item={props.item}>
+						{props.item.rawValue.label}
+					</Select.Item>
+				)}
+			>
+				<Select.Trigger>trigger</Select.Trigger>
+				<Select.Content data-testid="content">
+					<Select.Listbox />
+				</Select.Content>
+			</Select.Root>
+		));
+
+		return { ...result, setOpen };
+	};
+
+	it("should keep the content mounted until its exit animation finishes", async () => {
+		const { getByTestId, queryByTestId, setOpen } = renderSelect();
+
+		const finish = animations.animate(getByTestId("content"));
+
+		setOpen(false);
+		await wait();
+
+		expect(queryByTestId("content")).toBeInTheDocument();
+
+		finish();
+		await wait();
+
+		expect(queryByTestId("content")).not.toBeInTheDocument();
+	});
+
+	it("should unmount the content when no exit animation runs", async () => {
+		const { queryByTestId, setOpen } = renderSelect();
+
+		expect(queryByTestId("content")).toBeInTheDocument();
+
+		setOpen(false);
+		await wait();
+
+		expect(queryByTestId("content")).not.toBeInTheDocument();
+	});
+});
+
+describe("Select label reactivity diagnostics", () => {
+	it("renders the label as a span without correcting its tag name after mount", () => {
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			const { getByText } = render(() => (
+				<Select.Root
+					options={["Apple", "Banana"]}
+					itemComponent={(props) => (
+						<Select.Item item={props.item}>{props.item.rawValue}</Select.Item>
+					)}
+				>
+					<Select.Label>Fruit</Select.Label>
+					<Select.Trigger>
+						<Select.Value<string>>
+							{(state) => state.selectedOption()}
+						</Select.Value>
+					</Select.Trigger>
+				</Select.Root>
+			));
+			flush();
+
+			const label = getByText("Fruit");
+			expect(label.tagName).toBe("SPAN");
+			expect(label).not.toHaveAttribute("for");
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+		}
 	});
 });

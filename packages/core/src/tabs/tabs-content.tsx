@@ -10,7 +10,14 @@ import type { Orientation } from "@kobalte/utils";
 import { getFocusableTreeWalker } from "@solid-primitives/focus";
 import { createPresence } from "@solid-primitives/presence";
 import type { ValidComponent } from "@solidjs/web";
-import { createEffect, createSignal, omit, type Ref, Show } from "solid-js";
+import {
+	createEffect,
+	createSignal,
+	omit,
+	type Ref,
+	Show,
+	untrack,
+} from "solid-js";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -78,8 +85,12 @@ export function TabsContent<T extends ValidComponent = "div">(
 
 	const { isMounted: present } = createPresence(
 		() => props.forceMount || isSelected() || undefined,
-		{ transitionDuration: 0 },
+		{ transitionDuration: 0, animations: true, element: ref },
 	);
+
+	// Set while the observer below is active; lets the selection effect re-check
+	// the panel without tearing down and recreating the observer.
+	let recheckTabIndex: (() => void) | undefined;
 
 	createEffect(
 		() => [ref(), present()] as const,
@@ -88,7 +99,18 @@ export function TabsContent<T extends ValidComponent = "div">(
 				return;
 			}
 
+			let timeoutId: ReturnType<typeof setTimeout> | undefined;
+
 			const updateTabIndex = () => {
+				timeoutId = undefined;
+
+				// A panel that is not rendered (e.g. a hidden `forceMount` panel) contains no visible
+				// tabbable element, so the walk would find none: skip it.
+				if (refEl.checkVisibility?.({ visibilityProperty: true }) === false) {
+					setTabIndex(0);
+					return;
+				}
+
 				// Detect if there are any tabbable elements and update the tabIndex accordingly.
 				const walker = getFocusableTreeWalker(refEl, { tabbable: true });
 				setTabIndex(walker.nextNode() ? undefined : 0);
@@ -96,7 +118,18 @@ export function TabsContent<T extends ValidComponent = "div">(
 
 			updateTabIndex();
 
-			const observer = new MutationObserver(updateTabIndex);
+			recheckTabIndex = () => {
+				clearTimeout(timeoutId);
+				updateTabIndex();
+			};
+
+			// The walk reads the computed style of each candidate's ancestors, so run it once
+			// per burst of mutations (e.g. streamed content) instead of once per mutation.
+			const observer = new MutationObserver(() => {
+				if (timeoutId === undefined) {
+					timeoutId = setTimeout(updateTabIndex, 100);
+				}
+			});
 
 			// Update when new elements are inserted, or the tabindex/disabled attribute updates.
 			observer.observe(refEl, {
@@ -106,9 +139,17 @@ export function TabsContent<T extends ValidComponent = "div">(
 				attributeFilter: ["tabindex", "disabled"],
 			});
 
-			return () => observer.disconnect();
+			return () => {
+				observer.disconnect();
+				clearTimeout(timeoutId);
+				recheckTabIndex = undefined;
+			};
 		},
 	);
+
+	// Showing or hiding a `forceMount` panel usually happens through CSS on
+	// `data-selected`, which the observer does not see, so check again on selection.
+	createEffect(isSelected, () => recheckTabIndex?.(), { defer: true });
 
 	createEffect(
 		() => [props.value, id()] as const,
@@ -121,7 +162,7 @@ export function TabsContent<T extends ValidComponent = "div">(
 		<Show when={present()}>
 			<Polymorphic<TabsContentRenderProps>
 				as="div"
-				ref={[setRef, (props as TabsContentProps).ref]}
+				ref={[setRef, untrack(() => (props as TabsContentProps).ref)]}
 				id={id()}
 				role="tabpanel"
 				tabindex={tabIndex()}

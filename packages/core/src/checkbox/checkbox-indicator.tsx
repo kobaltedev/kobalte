@@ -1,6 +1,6 @@
 import { createPresence } from "@solid-primitives/presence";
 import type { ValidComponent } from "@solidjs/web";
-import { createSignal, merge, omit, type Ref, Show } from "solid-js";
+import { createSignal, merge, omit, type Ref, Show, untrack } from "solid-js";
 import {
 	type FormControlDataSet,
 	useFormControlContext,
@@ -50,7 +50,7 @@ export function CheckboxIndicator<T extends ValidComponent = "div">(
 	const formControlContext = useFormControlContext();
 	const context = useCheckboxContext();
 
-	const [_ref, setRef] = createSignal<HTMLElement>();
+	const [ref, setRef] = createSignal<HTMLElement>();
 
 	const mergedProps = merge(
 		{
@@ -67,14 +67,14 @@ export function CheckboxIndicator<T extends ValidComponent = "div">(
 			context.indeterminate() ||
 			context.checked() ||
 			undefined,
-		{ transitionDuration: 0 },
+		{ transitionDuration: 0, animations: true, element: ref },
 	);
 
 	return (
 		<Show when={present()}>
 			<Polymorphic<CheckboxIndicatorRenderProps>
 				as="div"
-				ref={[setRef, mergedProps.ref]}
+				ref={[setRef, untrack(() => mergedProps.ref)]}
 				{...formControlContext.dataset()}
 				{...context.dataset()}
 				{...others}

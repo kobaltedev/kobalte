@@ -1,7 +1,14 @@
 import { callHandler, composeEventHandlers } from "@kobalte/utils";
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createEffect, createMemo, merge, omit, type Ref } from "solid-js";
+import {
+	createEffect,
+	createMemo,
+	merge,
+	omit,
+	type Ref,
+	untrack,
+} from "solid-js";
 import {
 	createFormControlField,
 	useFormControlContext,
@@ -198,7 +205,9 @@ export function NumberFieldInput<T extends ValidComponent = "input">(
 		{ defer: true },
 	);
 
-	const asComponent: ValidComponent = (mergedProps as any).as || "input";
+	const asComponent: ValidComponent = untrack(
+		() => (mergedProps as any).as || "input",
+	);
 
 	return (
 		<Polymorphic<NumberFieldInputRenderProps>
@@ -206,7 +215,7 @@ export function NumberFieldInput<T extends ValidComponent = "input">(
 			role="spinbutton"
 			type="text"
 			id={fieldProps.id()}
-			ref={[context.setInputRef, mergedProps.ref]}
+			ref={[context.setInputRef, untrack(() => mergedProps.ref)]}
 			value={context.displayValue()}
 			required={formControlContext.isRequired()}
 			disabled={formControlContext.isDisabled()}

@@ -24,11 +24,13 @@ import {
 	merge,
 	omit,
 	type Ref,
+	untrack,
 	useContext,
 } from "solid-js";
 import {
 	createFormControlField,
 	FORM_CONTROL_FIELD_PROP_NAMES,
+	useFormControlContext,
 } from "../form-control/index.ts";
 import {
 	type ElementOf,
@@ -66,6 +68,7 @@ export interface SliderThumbRenderProps
 	"aria-valuenow": number | undefined;
 	"aria-valuemax": number;
 	"aria-orientation": Orientation;
+	"aria-readonly": "true" | undefined;
 }
 
 export type SliderThumbProps<
@@ -80,6 +83,7 @@ export function SliderThumb<T extends ValidComponent = "span">(
 	});
 
 	const context = useSliderContext();
+	const formControlContext = useFormControlContext();
 
 	const mergedProps = merge(
 		{
@@ -113,8 +117,10 @@ export function SliderThumb<T extends ValidComponent = "span">(
 		}),
 	});
 
-	const index = () =>
-		ref() ? context.thumbs().findIndex((v) => v.ref() === ref()) : -1;
+	// Match the registered item by its `ref` accessor rather than by the
+	// element: reading `ref()` here would make the element's own render effect,
+	// which sets the ref, depend on its own write.
+	const index = () => context.thumbs().findIndex((v) => v.ref === ref);
 	const value = () =>
 		context.state.getThumbValue(index()) as number | undefined;
 
@@ -157,6 +163,10 @@ export function SliderThumb<T extends ValidComponent = "span">(
 
 		e.preventDefault();
 		e.stopPropagation();
+		if (formControlContext.isReadOnly()) {
+			target.focus();
+			return;
+		}
 		target.setPointerCapture(e.pointerId);
 		target.focus();
 
@@ -224,7 +234,7 @@ export function SliderThumb<T extends ValidComponent = "span">(
 		<ThumbContext value={{ index }}>
 			<Polymorphic<SliderThumbRenderProps>
 				as="span"
-				ref={[setRef, mergedProps.ref]}
+				ref={[setRef, untrack(() => mergedProps.ref)]}
 				role="slider"
 				id={fieldProps.id()}
 				tabindex={context.state.isDisabled() ? undefined : 0}
@@ -243,6 +253,7 @@ export function SliderThumb<T extends ValidComponent = "span">(
 				aria-valuenow={value()}
 				aria-valuemax={context.maxValue()}
 				aria-orientation={context.state.orientation()}
+				aria-readonly={formControlContext.isReadOnly() ? "true" : undefined}
 				aria-label={fieldProps.ariaLabel()}
 				aria-labelledby={fieldProps.ariaLabelledBy()}
 				aria-describedby={fieldProps.ariaDescribedBy()}

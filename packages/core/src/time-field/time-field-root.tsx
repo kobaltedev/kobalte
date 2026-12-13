@@ -9,6 +9,7 @@ import {
 	merge,
 	omit,
 	type Ref,
+	untrack,
 } from "solid-js";
 import {
 	createFormControl,
@@ -254,7 +255,8 @@ export function TimeFieldRoot<T extends ValidComponent = "div">(
 		ariaDescribedBy: () =>
 			formControlContext.getAriaDescribedBy(mergedProps["aria-describedby"]),
 		isDisabled: () => formControlContext.isDisabled() ?? false,
-		generateId: (suffix: string) => `${access(mergedProps.id)}-${suffix}`,
+		generateId: (suffix: string) =>
+			`${untrack(() => access(mergedProps.id))}-${suffix}`,
 	});
 	const ariaDescribedBy = context.ariaDescribedBy;
 
@@ -263,7 +265,7 @@ export function TimeFieldRoot<T extends ValidComponent = "div">(
 			<TimeFieldContext value={context}>
 				<Polymorphic<TimeFieldRootRenderProps>
 					as="div"
-					ref={[setRef, mergedProps.ref]}
+					ref={[setRef, untrack(() => mergedProps.ref)]}
 					role="group"
 					id={access(mergedProps.id)!}
 					aria-invalid={

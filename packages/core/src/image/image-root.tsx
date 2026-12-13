@@ -7,7 +7,7 @@
  */
 
 import type { ValidComponent } from "@solidjs/web";
-import { createSignal, omit } from "solid-js";
+import { createSignal, omit, untrack } from "solid-js";
 
 import {
 	type ElementOf,
@@ -60,7 +60,7 @@ export function ImageRoot<T extends ValidComponent = "span">(
 		imageLoadingStatus,
 		onImageLoadingStatusChange: (status) => {
 			setImageLoadingStatus(status);
-			props.onLoadingStatusChange?.(status);
+			untrack(() => props.onLoadingStatusChange)?.(status);
 		},
 	};
 

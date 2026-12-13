@@ -30,6 +30,7 @@ import {
 	onCleanup,
 	type Ref,
 	Show,
+	untrack,
 } from "solid-js";
 import {
 	DismissableLayer,
@@ -185,8 +186,15 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 		onInitialFocus: (event) => {
 			if (optionalMenubarContext === undefined)
 				mergedProps.onOpenAutoFocus?.(event);
+
+			// The trap's initial focus runs after paint, by which time the list
+			// auto focus has already focused the highlighted item. Focusing the
+			// content then would leave Enter, Space and ArrowRight with no target.
+			if (ref()?.contains(document.activeElement)) {
+				event.preventDefault();
+			}
 		},
-		onFinalFocus: mergedProps.onCloseAutoFocus,
+		onFinalFocus: (event) => mergedProps.onCloseAutoFocus?.(event),
 	});
 
 	const onKeyDown: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent> = (e) => {
@@ -310,7 +318,7 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 					context.setContentRef(el);
 					setRef(el);
 				},
-				mergedProps.ref,
+				untrack(() => mergedProps.ref),
 			],
 			role: "menu",
 			get id() {
@@ -323,20 +331,20 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 				return context.triggerId();
 			},
 			onKeyDown: composeEventHandlers([
-				mergedProps.onKeyDown,
+				(e) => callHandler(e, mergedProps.onKeyDown),
 				selectableList.onKeyDown,
 				onKeyDown,
 			]),
 			onMouseDown: composeEventHandlers([
-				mergedProps.onMouseDown,
+				(e) => callHandler(e, mergedProps.onMouseDown),
 				selectableList.onMouseDown,
 			]),
 			onFocusIn: composeEventHandlers([
-				mergedProps.onFocusIn,
+				(e) => callHandler(e, mergedProps.onFocusIn),
 				selectableList.onFocusIn,
 			]),
 			onFocusOut: composeEventHandlers([
-				mergedProps.onFocusOut,
+				(e) => callHandler(e, mergedProps.onFocusOut),
 				selectableList.onFocusOut,
 			]),
 			onPointerEnter,

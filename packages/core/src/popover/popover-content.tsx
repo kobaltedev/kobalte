@@ -1,6 +1,9 @@
-import { createFocusTrap } from "@solid-primitives/focus";
 import {
-	createHideOutside,
+	createFocusTrap,
+	getFocusableTreeWalker,
+} from "@solid-primitives/focus";
+import {
+	createInertOthers,
 	type FocusOutsideEvent,
 	type InteractOutsideEvent,
 	type PointerDownOutsideEvent,
@@ -8,6 +11,7 @@ import {
 
 import { combineStyle } from "@solid-primitives/props";
 import { createPreventScroll } from "@solid-primitives/scroll";
+import { afterPaint } from "@solid-primitives/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
 	type Component,
@@ -17,6 +21,7 @@ import {
 	omit,
 	type Ref,
 	Show,
+	untrack,
 } from "solid-js";
 import {
 	DismissableLayer,
@@ -86,6 +91,24 @@ export type PopoverContentProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
 > = PopoverContentOptions & Partial<PopoverContentCommonProps<ElementOf<T>>>;
 
+/** Dispatches a cancelable auto-focus event to a handler; false if prevented. */
+function allowAutoFocus(
+	target: HTMLElement,
+	name: string,
+	handler: ((event: Event) => void) | undefined,
+) {
+	if (!handler) {
+		return true;
+	}
+
+	const event = new CustomEvent(name, { bubbles: false, cancelable: true });
+	target.addEventListener(name, handler);
+	target.dispatchEvent(event);
+	target.removeEventListener(name, handler);
+
+	return !event.defaultPrevented;
+}
+
 /**
  * Contains the content to be rendered when the popover is open.
  */
@@ -120,14 +143,28 @@ export function PopoverContent<T extends ValidComponent = "div">(
 	let hasInteractedOutside = false;
 	let hasPointerDownOutside = false;
 
+	// Plain signal updated by DismissableLayer whenever a child layer registers/unregisters.
+	// Included in createInertOthers targets so portalled child overlays are not inerted. (#766)
+	const [nestedLayers, setNestedLayers] = createSignal<Element[]>([]);
+
 	const onCloseAutoFocus = (e: Event) => {
 		mergedProps.onCloseAutoFocus?.(e);
 
 		if (context.isModal()) {
-			e.preventDefault();
-
-			if (!isRightClickOutside) {
-				context.triggerRef()?.focus({ preventScroll: true });
+			if (isRightClickOutside) {
+				// Right-click outside: suppress autofocus to keep focus where it is.
+				// Previously modal mode prevented autofocus unconditionally; preserve
+				// that behaviour so a right-click does not move focus to the trigger.
+				e.preventDefault();
+			} else {
+				// Only take over focus-restore when a trigger exists. When there is no
+				// trigger, leave the event un-prevented so createFocusTrap falls back
+				// to the element that was focused before opening. (#768)
+				const trigger = context.triggerRef();
+				if (trigger) {
+					e.preventDefault();
+					trigger.focus({ preventScroll: true });
+				}
 			}
 		} else {
 			if (!e.defaultPrevented) {
@@ -195,15 +232,17 @@ export function PopoverContent<T extends ValidComponent = "div">(
 		}
 	};
 
-	// aria-hide everything except the content (better supported equivalent to setting aria-modal)
-	createHideOutside({
-		disabled: () => !(context.isOpen() && context.isModal()),
-		targets: () => {
+	// Inert everything outside the content (better supported equivalent to setting aria-modal).
+	// Also include nested portalled layers (e.g. Select.Content inside this popover)
+	// so they are not incorrectly inerted by createInertOthers. See: #766
+	createInertOthers(
+		() => {
 			const el = ref();
-			return el ? [el] : [];
+			return el ? [el, ...(nestedLayers() as HTMLElement[])] : [];
 		},
-		alwaysVisibleSelector: "[data-kb-top-layer], [data-live-announcer]",
-	});
+		() => context.isOpen() && context.isModal(),
+		{ ignoreSelector: "[data-kb-top-layer], [data-live-announcer]" },
+	);
 
 	createPreventScroll({
 		element: ref,
@@ -213,9 +252,51 @@ export function PopoverContent<T extends ValidComponent = "div">(
 	createFocusTrap({
 		element: ref,
 		enabled: () => context.isOpen() && context.isModal(),
-		onInitialFocus: mergedProps.onOpenAutoFocus,
+		onInitialFocus: (e: Event) => mergedProps.onOpenAutoFocus?.(e),
 		onFinalFocus: onCloseAutoFocus,
 	});
+
+	// The focus trap above is only enabled when modal, and it is what moves focus
+	// into the content on open and back on close. A non-modal popover does the
+	// same here, without trapping focus.
+	createEffect(
+		() => {
+			const el = ref();
+			return el && context.isOpen() && !context.isModal() ? el : undefined;
+		},
+		(el) => {
+			if (!el) {
+				return;
+			}
+
+			let closed = false;
+
+			afterPaint(() => {
+				if (closed || !el.isConnected || el.contains(document.activeElement)) {
+					return;
+				}
+
+				if (
+					!allowAutoFocus(
+						el,
+						"popover.openAutoFocus",
+						mergedProps.onOpenAutoFocus,
+					)
+				) {
+					return;
+				}
+
+				const walker = getFocusableTreeWalker(el, { tabbable: true });
+				const first = walker.nextNode() as HTMLElement | null;
+				(first ?? el).focus({ preventScroll: true });
+			});
+
+			return () => {
+				closed = true;
+				allowAutoFocus(el, "popover.closeAutoFocus", onCloseAutoFocus);
+			};
+		},
+	);
 
 	createEffect(
 		() => others.id,
@@ -235,12 +316,13 @@ export function PopoverContent<T extends ValidComponent = "div">(
 							context.setContentRef(el);
 							setRef(el);
 						},
-						mergedProps.ref,
+						untrack(() => mergedProps.ref),
 					]}
 					role="dialog"
 					tabindex={-1}
 					disableOutsidePointerEvents={context.isOpen() && context.isModal()}
 					excludedElements={[context.triggerRef]}
+					_nestedLayersSetter={setNestedLayers}
 					style={combineStyle(
 						{
 							"--kb-popover-content-transform-origin":

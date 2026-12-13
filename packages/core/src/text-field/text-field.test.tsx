@@ -1,7 +1,8 @@
 import { installPointerEvent } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
-import { createSignal, flush } from "solid-js";
+import { createSignal, flush, OBSERVE } from "solid-js";
+import { attribution } from "solid-js/attribution";
 import { vi } from "vitest";
 
 import * as TextField from ".";
@@ -50,6 +51,79 @@ describe("TextField", () => {
 
 		// "cat" because `value` is controlled.
 		expect(input.value).toBe("cat");
+	});
+
+	it.each([
+		["number", "spinbutton", "5", "56"],
+		["email", "textbox", "a@b.com", "ab@b.com"],
+	])("syncs a controlled %s input", (type, role, value, editedValue) => {
+		const [count, setCount] = createSignal(0);
+		const { getByRole } = render(() => (
+			<>
+				<TextField.Root value={value}>
+					<TextField.Input type={type} />
+				</TextField.Root>
+				<output>{count()}</output>
+			</>
+		));
+
+		const input = getByRole(role) as HTMLInputElement;
+		const status = getByRole("status");
+		expect(input.value).toBe(value);
+		expect(input.selectionStart).toBeNull();
+		expect(status).toHaveTextContent("0");
+
+		fireEvent.input(input, { target: { value: editedValue } });
+		flush();
+		expect(input.value).toBe(value);
+
+		setCount(1);
+		flush();
+		expect(status).toHaveTextContent("1");
+	});
+
+	it("keeps reactivity running when a controlled number input sanitizes its value", () => {
+		const [value, setValue] = createSignal("5");
+		const [count, setCount] = createSignal(0);
+		const { getByRole } = render(() => (
+			<>
+				<TextField.Root value={value()}>
+					<TextField.Input type="number" />
+				</TextField.Root>
+				<output>{count()}</output>
+			</>
+		));
+
+		const input = getByRole("spinbutton") as HTMLInputElement;
+		const status = getByRole("status");
+		expect(input.value).toBe("5");
+		expect(status).toHaveTextContent("0");
+
+		setValue("12abc");
+		flush();
+		expect(input.value).toBe("");
+
+		setCount(1);
+		flush();
+		expect(status).toHaveTextContent("1");
+	});
+
+	it("restores the caret when a controlled text input rejects an edit", () => {
+		const { getByRole } = render(() => (
+			<TextField.Root value="cat">
+				<TextField.Input />
+			</TextField.Root>
+		));
+
+		const input = getByRole("textbox") as HTMLInputElement;
+		input.value = "cxt";
+		input.setSelectionRange(2, 2);
+		fireEvent.input(input);
+		flush();
+
+		expect(input.value).toBe("cat");
+		expect(input.selectionStart).toBe(2);
+		expect(input.selectionEnd).toBe(2);
 	});
 
 	it("name can be controlled", async () => {
@@ -603,6 +677,30 @@ describe("TextField", () => {
 		warn.mockRestore();
 	});
 
+	it("does not log STRICT_READ_UNTRACKED when props are spread from a function", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		const { getByTestId } = render(() => (
+			<TextField.Root>
+				<TextField.Input data-testid="input" {...extra} />
+				<TextField.TextArea data-testid="textarea" {...extra} />
+			</TextField.Root>
+		));
+
+		flush();
+
+		expect(getByTestId("input").hasAttribute("data-extra")).toBe(true);
+		expect(getByTestId("textarea").hasAttribute("data-extra")).toBe(true);
+
+		const strict = warn.mock.calls
+			.map((c) => c.join(" "))
+			.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+		expect(strict).toEqual([]);
+		warn.mockRestore();
+	});
+
 	it("falls back to default ids when 'id' is undefined", () => {
 		const { getByTestId, getByRole, getByText } = render(() => (
 			<TextField.Root
@@ -652,5 +750,108 @@ describe("TextField", () => {
 
 		expect(root.id).toMatch(/^textfield-/);
 		expect(textarea.id).toBe(`${root.id}-textarea`);
+	});
+});
+
+describe("TextField error message", () => {
+	// Relay diagnostics come from Solid's attribution engine.
+	let release: (() => void) | undefined;
+
+	afterEach(() => {
+		release?.();
+		release = undefined;
+	});
+
+	it("updates aria-describedby in the same flush as the validation state", () => {
+		release = attribution.enable({ log: false });
+		const capture = OBSERVE!.diagnostics.capture();
+		const [invalid, setInvalid] = createSignal(false);
+
+		const { getByLabelText, queryByRole } = render(() => (
+			<TextField.Root validationState={invalid() ? "invalid" : "valid"}>
+				<TextField.Label>Name</TextField.Label>
+				<TextField.Input />
+				<TextField.ErrorMessage>Required</TextField.ErrorMessage>
+			</TextField.Root>
+		));
+		flush();
+
+		const input = getByLabelText("Name");
+
+		for (const value of [true, false, true]) {
+			setInvalid(value);
+			flush();
+
+			const alert = queryByRole("alert");
+			expect(input.getAttribute("aria-invalid")).toBe(value ? "true" : null);
+			expect(input.getAttribute("aria-describedby") ?? undefined).toBe(
+				alert?.id,
+			);
+		}
+
+		// The DOM settles by the end of each flush with or without the fix, so
+		// the assertions above can't catch the regression. Only the relay
+		// diagnostic below does.
+		const relays = capture
+			.stop()
+			.filter((event) => event.code === "EFFECT_RELAY_TEAR")
+			.map((event) => event.message);
+
+		expect(relays).toEqual([]);
+	});
+
+	it("references a force mounted error message only while invalid", () => {
+		const [invalid, setInvalid] = createSignal(false);
+
+		const { getByLabelText, getByText } = render(() => (
+			<TextField.Root validationState={invalid() ? "invalid" : "valid"}>
+				<TextField.Label>Name</TextField.Label>
+				<TextField.Input />
+				<TextField.ErrorMessage forceMount>Required</TextField.ErrorMessage>
+			</TextField.Root>
+		));
+		flush();
+
+		const input = getByLabelText("Name");
+		const errorMessage = getByText("Required");
+
+		expect(input).not.toHaveAttribute("aria-describedby");
+
+		setInvalid(true);
+		flush();
+		expect(input).toHaveAttribute("aria-describedby", errorMessage.id);
+
+		setInvalid(false);
+		flush();
+		expect(input).not.toHaveAttribute("aria-describedby");
+	});
+
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<TextField.Root validationState="invalid" {...extra}>
+					<TextField.Label {...extra}>Name</TextField.Label>
+					<TextField.Input {...extra} />
+					<TextField.TextArea {...extra} />
+					<TextField.Description {...extra}>Description</TextField.Description>
+					<TextField.ErrorMessage {...extra}>Error</TextField.ErrorMessage>
+				</TextField.Root>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(6);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
 	});
 });

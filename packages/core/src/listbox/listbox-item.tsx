@@ -17,6 +17,7 @@ import {
 	merge,
 	omit,
 	type Ref,
+	untrack,
 } from "solid-js";
 
 import {
@@ -212,7 +213,7 @@ export function ListboxItem<T extends ValidComponent = "li">(
 	const context: ListboxItemContextValue = {
 		isSelected: selectableItem.isSelected,
 		dataset,
-		generateId: (suffix: string) => `${others.id}-${suffix}`,
+		generateId: (suffix: string) => `${untrack(() => others.id)}-${suffix}`,
 		registerLabelId: createRegisterId(setLabelId),
 		registerDescriptionId: createRegisterId(setDescriptionId),
 	};
@@ -221,7 +222,7 @@ export function ListboxItem<T extends ValidComponent = "li">(
 		<ListboxItemContext value={context}>
 			<Polymorphic<ListboxItemRenderProps>
 				as="li"
-				ref={[setRef, mergedProps.ref]}
+				ref={[setRef, untrack(() => mergedProps.ref)]}
 				role="option"
 				tabindex={selectableItem.tabIndex()}
 				aria-disabled={selectableItem.isDisabled() ? "true" : "false"}

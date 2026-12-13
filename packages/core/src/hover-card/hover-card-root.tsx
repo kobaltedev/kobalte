@@ -7,7 +7,6 @@
  */
 
 import { isPointInPolygon } from "@kobalte/utils";
-import { createEventListener } from "@solid-primitives/event-listener";
 import { createPresence } from "@solid-primitives/presence";
 import { isServer } from "@solidjs/web";
 import {
@@ -20,6 +19,7 @@ import {
 	omit,
 	onCleanup,
 	type ParentProps,
+	untrack,
 } from "solid-js";
 import { Popper, type PopperRootOptions } from "../popper/index.tsx";
 import type { Placement } from "../popper/utils.ts";
@@ -113,7 +113,7 @@ export function HoverCardRoot(props: HoverCardRootProps) {
 	);
 
 	const [currentPlacement, setCurrentPlacement] = createSignal<Placement>(
-		others.placement!,
+		untrack(() => others.placement!),
 	);
 
 	const disclosureState = createDisclosureState({
@@ -124,7 +124,7 @@ export function HoverCardRoot(props: HoverCardRootProps) {
 
 	const { isMounted: contentPresent } = createPresence(
 		() => mergedProps.forceMount || disclosureState.isOpen() || undefined,
-		{ transitionDuration: 0 },
+		{ transitionDuration: 0, animations: true, element: contentRef },
 	);
 
 	const openWithDelay = () => {
@@ -219,11 +219,17 @@ export function HoverCardRoot(props: HoverCardRootProps) {
 	createEffect(
 		() => disclosureState.isOpen(),
 		(isOpen) => {
-			if (!isOpen) return;
+			if (isServer || !isOpen) return;
 
 			// Checks whether the mouse is moving outside the hovercard.
 			// If yes, hide the card after the close delay.
-			createEventListener(document, "pointermove", onHoverOutside, true);
+			// Added directly rather than through `createEventListener`: an effect's
+			// apply function cannot create owned primitives in Solid 2.
+			const doc = document;
+			doc.addEventListener("pointermove", onHoverOutside, true);
+			return () => {
+				doc.removeEventListener("pointermove", onHoverOutside, true);
+			};
 		},
 	);
 

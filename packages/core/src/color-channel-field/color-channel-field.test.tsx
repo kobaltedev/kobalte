@@ -163,4 +163,44 @@ describe("ColorChannelField (characterization)", () => {
 		flush();
 		expect(r.getByTestId("input")).toHaveAttribute("readonly");
 	});
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<ColorChannelField.Root
+					channel="red"
+					colorSpace="rgb"
+					name="red"
+					validationState="invalid"
+					{...extra}
+				>
+					<ColorChannelField.Label {...extra}>Red</ColorChannelField.Label>
+					<ColorChannelField.Input {...extra} />
+					<ColorChannelField.IncrementTrigger {...extra} />
+					<ColorChannelField.DecrementTrigger {...extra} />
+					<ColorChannelField.HiddenInput {...extra} />
+					<ColorChannelField.Description {...extra}>
+						Help
+					</ColorChannelField.Description>
+					<ColorChannelField.ErrorMessage {...extra}>
+						Error
+					</ColorChannelField.ErrorMessage>
+				</ColorChannelField.Root>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(8);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
 });

@@ -14,6 +14,7 @@ import {
 	createSignal,
 	merge,
 	omit,
+	untrack,
 } from "solid-js";
 import { useCollapsibleContext } from "../collapsible/collapsible-context.tsx";
 import * as Collapsible from "../collapsible/index.tsx";
@@ -126,7 +127,7 @@ export function AccordionTrigger<T extends ValidComponent = "button">(
 			>
 		>
 			id={id()}
-			ref={[setRef, mergedProps.ref]}
+			ref={[setRef, untrack(() => mergedProps.ref)]}
 			data-key={selectableItem.dataKey()}
 			onPointerDown={composeEventHandlers([
 				mergedProps.onPointerDown,

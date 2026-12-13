@@ -6,8 +6,13 @@
  * https://github.com/adobe/react-spectrum/blob/810579b671791f1593108f62cdc1893de3a220e3/packages/@react-spectrum/radio/test/Radio.test.js
  */
 
-import { installPointerEvent } from "@kobalte/tests";
+import {
+	captureReactivityDiagnostics,
+	installAnimationsMock,
+	installPointerEvent,
+} from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
+import { createSignal, flush } from "solid-js";
 import { vi } from "vitest";
 
 import * as RadioGroup from ".";
@@ -1584,5 +1589,108 @@ describe("RadioGroup", () => {
 				}
 			});
 		});
+	});
+});
+
+describe("RadioGroup indicator exit animation", () => {
+	const animations = installAnimationsMock();
+
+	const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+
+	it("should keep the indicator mounted until its exit animation finishes", async () => {
+		const [value, setValue] = createSignal("cats");
+
+		const { getByTestId, queryByTestId } = render(() => (
+			<RadioGroup.Root value={value()}>
+				<RadioGroup.Item value="cats">
+					<RadioGroup.ItemInput />
+					<RadioGroup.ItemControl>
+						<RadioGroup.ItemIndicator data-testid="indicator" />
+					</RadioGroup.ItemControl>
+				</RadioGroup.Item>
+				<RadioGroup.Item value="dogs">
+					<RadioGroup.ItemInput />
+				</RadioGroup.Item>
+			</RadioGroup.Root>
+		));
+
+		const finish = animations.animate(getByTestId("indicator"));
+
+		setValue("dogs");
+		await wait();
+
+		expect(queryByTestId("indicator")).toBeInTheDocument();
+
+		finish();
+		await wait();
+
+		expect(queryByTestId("indicator")).not.toBeInTheDocument();
+	});
+});
+
+describe("RadioGroup reactivity diagnostics", () => {
+	it("renders the label as a span without correcting its tag name after mount", () => {
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			const { getByText } = render(() => (
+				<RadioGroup.Root>
+					<RadioGroup.Label>Favorite pet</RadioGroup.Label>
+					<RadioGroup.Item value="cats">
+						<RadioGroup.ItemInput />
+						<RadioGroup.ItemLabel>Cats</RadioGroup.ItemLabel>
+					</RadioGroup.Item>
+				</RadioGroup.Root>
+			));
+			flush();
+
+			const label = getByText("Favorite pet");
+			expect(label.tagName).toBe("SPAN");
+			expect(label).not.toHaveAttribute("for");
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+		}
+	});
+});
+
+describe("RadioGroup function-spread props", () => {
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<RadioGroup.Root defaultValue="a" validationState="invalid" {...extra}>
+					<RadioGroup.Label {...extra}>Label</RadioGroup.Label>
+					<RadioGroup.Item value="a" {...extra}>
+						<RadioGroup.ItemInput {...extra} />
+						<RadioGroup.ItemControl {...extra}>
+							<RadioGroup.ItemIndicator {...extra} />
+						</RadioGroup.ItemControl>
+						<RadioGroup.ItemLabel {...extra}>A</RadioGroup.ItemLabel>
+						<RadioGroup.ItemDescription {...extra}>
+							Item description
+						</RadioGroup.ItemDescription>
+					</RadioGroup.Item>
+					<RadioGroup.Description {...extra}>
+						Description
+					</RadioGroup.Description>
+					<RadioGroup.ErrorMessage {...extra}>Error</RadioGroup.ErrorMessage>
+				</RadioGroup.Root>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(10);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
 	});
 });

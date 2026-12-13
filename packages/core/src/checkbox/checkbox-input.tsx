@@ -201,7 +201,7 @@ export function CheckboxInput<T extends ValidComponent = "input">(
 					context.setInputRef(el);
 					setRef(el);
 				},
-				mergedProps.ref,
+				untrack(() => mergedProps.ref),
 			]}
 			type="checkbox"
 			id={fieldProps.id()}

@@ -64,7 +64,9 @@ export function SegmentedControlIndicator<T extends ValidComponent = "div">(
 		() => context.selectedItem(),
 		(element) => {
 			setResizing(!untrack(style));
-			computeStyle(element);
+			// The effect callback is untracked by design; computeStyle reads the root,
+			// the selected item and `resizing` as a one-time measurement.
+			untrack(() => computeStyle(element));
 			setResizing(false);
 		},
 	);

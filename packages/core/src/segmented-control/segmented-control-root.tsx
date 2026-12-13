@@ -1,5 +1,5 @@
 import type { ValidComponent } from "@solidjs/web";
-import { createEffect, createSignal, merge, omit } from "solid-js";
+import { createEffect, createSignal, merge, omit, untrack } from "solid-js";
 import type { PolymorphicProps } from "../polymorphic/index.tsx";
 import { RadioGroup, type RadioGroupRootProps } from "../radio-group/index.tsx";
 import {
@@ -14,7 +14,7 @@ export const SegmentedControlRoot = <T extends ValidComponent = "div">(
 ) => {
 	const mergedProps = merge(
 		{
-			defaultValue: props.value,
+			defaultValue: untrack(() => props.value),
 			orientation: "horizontal",
 		},
 		props,
@@ -46,7 +46,10 @@ export const SegmentedControlRoot = <T extends ValidComponent = "div">(
 
 	return (
 		<SegmentedControlContext value={context}>
-			<RadioGroup ref={[setRef, mergedProps.ref]} {...otherProps} />
+			<RadioGroup
+				ref={[setRef, untrack(() => mergedProps.ref)]}
+				{...otherProps}
+			/>
 		</SegmentedControlContext>
 	);
 };

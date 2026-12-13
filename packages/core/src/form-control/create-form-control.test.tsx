@@ -379,3 +379,34 @@ describe("createFormControl", () => {
 		});
 	});
 });
+
+describe("createFormControl function-spread props", () => {
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<FormControl validationState="invalid" {...extra}>
+					<FormControlLabel {...extra}>Label</FormControlLabel>
+					<FormControlDescription {...extra}>
+						Description
+					</FormControlDescription>
+					<FormControlErrorMessage {...extra}>Error</FormControlErrorMessage>
+				</FormControl>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(3);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});

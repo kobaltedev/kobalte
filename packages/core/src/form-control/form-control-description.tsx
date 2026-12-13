@@ -28,7 +28,7 @@ export function FormControlDescription<T extends ValidComponent = "div">(
 ) {
 	const context = useFormControlContext();
 
-	const defaultId = context.generateId("description");
+	const defaultId = untrack(() => context.generateId("description"));
 
 	const mergedProps = merge(
 		{

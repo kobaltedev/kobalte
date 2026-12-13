@@ -1,6 +1,6 @@
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { type Component, omit, type Ref, Show } from "solid-js";
+import { type Component, omit, type Ref, Show, untrack } from "solid-js";
 import {
 	DismissableLayer,
 	type DismissableLayerRenderProps,
@@ -56,7 +56,7 @@ export function HoverCardContent<T extends ValidComponent = "div">(
 						(el: HTMLElement) => {
 							context.setContentRef(el);
 						},
-						p.ref,
+						untrack(() => p.ref),
 					]}
 					disableOutsidePointerEvents={false}
 					style={combineStyle(

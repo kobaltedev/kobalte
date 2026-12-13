@@ -13,6 +13,7 @@ import {
 	createUniqueId,
 	merge,
 	omit,
+	untrack,
 } from "solid-js";
 
 import * as Collapsible from "../collapsible/index.tsx";
@@ -87,7 +88,7 @@ export function AccordionItem<T extends ValidComponent = "div">(
 		value: () => mergedProps.value,
 		triggerId,
 		contentId,
-		generateId: (suffix: string) => `${id()}-${suffix}`,
+		generateId: (suffix: string) => `${untrack(id)}-${suffix}`,
 		registerTriggerId: createRegisterId(setTriggerId),
 		registerContentId: createRegisterId(setContentId),
 	};

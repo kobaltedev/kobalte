@@ -8,6 +8,7 @@
 
 import { installPointerEvent } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
+import { flush } from "solid-js";
 import { vi } from "vitest";
 
 import * as Switch from ".";
@@ -636,5 +637,38 @@ describe("Switch", () => {
 				expect(el).toHaveAttribute("data-readonly");
 			}
 		});
+	});
+});
+
+describe("Switch function-spread props", () => {
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			const { container } = render(() => (
+				<Switch.Root defaultChecked validationState="invalid" {...extra}>
+					<Switch.Input {...extra} />
+					<Switch.Control {...extra}>
+						<Switch.Thumb {...extra} />
+					</Switch.Control>
+					<Switch.Label {...extra}>Label</Switch.Label>
+					<Switch.Description {...extra}>Description</Switch.Description>
+					<Switch.ErrorMessage {...extra}>Error</Switch.ErrorMessage>
+				</Switch.Root>
+			));
+
+			flush();
+
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(7);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
 	});
 });

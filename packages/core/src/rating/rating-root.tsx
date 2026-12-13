@@ -2,7 +2,14 @@ import type { Orientation, ValidationState } from "@kobalte/utils";
 import { createFormResetListener } from "@solid-primitives/form";
 import { access } from "@solid-primitives/utils";
 import type { ValidComponent } from "@solidjs/web";
-import { createSignal, createUniqueId, merge, omit, type Ref } from "solid-js";
+import {
+	createSignal,
+	createUniqueId,
+	merge,
+	omit,
+	type Ref,
+	untrack,
+} from "solid-js";
 import {
 	createFormControl,
 	FORM_CONTROL_PROP_NAMES,
@@ -187,7 +194,7 @@ export function RatingRoot<T extends ValidComponent = "div">(
 				<RatingContext value={context}>
 					<Polymorphic<RatingRootRenderProps>
 						as="div"
-						ref={[setRef, mergedProps.ref]}
+						ref={[setRef, untrack(() => mergedProps.ref)]}
 						role="radiogroup"
 						id={access(mergedProps.id)!}
 						aria-invalid={

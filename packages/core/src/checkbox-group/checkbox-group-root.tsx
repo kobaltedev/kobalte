@@ -265,7 +265,7 @@ export function CheckboxGroupRoot<T extends ValidComponent = "div">(
 			<CheckboxGroupContext value={context}>
 				<Polymorphic<CheckboxGroupRootRenderProps>
 					as="div"
-					ref={[setRef, mergedProps.ref]}
+					ref={[setRef, untrack(() => mergedProps.ref)]}
 					role="group"
 					id={access(formControlProps.id)!}
 					aria-disabled={formControlContext.isDisabled() ? "true" : undefined}

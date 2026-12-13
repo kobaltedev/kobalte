@@ -1,4 +1,7 @@
+import { installAnimationsMock } from "@kobalte/tests";
 import { fireEvent, render, screen } from "@solidjs/testing-library";
+import { createSignal, type DiagnosticEvent, OBSERVE } from "solid-js";
+import { attribution } from "solid-js/attribution";
 import { vi } from "vitest";
 
 import * as DropdownMenu from ".";
@@ -63,5 +66,462 @@ describe("DropdownMenu", () => {
 		await flush();
 
 		expect(document.activeElement).toBe(more);
+	});
+
+	it("registers items without relaying writes through their refs (#824)", async () => {
+		// The relay findings come from the attribution engine, so enable it for
+		// this test and capture the diagnostics channel.
+		const release = attribution.enable({ log: false });
+		const capture = OBSERVE!.diagnostics.capture();
+		let events: DiagnosticEvent[];
+
+		try {
+			render(() => (
+				<DropdownMenu.Root>
+					<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+					<DropdownMenu.Portal>
+						<DropdownMenu.Content>
+							<DropdownMenu.Item>Expelliarmus</DropdownMenu.Item>
+							<DropdownMenu.Sub>
+								<DropdownMenu.SubTrigger>More</DropdownMenu.SubTrigger>
+								<DropdownMenu.Portal>
+									<DropdownMenu.SubContent>
+										<DropdownMenu.Item>
+											<DropdownMenu.ItemLabel>Lumos</DropdownMenu.ItemLabel>
+										</DropdownMenu.Item>
+									</DropdownMenu.SubContent>
+								</DropdownMenu.Portal>
+							</DropdownMenu.Sub>
+							<DropdownMenu.Item>Nox</DropdownMenu.Item>
+						</DropdownMenu.Content>
+					</DropdownMenu.Portal>
+				</DropdownMenu.Root>
+			));
+
+			fireEvent.keyDown(screen.getByText("Spells"), { key: "ArrowDown" });
+			await flush();
+
+			expect(document.activeElement).toBe(screen.getByText("Expelliarmus"));
+
+			// Typeahead still matches the text content of items and sub triggers.
+			fireEvent.keyDown(document.activeElement!, { key: "n" });
+			await flush();
+
+			expect(document.activeElement).toBe(screen.getByText("Nox"));
+
+			fireEvent.keyDown(document.activeElement!, { key: "m" });
+			await flush();
+
+			const more = screen.getByText("More");
+			expect(document.activeElement).toBe(more);
+
+			fireEvent.keyDown(more, { key: "ArrowRight" });
+			await flush();
+
+			expect(document.activeElement).toBe(
+				screen.getByText("Lumos").closest("[role=menuitem]"),
+			);
+		} finally {
+			events = capture.stop();
+			release();
+		}
+
+		const relays = events.filter(
+			(event) =>
+				(event.code === "EFFECT_WRITES_OWN_SOURCE" ||
+					event.code === "EFFECT_RELAY_TEAR") &&
+				// The focused key reset in `createListState` is tracked in #828.
+				!event.message.includes(
+					're-ran because of its own write: it wrote "focusedKey"',
+				),
+		);
+
+		expect(relays.map((event) => event.message)).toEqual([]);
+	});
+
+	it("takes a modal menu's trigger out of the tab order while it is open", async () => {
+		render(() => (
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+				<DropdownMenu.Portal>
+					<DropdownMenu.Content>
+						<DropdownMenu.Item>Lumos</DropdownMenu.Item>
+					</DropdownMenu.Content>
+				</DropdownMenu.Portal>
+			</DropdownMenu.Root>
+		));
+
+		const trigger = screen.getByText("Spells");
+		expect(trigger.hasAttribute("tabindex")).toBe(false);
+
+		fireEvent.keyDown(trigger, { key: "ArrowDown" });
+		await flush();
+
+		expect(trigger.getAttribute("tabindex")).toBe("-1");
+
+		fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+		await flush();
+
+		expect(trigger.hasAttribute("tabindex")).toBe(false);
+		expect(document.activeElement).toBe(trigger);
+	});
+
+	it("keeps a non-modal menu's trigger in the tab order while it is open", async () => {
+		render(() => (
+			<DropdownMenu.Root modal={false}>
+				<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+				<DropdownMenu.Portal>
+					<DropdownMenu.Content>
+						<DropdownMenu.Item>Lumos</DropdownMenu.Item>
+					</DropdownMenu.Content>
+				</DropdownMenu.Portal>
+			</DropdownMenu.Root>
+		));
+
+		const trigger = screen.getByText("Spells");
+
+		fireEvent.keyDown(trigger, { key: "ArrowDown" });
+		await flush();
+
+		expect(trigger.hasAttribute("tabindex")).toBe(false);
+	});
+
+	describe("item activation", () => {
+		const renderMenu = (onSelect: () => void, disabled = false) => {
+			render(() => (
+				<DropdownMenu.Root defaultOpen>
+					<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+					<DropdownMenu.Portal>
+						<DropdownMenu.Content>
+							<DropdownMenu.Item onSelect={onSelect} disabled={disabled}>
+								Lumos
+							</DropdownMenu.Item>
+						</DropdownMenu.Content>
+					</DropdownMenu.Portal>
+				</DropdownMenu.Root>
+			));
+		};
+
+		it("selects an item on a click with no pointer or keyboard events before it", async () => {
+			const onSelect = vi.fn();
+			renderMenu(onSelect);
+			await flush();
+
+			// What a screen reader's default action or `element.click()` sends.
+			fireEvent.click(screen.getByText("Lumos"), { detail: 0 });
+			await flush();
+			await flush();
+
+			expect(onSelect).toHaveBeenCalledTimes(1);
+			expect(screen.queryByText("Lumos")).not.toBeInTheDocument();
+		});
+
+		it("selects a disabled item never", async () => {
+			const onSelect = vi.fn();
+			renderMenu(onSelect, true);
+			await flush();
+
+			fireEvent.click(screen.getByText("Lumos"), { detail: 0 });
+			await flush();
+
+			expect(onSelect).not.toHaveBeenCalled();
+		});
+
+		it("selects once for a pointer click", async () => {
+			const onSelect = vi.fn();
+			renderMenu(onSelect);
+			await flush();
+
+			const item = screen.getByText("Lumos");
+			fireEvent.pointerUp(item, { button: 0 });
+			fireEvent.click(item, { detail: 1 });
+			await flush();
+
+			expect(onSelect).toHaveBeenCalledTimes(1);
+		});
+
+		it("selects once when a key press is followed by the click it produces", async () => {
+			const onSelect = vi.fn();
+			renderMenu(onSelect);
+			await flush();
+
+			const item = screen.getByText("Lumos");
+			fireEvent.keyDown(item, { key: "Enter" });
+			fireEvent.click(item, { detail: 0 });
+			await flush();
+
+			expect(onSelect).toHaveBeenCalledTimes(1);
+		});
+	});
+
+	describe("focus after the focus trap's initial focus (#822)", () => {
+		/**
+		 * Advance one frame at a time, settling microtasks in between as a browser
+		 * does, until past the double `requestAnimationFrame` the focus trap waits
+		 * for before its initial focus. `vi.runAllTimers()` would run the list auto
+		 * focus and the trap in one synchronous pass, which hides the bug.
+		 */
+		async function frames() {
+			for (let frame = 0; frame < 4; frame++) {
+				await Promise.resolve();
+				vi.advanceTimersByTime(16);
+				await Promise.resolve();
+			}
+		}
+
+		/** Open the menu from a focused trigger, as a keyboard user does after tabbing to it. */
+		function openWith(key: string) {
+			const trigger = screen.getByText("Spells");
+			trigger.focus();
+			fireEvent.keyDown(trigger, { key });
+		}
+
+		it("keeps focus on the first item after a keyboard open, so Enter selects it", async () => {
+			const onSelect = vi.fn();
+
+			render(() => (
+				<DropdownMenu.Root>
+					<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+					<DropdownMenu.Portal>
+						<DropdownMenu.Content>
+							<DropdownMenu.Item onSelect={onSelect}>
+								Expelliarmus
+							</DropdownMenu.Item>
+							<DropdownMenu.Item>Lumos</DropdownMenu.Item>
+						</DropdownMenu.Content>
+					</DropdownMenu.Portal>
+				</DropdownMenu.Root>
+			));
+
+			openWith("ArrowDown");
+			await frames();
+
+			const item = screen.getByText("Expelliarmus");
+			expect(document.activeElement).toBe(item);
+			expect(item.getAttribute("data-highlighted")).toBe("");
+
+			fireEvent.keyDown(item, { key: "Enter" });
+			fireEvent.keyUp(item, { key: "Enter" });
+			await flush();
+
+			expect(onSelect).toHaveBeenCalledTimes(1);
+		});
+
+		it("keeps focus on the last item after an ArrowUp open", async () => {
+			render(() => (
+				<DropdownMenu.Root>
+					<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+					<DropdownMenu.Portal>
+						<DropdownMenu.Content>
+							<DropdownMenu.Item>Expelliarmus</DropdownMenu.Item>
+							<DropdownMenu.Item>Lumos</DropdownMenu.Item>
+						</DropdownMenu.Content>
+					</DropdownMenu.Portal>
+				</DropdownMenu.Root>
+			));
+
+			openWith("ArrowUp");
+			await frames();
+
+			expect(document.activeElement).toBe(screen.getByText("Lumos"));
+		});
+
+		it("keeps focus on a sub trigger in the first row, so ArrowRight opens its submenu", async () => {
+			render(() => (
+				<DropdownMenu.Root>
+					<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+					<DropdownMenu.Portal>
+						<DropdownMenu.Content>
+							<DropdownMenu.Sub>
+								<DropdownMenu.SubTrigger>More</DropdownMenu.SubTrigger>
+								<DropdownMenu.Portal>
+									<DropdownMenu.SubContent>
+										<DropdownMenu.Item>Lumos</DropdownMenu.Item>
+									</DropdownMenu.SubContent>
+								</DropdownMenu.Portal>
+							</DropdownMenu.Sub>
+							<DropdownMenu.Item>Nox</DropdownMenu.Item>
+						</DropdownMenu.Content>
+					</DropdownMenu.Portal>
+				</DropdownMenu.Root>
+			));
+
+			openWith("ArrowDown");
+			await frames();
+
+			const more = screen.getByText("More");
+			expect(document.activeElement).toBe(more);
+
+			fireEvent.keyDown(more, { key: "ArrowRight" });
+			await frames();
+
+			expect(document.activeElement).toBe(screen.getByText("Lumos"));
+		});
+
+		it("still focuses the content after a pointer open", async () => {
+			render(() => (
+				<DropdownMenu.Root>
+					<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+					<DropdownMenu.Portal>
+						<DropdownMenu.Content data-testid="content">
+							<DropdownMenu.Item>Expelliarmus</DropdownMenu.Item>
+						</DropdownMenu.Content>
+					</DropdownMenu.Portal>
+				</DropdownMenu.Root>
+			));
+
+			fireEvent.pointerDown(screen.getByText("Spells"), {
+				button: 0,
+				pointerType: "mouse",
+			});
+			await frames();
+
+			expect(document.activeElement).toBe(screen.getByTestId("content"));
+		});
+
+		it("still calls onOpenAutoFocus once after a keyboard open", async () => {
+			const onOpenAutoFocus = vi.fn();
+
+			render(() => (
+				<DropdownMenu.Root>
+					<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+					<DropdownMenu.Portal>
+						<DropdownMenu.Content onOpenAutoFocus={onOpenAutoFocus}>
+							<DropdownMenu.Item>Expelliarmus</DropdownMenu.Item>
+						</DropdownMenu.Content>
+					</DropdownMenu.Portal>
+				</DropdownMenu.Root>
+			));
+
+			openWith("ArrowDown");
+			await frames();
+
+			expect(onOpenAutoFocus).toHaveBeenCalledTimes(1);
+			expect(document.activeElement).toBe(screen.getByText("Expelliarmus"));
+		});
+	});
+
+	it("does not log STRICT_READ_UNTRACKED for a reactive placement", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const [placement] = createSignal<"top" | "bottom">("top");
+
+		render(() => (
+			<DropdownMenu.Root placement={placement()}>
+				<DropdownMenu.Trigger>trigger</DropdownMenu.Trigger>
+				<DropdownMenu.Portal>
+					<DropdownMenu.Content>
+						<DropdownMenu.Item>item</DropdownMenu.Item>
+					</DropdownMenu.Content>
+				</DropdownMenu.Portal>
+			</DropdownMenu.Root>
+		));
+
+		const strict = warn.mock.calls
+			.map((c) => c.join(" "))
+			.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+		expect(strict).toEqual([]);
+		warn.mockRestore();
+	});
+
+	it("does not log STRICT_READ_UNTRACKED for function-spread props", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		try {
+			render(() => (
+				<DropdownMenu.Root defaultOpen {...extra}>
+					<DropdownMenu.Trigger {...extra}>
+						Open
+						<DropdownMenu.Icon {...extra} />
+					</DropdownMenu.Trigger>
+					<DropdownMenu.Portal {...extra}>
+						<DropdownMenu.Content {...extra}>
+							<DropdownMenu.Arrow {...extra} />
+							<DropdownMenu.Group {...extra}>
+								<DropdownMenu.GroupLabel {...extra}>
+									Group
+								</DropdownMenu.GroupLabel>
+								<DropdownMenu.Item {...extra}>
+									<DropdownMenu.ItemLabel {...extra}>
+										Item
+									</DropdownMenu.ItemLabel>
+									<DropdownMenu.ItemDescription {...extra}>
+										Description
+									</DropdownMenu.ItemDescription>
+								</DropdownMenu.Item>
+							</DropdownMenu.Group>
+							<DropdownMenu.Separator {...extra} />
+							<DropdownMenu.CheckboxItem defaultChecked {...extra}>
+								<DropdownMenu.ItemIndicator {...extra} />
+								Checkbox
+							</DropdownMenu.CheckboxItem>
+							<DropdownMenu.RadioGroup defaultValue="a" {...extra}>
+								<DropdownMenu.RadioItem value="a" {...extra}>
+									<DropdownMenu.ItemIndicator {...extra} />A
+								</DropdownMenu.RadioItem>
+							</DropdownMenu.RadioGroup>
+							<DropdownMenu.Sub {...extra}>
+								<DropdownMenu.SubTrigger {...extra}>
+									More
+								</DropdownMenu.SubTrigger>
+								<DropdownMenu.Portal {...extra}>
+									<DropdownMenu.SubContent {...extra}>
+										<DropdownMenu.Item {...extra}>Sub item</DropdownMenu.Item>
+									</DropdownMenu.SubContent>
+								</DropdownMenu.Portal>
+							</DropdownMenu.Sub>
+						</DropdownMenu.Content>
+					</DropdownMenu.Portal>
+				</DropdownMenu.Root>
+			));
+
+			await flush();
+
+			// Open the submenu so SubContent and its item mount too.
+			fireEvent.keyDown(screen.getByText("More"), { key: "ArrowRight" });
+			await flush();
+
+			expect(document.body.querySelectorAll("[data-extra]")).toHaveLength(18);
+
+			const strict = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+			expect(strict).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+});
+
+describe("DropdownMenu exit animation", () => {
+	const animations = installAnimationsMock();
+
+	const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+
+	it("should keep the content mounted until its exit animation finishes", async () => {
+		const [open, setOpen] = createSignal(true);
+
+		const { getByTestId, queryByTestId } = render(() => (
+			<DropdownMenu.Root open={open()}>
+				<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+				<DropdownMenu.Content data-testid="content">
+					<DropdownMenu.Item>Lumos</DropdownMenu.Item>
+				</DropdownMenu.Content>
+			</DropdownMenu.Root>
+		));
+
+		const finish = animations.animate(getByTestId("content"));
+
+		setOpen(false);
+		await wait();
+
+		expect(queryByTestId("content")).toBeInTheDocument();
+
+		finish();
+		await wait();
+
+		expect(queryByTestId("content")).not.toBeInTheDocument();
 	});
 });

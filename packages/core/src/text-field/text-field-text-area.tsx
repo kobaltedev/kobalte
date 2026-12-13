@@ -66,7 +66,7 @@ export function TextFieldTextArea<T extends ValidComponent = "textarea">(
 
 	const context = useTextFieldContext();
 
-	const defaultId = context.generateId("textarea");
+	const defaultId = untrack(() => context.generateId("textarea"));
 
 	const mergedProps = merge(
 		{
@@ -121,7 +121,7 @@ export function TextFieldTextArea<T extends ValidComponent = "textarea">(
 			id={id()}
 			aria-multiline={mergedProps.submitOnEnter ? "false" : undefined}
 			onKeyPress={composeEventHandlers([mergedProps.onKeyPress, onKeyPress])}
-			ref={[setRef, mergedProps.ref]}
+			ref={[setRef, untrack(() => mergedProps.ref)]}
 			{...others}
 		/>
 	);

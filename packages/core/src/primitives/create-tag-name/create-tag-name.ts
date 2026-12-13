@@ -11,6 +11,7 @@ import {
 	type Component,
 	createEffect,
 	createSignal,
+	untrack,
 } from "solid-js";
 
 /**
@@ -26,9 +27,12 @@ export function createTagName(
 	ref: Accessor<HTMLElement | undefined>,
 	fallback?: Accessor<string | Component | undefined>,
 ) {
-	const [tagName, setTagName] = createSignal(stringOrUndefined(fallback?.()), {
-		ownedWrite: true,
-	});
+	// The seed is a deliberate snapshot of the fallback. The effect below
+	// tracks the fallback from then on, and the ref wins over it.
+	const [tagName, setTagName] = createSignal(
+		untrack(() => stringOrUndefined(fallback?.())),
+		{ ownedWrite: true },
+	);
 
 	createEffect(
 		() => ref()?.tagName.toLowerCase() || stringOrUndefined(fallback?.()),

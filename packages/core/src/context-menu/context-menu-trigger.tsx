@@ -9,7 +9,7 @@
 import { callHandler } from "@kobalte/utils";
 import { combineStyle } from "@solid-primitives/props";
 import { isServer, type JSX, type ValidComponent } from "@solidjs/web";
-import { merge, omit, onCleanup, type Ref } from "solid-js";
+import { merge, omit, onCleanup, type Ref, untrack } from "solid-js";
 import { type MenuDataSet, useMenuContext } from "../menu/menu-context.tsx";
 import { useMenuRootContext } from "../menu/menu-root-context.tsx";
 import {
@@ -164,7 +164,7 @@ export function ContextMenuTrigger<T extends ValidComponent = "div">(
 	return (
 		<Polymorphic<ContextMenuTriggerRenderProps>
 			as="div"
-			ref={[menuContext.setTriggerRef, mergedProps.ref]}
+			ref={[menuContext.setTriggerRef, untrack(() => mergedProps.ref)]}
 			style={combineStyle(
 				{
 					// prevent iOS context menu from appearing

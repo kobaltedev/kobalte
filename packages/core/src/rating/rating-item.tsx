@@ -8,6 +8,7 @@ import {
 	merge,
 	omit,
 	type Ref,
+	untrack,
 } from "solid-js";
 
 import { useFormControlContext } from "../form-control/index.ts";
@@ -68,7 +69,7 @@ export function RatingItem<T extends ValidComponent = "div">(
 	const formControlContext = useFormControlContext();
 	const RatingContext = useRatingContext();
 
-	const defaultId = `${formControlContext.generateId("item")}-${createUniqueId()}`;
+	const defaultId = `${untrack(() => formControlContext.generateId("item"))}-${createUniqueId()}`;
 
 	const mergedProps = merge(
 		{
@@ -260,7 +261,7 @@ export function RatingItem<T extends ValidComponent = "div">(
 	const context: RatingItemContextValue = {
 		state: { highlighted, half },
 		dataset,
-		generateId: (suffix: string) => `${others.id}-${suffix}`,
+		generateId: (suffix: string) => `${untrack(() => others.id)}-${suffix}`,
 		itemId: () => others.id,
 		registerLabel: createRegisterId(setLabelId),
 		registerDescription: createRegisterId(setDescriptionId),
@@ -270,7 +271,7 @@ export function RatingItem<T extends ValidComponent = "div">(
 		<RatingItemContext value={context}>
 			<Polymorphic<RatingItemRenderProps>
 				as="div"
-				ref={[setRef, mergedProps.ref]}
+				ref={[setRef, untrack(() => mergedProps.ref)]}
 				role="radio"
 				tabindex={tabIndex()}
 				aria-checked={equal() ? "true" : "false"}

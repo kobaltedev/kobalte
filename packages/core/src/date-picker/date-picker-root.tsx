@@ -14,7 +14,7 @@
 import type { RangeValue, ValidationState } from "@kobalte/utils";
 import { access } from "@solid-primitives/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createMemo, createUniqueId, merge, omit } from "solid-js";
+import { createMemo, createUniqueId, merge, omit, untrack } from "solid-js";
 import { type DateDuration, toLocalISOString } from "../calendar/date-math.ts";
 import type {
 	CalendarMultipleSelectionOptions,
@@ -179,6 +179,7 @@ export function DatePickerRoot<T extends ValidComponent = "div">(
 		"detachedPadding",
 		"arrowPadding",
 		"overflowPadding",
+		"boundary",
 	] as const;
 
 	// Flattened into a plain object before being spread alongside many other named
@@ -366,6 +367,7 @@ export function DatePickerRoot<T extends ValidComponent = "div">(
 		"detachedPadding",
 		"arrowPadding",
 		"overflowPadding",
+		"boundary",
 	] as const;
 
 	const formControlProps = omit(mergedProps, ...nonFormControlPropNames);
@@ -403,7 +405,7 @@ export function DatePickerRoot<T extends ValidComponent = "div">(
 		formattedValue,
 		isDateUnavailable: (date) => mergedProps.isDateUnavailable?.(date) ?? false,
 		setDateValue: (newValue) => setValue(newValue as any),
-		generateId: (part) => `${access(mergedProps.id)}-${part}`,
+		generateId: (part) => `${untrack(() => access(mergedProps.id))}-${part}`,
 	};
 
 	return (

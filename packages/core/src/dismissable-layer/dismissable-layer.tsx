@@ -26,6 +26,7 @@ import {
 	createMemo,
 	createSignal,
 	omit,
+	onCleanup,
 	type Ref,
 	untrack,
 } from "solid-js";
@@ -35,7 +36,7 @@ import {
 	type DismissableLayerContextValue,
 	useOptionalDismissableLayerContext,
 } from "./dismissable-layer-context.tsx";
-import { layerStack } from "./layer-stack.tsx";
+import { isInTopLayer, layerStack } from "./layer-stack.tsx";
 
 export interface DismissableLayerOptions {
 	/**
@@ -78,6 +79,13 @@ export interface DismissableLayerOptions {
 
 	/** Whether to ignore the "top most layer" check on interact outside. */
 	bypassTopMostLayerCheck?: boolean;
+
+	/**
+	 * Called with the current nested layers whenever a child DismissableLayer
+	 * registers or unregisters. Use to include portalled child overlays in
+	 * `createInertOthers` targets. Internal use only.
+	 */
+	_nestedLayersSetter?: (layers: Element[]) => void;
 }
 
 export interface DismissableLayerCommonProps<
@@ -113,17 +121,37 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 		"onInteractOutside",
 		"onDismiss",
 		"bypassTopMostLayerCheck",
+		"_nestedLayersSetter",
 	);
 	const isPointerBlocking = createMemo(() => props.disableOutsidePointerEvents);
-	const nestedLayers = new Set<Element>([]);
+	// Child layers registered with this one. Every change is also handed to the
+	// owning content component through `_nestedLayersSetter`, so it can keep
+	// portalled child overlays among its `createInertOthers` targets (#766).
+	let nestedLayers: Element[] = [];
+	let isDisposed = false;
+
+	const setNestedLayers = (layers: Element[]) => {
+		nestedLayers = layers;
+
+		if (!isDisposed) {
+			untrack(() => props._nestedLayersSetter)?.(layers);
+		}
+	};
+
+	// The owning content component outlives this layer (it unmounts with the
+	// content's presence), so don't leave it holding detached child elements.
+	onCleanup(() => {
+		untrack(() => props._nestedLayersSetter)?.([]);
+		isDisposed = true;
+	});
 
 	const registerNestedLayer = (element: Element) => {
-		nestedLayers.add(element);
+		setNestedLayers([...nestedLayers, element]);
 
 		const parentUnregister = parentContext?.registerNestedLayer(element);
 
 		return () => {
-			nestedLayers.delete(element);
+			setNestedLayers(nestedLayers.filter((e) => e !== element));
 			parentUnregister?.();
 		};
 	};
@@ -135,8 +163,9 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 			}
 
 			return (
+				isInTopLayer(element) ||
 				props.excludedElements?.some((node) => node()?.contains(element)) ||
-				[...nestedLayers].some((layer) => layer.contains(element))
+				nestedLayers.some((layer) => layer.contains(element))
 			);
 		});
 	};
@@ -255,6 +284,11 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 
 			if (disableOutsidePointerEvents) {
 				layerStack.disableBodyPointerEvents(ref);
+			} else {
+				// The previous run's cleanup ran while this layer was still pointer
+				// blocking, so it kept the body blocked. A closing layer stays mounted
+				// during its exit animation, so release the body now.
+				layerStack.restoreBodyPointerEvents(ref);
 			}
 
 			return () => {
@@ -275,7 +309,7 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 				ref={[
 					setRef,
 					interactOutsideRef as (el: HTMLElement) => void,
-					props.ref,
+					untrack(() => props.ref),
 				]}
 				{...(others as any)}
 			>

@@ -21,6 +21,7 @@ import {
 	type Ref,
 	Show,
 	Switch,
+	untrack,
 } from "solid-js";
 
 import {
@@ -271,7 +272,7 @@ export function ListboxRoot<
 
 	const context: ListboxContextValue = {
 		listState,
-		generateId: (suffix: string) => `${others.id}-${suffix}`,
+		generateId: (suffix: string) => `${untrack(() => others.id)}-${suffix}`,
 		shouldUseVirtualFocus: () => mergedProps.shouldUseVirtualFocus,
 		shouldSelectOnPressUp: () => mergedProps.shouldSelectOnPressUp,
 		shouldFocusOnHover: () => mergedProps.shouldFocusOnHover,
@@ -283,7 +284,7 @@ export function ListboxRoot<
 		<ListboxContext value={context}>
 			<Polymorphic<ListboxRootRenderProps>
 				as="ul"
-				ref={[setRef, mergedProps.ref]}
+				ref={[setRef, untrack(() => mergedProps.ref)]}
 				role="listbox"
 				tabindex={selectableList.tabIndex()}
 				aria-multiselectable={

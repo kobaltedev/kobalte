@@ -1,6 +1,6 @@
 import { createFormResetListener } from "@solid-primitives/form";
 import type { ValidComponent } from "@solidjs/web";
-import { type Component, createSignal, omit } from "solid-js";
+import { type Component, createSignal, omit, untrack } from "solid-js";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import {
 	RadioGroup,
@@ -51,7 +51,7 @@ export const SegmentedControlItemInput = <T extends ValidComponent = "input">(
 				>
 			>
 		>
-			ref={[setRef, props.ref]}
+			ref={[setRef, untrack(() => props.ref)]}
 			{...otherProps}
 		/>
 	);

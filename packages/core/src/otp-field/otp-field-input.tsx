@@ -18,8 +18,13 @@ import {
 	onSettled,
 	type Ref,
 	Show,
+	untrack,
 } from "solid-js";
-import { useFormControlContext } from "../form-control/index.ts";
+import {
+	createFormControlField,
+	FORM_CONTROL_FIELD_PROP_NAMES,
+	useFormControlContext,
+} from "../form-control/index.ts";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -46,7 +51,11 @@ export interface OTPFieldInputOptions {
 }
 
 export interface OTPFieldInputCommonProps<T extends HTMLElement = HTMLElement> {
+	id: string;
 	ref: Ref<T>;
+	"aria-label": string | undefined;
+	"aria-labelledby": string | undefined;
+	"aria-describedby": string | undefined;
 	onInput: JSX.EventHandlerUnion<T, InputEvent>;
 	onFocus: JSX.EventHandlerUnion<T, FocusEvent>;
 	onBlur: JSX.EventHandlerUnion<T, FocusEvent>;
@@ -79,16 +88,27 @@ export type OTPFieldInputProps<
 export function OTPFieldInput<T extends ValidComponent = "input">(
 	props: PolymorphicProps<T, OTPFieldInputProps<T>>,
 ) {
+	const context = useOTPFieldContext();
+
+	const defaultId = context.generateId("input");
+
 	const mergedProps = merge(
 		{
+			id: defaultId,
 			pattern: "^\\d*$",
 			noScriptCSSFallback: DEFAULT_NOSCRIPT_CSS_FALLBACK,
 		},
 		props as OTPFieldInputProps,
 	);
 
+	// `merge` treats an explicit `undefined` as a value, so fall back to the default when reading.
+	const formControlFieldProps = merge(omit(mergedProps, "onInput"), {
+		id: () => mergedProps.id ?? defaultId,
+	});
+
 	const others = omit(
 		mergedProps,
+		...FORM_CONTROL_FIELD_PROP_NAMES,
 		"ref",
 		"pattern",
 		"noScriptCSSFallback",
@@ -115,8 +135,9 @@ export function OTPFieldInput<T extends ValidComponent = "input">(
 		{ ownedWrite: true },
 	);
 
-	const context = useOTPFieldContext();
 	const formControlContext = useFormControlContext();
+
+	const { fieldProps } = createFormControlField(formControlFieldProps);
 
 	onSettled(() => {
 		const cleanupStyle = createOTPFieldStyleElement();
@@ -480,7 +501,7 @@ export function OTPFieldInput<T extends ValidComponent = "input">(
 							setInputRef(el);
 							el.value = context.value();
 						},
-						mergedProps.ref,
+						untrack(() => mergedProps.ref),
 					] as any
 				}
 				onInput={onInput}
@@ -496,6 +517,10 @@ export function OTPFieldInput<T extends ValidComponent = "input">(
 				style={resolvedStyle()}
 				pattern={patternRegex()?.source}
 				data-kb-otp-field-input=""
+				id={fieldProps.id()}
+				aria-label={fieldProps.ariaLabel()}
+				aria-labelledby={fieldProps.ariaLabelledBy()}
+				aria-describedby={fieldProps.ariaDescribedBy()}
 				disabled={formControlContext.isDisabled()}
 				readonly={formControlContext.isReadOnly()}
 				aria-required={formControlContext.isRequired() ? "true" : undefined}

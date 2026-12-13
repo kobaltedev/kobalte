@@ -1,7 +1,8 @@
 import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createSignal, omit } from "solid-js";
+import { createSignal, omit, untrack } from "solid-js";
 
+import { useFormControlContext } from "../form-control/index.ts";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -34,6 +35,7 @@ export function SliderTrack<T extends ValidComponent = "div">(
 	props: PolymorphicProps<T, SliderTrackProps<T>>,
 ) {
 	const context = useSliderContext();
+	const formControlContext = useFormControlContext();
 
 	const others = omit(
 		props as SliderTrackProps,
@@ -83,6 +85,8 @@ export function SliderTrack<T extends ValidComponent = "div">(
 				| JSX.EventHandlerUnion<HTMLElement, PointerEvent>
 				| undefined,
 		);
+
+		if (formControlContext.isReadOnly()) return;
 
 		const target = e.target as HTMLElement;
 		target.setPointerCapture(e.pointerId);
@@ -139,7 +143,7 @@ export function SliderTrack<T extends ValidComponent = "div">(
 	return (
 		<Polymorphic<SliderTrackRenderProps>
 			as="div"
-			ref={[context.registerTrack, props.ref]}
+			ref={[context.registerTrack, untrack(() => props.ref)]}
 			onPointerDown={onPointerDown}
 			onPointerMove={onPointerMove}
 			onPointerUp={onPointerUp}

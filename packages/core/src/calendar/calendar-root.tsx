@@ -20,6 +20,7 @@ import {
 	merge,
 	omit,
 	type Ref,
+	untrack,
 } from "solid-js";
 
 import {
@@ -256,7 +257,7 @@ export function CalendarRoot<T extends ValidComponent = "div">(
 		<CalendarContext value={context}>
 			<Polymorphic<CalendarRootRenderProps>
 				as="div"
-				ref={[setRef, mergedProps.ref]}
+				ref={[setRef, untrack(() => mergedProps.ref)]}
 				role="group"
 				{...dataset()}
 				{...others}

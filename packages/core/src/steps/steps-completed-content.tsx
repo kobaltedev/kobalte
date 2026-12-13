@@ -1,5 +1,5 @@
 import type { ValidComponent } from "@solidjs/web";
-import { omit, Show } from "solid-js";
+import { omit, Show, untrack } from "solid-js";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -56,7 +56,9 @@ export function StepsCompletedContent<T extends ValidComponent = "div">(
 				as="div"
 				role="status"
 				ref={
-					(props as StepsCompletedContentProps).ref as (el: HTMLElement) => void
+					untrack(() => (props as StepsCompletedContentProps).ref) as (
+						el: HTMLElement,
+					) => void
 				}
 				{...others}
 			/>

@@ -296,7 +296,7 @@ export function StepsRoot<T extends ValidComponent = "div">(
 	return (
 		<StepsContext value={context}>
 			<Tabs<Component<Omit<StepsRootRenderProps, keyof TabsRootRenderProps>>>
-				ref={mergedProps.ref}
+				ref={untrack(() => mergedProps.ref)}
 				id={access(mergedProps.id)}
 				// Tabs has no notion of Steps' "completed" state (`value ===
 				// count`, one past the last real trigger) — if fed a value

@@ -93,7 +93,6 @@ export function TabsRoot<T extends ValidComponent = "div">(
 	);
 
 	const [items, setItems] = createSignal<CollectionItemWithRef[]>([]);
-	const [selectedTab, setSelectedTab] = createSignal<HTMLElement>();
 
 	const { DomCollectionProvider } = createDomCollection({
 		items,
@@ -106,6 +105,17 @@ export function TabsRoot<T extends ValidComponent = "div">(
 		onSelectionChange: (key) => mergedProps.onChange?.(String(key)),
 		dataSource: items,
 	});
+
+	// The trigger element of the selected tab, derived from the registered
+	// items. Keeps the last found element while the selected key has no
+	// trigger (e.g. while the triggers register).
+	const [selectedTab, setSelectedTab] = createSignal<HTMLElement | undefined>(
+		(prev) => {
+			const selectedKey = listState.selectedKey();
+			const item = items().find((item) => item.key === selectedKey);
+			return (item?.ref() as HTMLElement | undefined) ?? prev;
+		},
+	);
 
 	let lastSelectedKey = untrack(() => listState.selectedKey());
 

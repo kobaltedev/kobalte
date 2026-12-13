@@ -409,7 +409,7 @@ export function DrawerContent<T extends ValidComponent = "div">(
 				>
 			>
 		>
-			ref={p.ref}
+			ref={untrack(() => p.ref)}
 			style={combineStyle(
 				{
 					transform: transformValue(),
