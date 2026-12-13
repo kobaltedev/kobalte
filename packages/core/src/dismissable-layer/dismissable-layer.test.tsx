@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render } from "@solidjs/testing-library";
+import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
+import { Portal } from "@solidjs/web";
 import userEvent from "@testing-library/user-event";
-import { flush } from "solid-js";
+import { createSignal, flush, Show } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as Dialog from "../dialog/index.tsx";
@@ -183,4 +184,57 @@ describe("DismissableLayer top-layer interactions", () => {
 			expect(onOpenChange).toHaveBeenCalledWith(false);
 		},
 	);
+});
+
+describe("DismissableLayer nested layers", () => {
+	afterEach(() => {
+		cleanup();
+	});
+
+	it("hands registered child layers to _nestedLayersSetter", () => {
+		const setter = vi.fn();
+		const [childOpen, setChildOpen] = createSignal(false);
+
+		render(() => (
+			<DismissableLayer _nestedLayersSetter={setter}>
+				<Portal>
+					<Show when={childOpen()}>
+						<DismissableLayer data-testid="child" />
+					</Show>
+				</Portal>
+			</DismissableLayer>
+		));
+
+		setChildOpen(true);
+		flush();
+		expect(setter).toHaveBeenLastCalledWith([screen.getByTestId("child")]);
+
+		setChildOpen(false);
+		flush();
+		expect(setter).toHaveBeenLastCalledWith([]);
+	});
+
+	it("clears _nestedLayersSetter when it unmounts with a child layer still open", () => {
+		// The owning content component outlives its layer, so it must not keep
+		// holding the detached child element after the layer unmounts.
+		const setter = vi.fn();
+		const [open, setOpen] = createSignal(true);
+
+		render(() => (
+			<Show when={open()}>
+				<DismissableLayer _nestedLayersSetter={setter}>
+					<Portal>
+						<DismissableLayer data-testid="child" />
+					</Portal>
+				</DismissableLayer>
+			</Show>
+		));
+
+		flush();
+		expect(setter).toHaveBeenLastCalledWith([screen.getByTestId("child")]);
+
+		setOpen(false);
+		flush();
+		expect(setter).toHaveBeenLastCalledWith([]);
+	});
 });

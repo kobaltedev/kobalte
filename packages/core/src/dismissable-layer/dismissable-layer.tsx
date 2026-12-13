@@ -26,6 +26,7 @@ import {
 	createMemo,
 	createSignal,
 	omit,
+	onCleanup,
 	type Ref,
 	untrack,
 } from "solid-js";
@@ -123,26 +124,34 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 		"_nestedLayersSetter",
 	);
 	const isPointerBlocking = createMemo(() => props.disableOutsidePointerEvents);
-	const [nestedLayersSignal, setNestedLayersSignal] = createSignal<Element[]>(
-		[],
-	);
+	// Child layers registered with this one. Every change is also handed to the
+	// owning content component through `_nestedLayersSetter`, so it can keep
+	// portalled child overlays among its `createInertOthers` targets (#766).
+	let nestedLayers: Element[] = [];
+	let isDisposed = false;
 
-	// Sync nested layers to the parent content component's signal so it can
-	// include portalled child overlays in createInertOthers targets. (#766)
-	createEffect(
-		() => ({ layers: nestedLayersSignal(), setter: props._nestedLayersSetter }),
-		({ layers, setter }) => {
-			setter?.(layers);
-		},
-	);
+	const setNestedLayers = (layers: Element[]) => {
+		nestedLayers = layers;
+
+		if (!isDisposed) {
+			untrack(() => props._nestedLayersSetter)?.(layers);
+		}
+	};
+
+	// The owning content component outlives this layer (it unmounts with the
+	// content's presence), so don't leave it holding detached child elements.
+	onCleanup(() => {
+		untrack(() => props._nestedLayersSetter)?.([]);
+		isDisposed = true;
+	});
 
 	const registerNestedLayer = (element: Element) => {
-		setNestedLayersSignal((prev) => [...prev, element]);
+		setNestedLayers([...nestedLayers, element]);
 
 		const parentUnregister = parentContext?.registerNestedLayer(element);
 
 		return () => {
-			setNestedLayersSignal((prev) => prev.filter((e) => e !== element));
+			setNestedLayers(nestedLayers.filter((e) => e !== element));
 			parentUnregister?.();
 		};
 	};
@@ -156,7 +165,7 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 			return (
 				isInTopLayer(element) ||
 				props.excludedElements?.some((node) => node()?.contains(element)) ||
-				nestedLayersSignal().some((layer) => layer.contains(element))
+				nestedLayers.some((layer) => layer.contains(element))
 			);
 		});
 	};
