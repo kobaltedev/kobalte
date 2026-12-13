@@ -20,6 +20,22 @@ export interface LayerModel {
 
 export const DATA_TOP_LAYER_ATTR = "data-kb-top-layer";
 
+export function isInTopLayer(element: Element) {
+	let node = element;
+	for (;;) {
+		if (node.closest(`[${DATA_TOP_LAYER_ATTR}]`)) {
+			return true;
+		}
+
+		// The interaction primitive stops retargeting at the layer's own tree.
+		const root = node.getRootNode();
+		if (root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE || !("host" in root)) {
+			return false;
+		}
+		node = (root as ShadowRoot).host;
+	}
+}
+
 let originalBodyPointerEvents: string;
 let hasDisabledBodyPointerEvents = false;
 

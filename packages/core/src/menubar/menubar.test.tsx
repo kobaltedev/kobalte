@@ -325,4 +325,46 @@ describe("Menubar", () => {
 		expect(within(document.body).queryByText("Item 1")).not.toBeInTheDocument();
 		expect(within(document.body).getByText("Item A")).toBeVisible();
 	});
+
+	it("does not close when interacting inside a top-layer element", async () => {
+		const onValueChange = vi.fn();
+
+		const { getByText } = render(() => (
+			<>
+				<Menubar.Root onValueChange={onValueChange}>
+					<Menubar.Menu value="test-1-menu">
+						<Menubar.Trigger>Test 1</Menubar.Trigger>
+
+						<Menubar.Portal>
+							<Menubar.Content>
+								<Menubar.Item>Item 1</Menubar.Item>
+							</Menubar.Content>
+						</Menubar.Portal>
+					</Menubar.Menu>
+				</Menubar.Root>
+
+				<div data-kb-top-layer>
+					<button type="button">Top layer</button>
+				</div>
+
+				<button type="button">External</button>
+			</>
+		));
+
+		await pointerClick(getByText("Test 1"));
+
+		expect(within(document.body).getByText("Item 1")).toBeVisible();
+
+		onValueChange.mockClear();
+
+		await pointerClick(getByText("Top layer"));
+
+		expect(onValueChange).not.toHaveBeenCalled();
+		expect(within(document.body).getByText("Item 1")).toBeVisible();
+
+		await pointerClick(getByText("External"));
+
+		expect(onValueChange).toHaveBeenCalledWith(undefined);
+		expect(within(document.body).queryByText("Item 1")).not.toBeInTheDocument();
+	});
 });

@@ -35,7 +35,7 @@ import {
 	type DismissableLayerContextValue,
 	useOptionalDismissableLayerContext,
 } from "./dismissable-layer-context.tsx";
-import { layerStack } from "./layer-stack.tsx";
+import { isInTopLayer, layerStack } from "./layer-stack.tsx";
 
 export interface DismissableLayerOptions {
 	/**
@@ -135,6 +135,7 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 			}
 
 			return (
+				isInTopLayer(element) ||
 				props.excludedElements?.some((node) => node()?.contains(element)) ||
 				[...nestedLayers].some((layer) => layer.contains(element))
 			);
