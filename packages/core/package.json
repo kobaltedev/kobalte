@@ -61,7 +61,7 @@
 	},
 	"dependencies": {
 		"@floating-ui/dom": "^1.8.0",
-		"@internationalized/number": "^3.6.9",
+		"@internationalized/number": "^3.6.10",
 		"@kobalte/utils": "workspace:*",
 		"@solid-primitives/a11y": "catalog:",
 		"@solid-primitives/controlled-signal": "catalog:",
