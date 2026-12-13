@@ -1,16 +1,16 @@
 import { cleanup, render } from "@solidjs/testing-library";
-import { vi } from "vitest";
+import { createSignal, flush } from "solid-js";
 
 import * as Select from "./index.tsx";
 
 const OPTIONS = ["One", "Two", "Three"];
 
-function renderForm(defaultValue?: string) {
-	return render(() => (
+function renderForm(value: () => string | undefined) {
+	const result = render(() => (
 		<form data-testid="form">
 			<Select.Root<string>
 				options={OPTIONS}
-				defaultValue={defaultValue}
+				value={value()}
 				name="choice"
 				required
 				itemComponent={(itemProps) => (
@@ -33,32 +33,47 @@ function renderForm(defaultValue?: string) {
 			</Select.Root>
 		</form>
 	));
+
+	return () => {
+		flush();
+		return (result.getByTestId("form") as HTMLFormElement).checkValidity();
+	};
 }
 
 describe("Select required", () => {
-	beforeEach(() => {
-		vi.useFakeTimers();
-	});
-
 	afterEach(() => {
 		cleanup();
-		vi.clearAllTimers();
-		vi.useRealTimers();
 	});
 
-	it("fails native validation while nothing is selected", async () => {
-		const { getByTestId } = renderForm();
-		await Promise.resolve();
+	it("fails native validation while nothing is selected", () => {
+		const isValid = renderForm(() => undefined);
 
-		expect((getByTestId("form") as HTMLFormElement).checkValidity()).toBe(
-			false,
-		);
+		expect(isValid()).toBe(false);
 	});
 
-	it("passes native validation once an option is selected", async () => {
-		const { getByTestId } = renderForm("Two");
-		await Promise.resolve();
+	it("passes native validation once an option is selected", () => {
+		const isValid = renderForm(() => "Two");
 
-		expect((getByTestId("form") as HTMLFormElement).checkValidity()).toBe(true);
+		expect(isValid()).toBe(true);
+	});
+
+	it("follows the selection after render", () => {
+		const [value, setValue] = createSignal<string | undefined>(undefined);
+		const isValid = renderForm(value);
+
+		expect(isValid()).toBe(false);
+
+		setValue("Two");
+		expect(isValid()).toBe(true);
+
+		setValue(undefined);
+		expect(isValid()).toBe(false);
+	});
+
+	it("fails native validation when the selected value matches no option", () => {
+		// e.g. a controlled value set before its options load
+		const isValid = renderForm(() => "Missing");
+
+		expect(isValid()).toBe(false);
 	});
 });

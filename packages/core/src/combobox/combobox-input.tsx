@@ -312,7 +312,12 @@ export function ComboboxInput<T extends ValidComponent = "input">(
 			}
 			id={fieldProps.id()}
 			value={context.inputValue()}
-			required={formControlContext.isRequired()}
+			// In multiple mode the input is cleared after each selection, so it can't
+			// carry `required` once something is selected.
+			required={
+				formControlContext.isRequired() &&
+				selectionManager().firstSelectedKey() == null
+			}
 			disabled={formControlContext.isDisabled()}
 			readonly={formControlContext.isReadOnly()}
 			placeholder={context.placeholder()}
