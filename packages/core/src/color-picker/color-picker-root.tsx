@@ -170,6 +170,7 @@ const POPOVER_PROP_NAMES = [
 	"detachedPadding",
 	"arrowPadding",
 	"overflowPadding",
+	"boundary",
 ] as const;
 
 export function ColorPickerRoot<T extends ValidComponent = "div">(

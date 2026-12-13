@@ -179,6 +179,7 @@ export function DatePickerRoot<T extends ValidComponent = "div">(
 		"detachedPadding",
 		"arrowPadding",
 		"overflowPadding",
+		"boundary",
 	] as const;
 
 	// Flattened into a plain object before being spread alongside many other named
@@ -366,6 +367,7 @@ export function DatePickerRoot<T extends ValidComponent = "div">(
 		"detachedPadding",
 		"arrowPadding",
 		"overflowPadding",
+		"boundary",
 	] as const;
 
 	const formControlProps = omit(mergedProps, ...nonFormControlPropNames);

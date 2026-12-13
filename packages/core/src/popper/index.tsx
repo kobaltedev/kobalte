@@ -6,6 +6,14 @@ import {
 	type PopperArrowRenderProps,
 } from "./popper-arrow.tsx";
 import {
+	type PopperBoundary,
+	PopperBoundaryContext,
+	type PopperBoundaryContextValue,
+	PopperBoundaryProvider,
+	type PopperBoundaryProviderProps,
+	usePopperBoundary,
+} from "./popper-boundary.tsx";
+import {
 	PopperContext as Context,
 	usePopperContext,
 } from "./popper-context.tsx";
@@ -27,6 +35,9 @@ export type {
 	PopperArrowOptions,
 	PopperArrowProps,
 	PopperArrowRenderProps,
+	PopperBoundary,
+	PopperBoundaryContextValue,
+	PopperBoundaryProviderProps,
 	PopperPositionerCommonProps,
 	PopperPositionerOptions,
 	PopperPositionerProps,
@@ -34,7 +45,15 @@ export type {
 	PopperRootOptions,
 	PopperRootProps,
 };
-export { Arrow, Context, Positioner, Root };
+export {
+	Arrow,
+	Context,
+	PopperBoundaryContext,
+	PopperBoundaryProvider,
+	Positioner,
+	Root,
+	usePopperBoundary,
+};
 
 export const Popper = Object.assign(Root, {
 	Arrow,
