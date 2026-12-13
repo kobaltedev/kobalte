@@ -81,10 +81,12 @@ export function TabsContent<T extends ValidComponent = "div">(
 		{ transitionDuration: 0, animations: true, element: ref },
 	);
 
-	// `isSelected` is tracked so a `forceMount` panel is checked again when it is shown or hidden,
-	// which changes no observed attribute.
+	// Set while the observer below is active; lets the selection effect re-check
+	// the panel without tearing down and recreating the observer.
+	let recheckTabIndex: (() => void) | undefined;
+
 	createEffect(
-		() => [ref(), present(), isSelected()] as const,
+		() => [ref(), present()] as const,
 		([refEl, isPresent]) => {
 			if (refEl == null || !isPresent) {
 				return;
@@ -109,6 +111,11 @@ export function TabsContent<T extends ValidComponent = "div">(
 
 			updateTabIndex();
 
+			recheckTabIndex = () => {
+				clearTimeout(timeoutId);
+				updateTabIndex();
+			};
+
 			// The walk reads the computed style of each candidate's ancestors, so run it once
 			// per burst of mutations (e.g. streamed content) instead of once per mutation.
 			const observer = new MutationObserver(() => {
@@ -128,9 +135,14 @@ export function TabsContent<T extends ValidComponent = "div">(
 			return () => {
 				observer.disconnect();
 				clearTimeout(timeoutId);
+				recheckTabIndex = undefined;
 			};
 		},
 	);
+
+	// Showing or hiding a `forceMount` panel usually happens through CSS on
+	// `data-selected`, which the observer does not see, so check again on selection.
+	createEffect(isSelected, () => recheckTabIndex?.(), { defer: true });
 
 	createEffect(
 		() => [props.value, id()] as const,
