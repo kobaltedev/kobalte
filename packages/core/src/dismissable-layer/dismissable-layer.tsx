@@ -26,7 +26,7 @@ import {
 	createMemo,
 	createSignal,
 	omit,
-	onCleanup,
+	onSettled,
 	type Ref,
 	untrack,
 } from "solid-js";
@@ -140,7 +140,9 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 
 	// The owning content component outlives this layer (it unmounts with the
 	// content's presence), so don't leave it holding detached child elements.
-	onCleanup(() => {
+	// Teardown goes through onSettled's cleanup: Solid 2.0.5 throws
+	// REACTIVE_WRITE_IN_OWNED_SCOPE for a signal write inside `onCleanup`.
+	onSettled(() => () => {
 		untrack(() => props._nestedLayersSetter)?.([]);
 		isDisposed = true;
 	});

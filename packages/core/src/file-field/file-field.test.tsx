@@ -1,4 +1,5 @@
-import { render } from "@solidjs/testing-library";
+import { fireEvent, render } from "@solidjs/testing-library";
+import { flush } from "solid-js";
 
 import * as FileField from ".";
 
@@ -78,5 +79,58 @@ describe("FileField", () => {
 			expect(labels[i]!.getAttribute("for")).toBe(inputs[i]!.id);
 		}
 		expect(inputs[0]!.id).not.toBe(inputs[1]!.id);
+	});
+
+	it("reports the remaining files to onFileChange after a delete", () => {
+		const createObjectURL = URL.createObjectURL;
+		const revokeObjectURL = URL.revokeObjectURL;
+		let nextUrl = 0;
+		URL.createObjectURL = () => `blob:file-${nextUrl++}`;
+		URL.revokeObjectURL = () => {};
+
+		try {
+			const onFileChange = vi.fn();
+			const { container, getAllByText } = render(() => (
+				<FileField.Root multiple maxFiles={5} onFileChange={onFileChange}>
+					<FileField.HiddenInput />
+					<FileField.ItemList>
+						{() => (
+							<FileField.Item>
+								<FileField.ItemName />
+								<FileField.ItemDeleteTrigger>
+									Delete
+								</FileField.ItemDeleteTrigger>
+							</FileField.Item>
+						)}
+					</FileField.ItemList>
+				</FileField.Root>
+			));
+
+			const a = new File(["a"], "a.txt", { type: "text/plain" });
+			const b = new File(["b"], "b.txt", { type: "text/plain" });
+			const input = container.querySelector(
+				'input[type="file"]',
+			) as HTMLInputElement;
+
+			Object.defineProperty(input, "files", {
+				value: [a, b],
+				configurable: true,
+			});
+			fireEvent.change(input);
+			flush();
+
+			expect(getAllByText("Delete")).toHaveLength(2);
+			onFileChange.mockClear();
+
+			fireEvent.click(getAllByText("Delete")[0]);
+			flush();
+
+			expect(onFileChange).toHaveBeenCalledTimes(1);
+			expect(onFileChange.mock.calls[0][0].acceptedFiles).toEqual([b]);
+			expect(getAllByText("Delete")).toHaveLength(1);
+		} finally {
+			URL.createObjectURL = createObjectURL;
+			URL.revokeObjectURL = revokeObjectURL;
+		}
 	});
 });
