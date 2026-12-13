@@ -119,7 +119,12 @@ export function HiddenSelectBase(props: HiddenSelectBaseProps) {
 				type="text"
 				tabindex={props.selectionManager.isFocused() || props.isOpen ? -1 : 0}
 				style={{ "font-size": "16px" }}
-				required={formControlContext.isRequired()}
+				// This input never holds a value, so it only stands in for the empty
+				// state: required for native validation while nothing is selected, and
+				// not once the <select> below has a value to satisfy it.
+				required={
+					formControlContext.isRequired() && props.selectionManager.isEmpty()
+				}
 				disabled={formControlContext.isDisabled()}
 				readonly={formControlContext.isReadOnly()}
 				onFocus={() => props.focusTrigger()}
