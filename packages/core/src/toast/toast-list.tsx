@@ -172,7 +172,7 @@ export function ToastList<T extends ValidComponent = "ol">(
 	return (
 		<Polymorphic<ToastListRenderProps>
 			as="ol"
-			ref={[setRef, (props as ToastListProps).ref]}
+			ref={[setRef, untrack(() => (props as ToastListProps).ref)]}
 			tabindex={-1}
 			onFocusIn={onFocusIn}
 			onFocusOut={onFocusOut}

@@ -1,6 +1,6 @@
 import { createPreventScroll } from "@solid-primitives/scroll";
 import type { ValidComponent } from "@solidjs/web";
-import { type Component, createSignal, omit } from "solid-js";
+import { type Component, createSignal, omit, untrack } from "solid-js";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import {
 	MenuContentBase,
@@ -45,7 +45,7 @@ export function MenuContent<T extends ValidComponent = "div">(
 		<MenuContentBase<
 			Component<Omit<MenuContentRenderProps, keyof MenuContentBaseRenderProps>>
 		>
-			ref={[setRef, props.ref]}
+			ref={[setRef, untrack(() => props.ref)]}
 			{...others}
 		/>
 	);

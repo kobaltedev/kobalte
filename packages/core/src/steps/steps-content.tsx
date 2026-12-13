@@ -1,5 +1,5 @@
 import type { ValidComponent } from "@solidjs/web";
-import { omit, Show } from "solid-js";
+import { omit, Show, untrack } from "solid-js";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -65,7 +65,11 @@ export function StepsContent<T extends ValidComponent = "div">(
 			<Polymorphic<StepsContentRenderProps>
 				as="div"
 				id={id()}
-				ref={(props as StepsContentProps).ref as (el: HTMLElement) => void}
+				ref={
+					untrack(() => (props as StepsContentProps).ref) as (
+						el: HTMLElement,
+					) => void
+				}
 				data-current={isCurrent() ? "" : undefined}
 				aria-labelledby={context.generateId(`trigger-${index()}`)}
 				{...others}

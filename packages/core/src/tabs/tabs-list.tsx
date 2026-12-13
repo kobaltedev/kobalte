@@ -8,7 +8,7 @@
 
 import { composeEventHandlers, type Orientation } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createSignal, omit, type Ref } from "solid-js";
+import { createSignal, omit, type Ref, untrack } from "solid-js";
 
 import { useLocale } from "../i18n/index.tsx";
 import {
@@ -83,7 +83,7 @@ export function TabsList<T extends ValidComponent = "div">(
 	return (
 		<Polymorphic<TabsListRenderProps>
 			as="div"
-			ref={[setRef, (props as TabsListProps).ref] as any}
+			ref={[setRef, untrack(() => (props as TabsListProps).ref)] as any}
 			role="tablist"
 			aria-orientation={context.orientation()}
 			data-orientation={context.orientation()}

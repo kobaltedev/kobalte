@@ -7,7 +7,7 @@
  */
 
 import type { ValidComponent } from "@solidjs/web";
-import { createEffect, merge, omit, type Ref } from "solid-js";
+import { createEffect, merge, omit, type Ref, untrack } from "solid-js";
 
 import {
 	type ElementOf,
@@ -60,7 +60,7 @@ export function MenuItemLabel<T extends ValidComponent = "div">(
 	return (
 		<Polymorphic<MenuItemLabelRenderProps>
 			as="div"
-			ref={[context.setLabelRef, mergedProps.ref]}
+			ref={[context.setLabelRef, untrack(() => mergedProps.ref)]}
 			id={mergedProps.id}
 			{...context.dataset()}
 			{...others}

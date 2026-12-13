@@ -18,6 +18,7 @@ import {
 	omit,
 	onSettled,
 	type Ref,
+	untrack,
 } from "solid-js";
 import {
 	createFormControl,
@@ -202,7 +203,7 @@ export function OTPFieldRoot<T extends ValidComponent = "div">(
 			<OTPFieldContext value={context}>
 				<Polymorphic<OTPFieldRootRenderProps>
 					as="div"
-					ref={[setRef, mergedProps.ref] as any}
+					ref={[setRef, untrack(() => mergedProps.ref)] as any}
 					style={resolvedStyle()}
 					role="group"
 					id={access(mergedProps.id)}

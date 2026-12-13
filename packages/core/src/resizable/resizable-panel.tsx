@@ -312,7 +312,7 @@ export function ResizablePanel<T extends ValidComponent = "div">(
 	return (
 		<ResizablePanelContext value={ctxValue}>
 			<div
-				ref={[setRef, p.ref] as Ref<HTMLDivElement>}
+				ref={[setRef, untrack(() => p.ref)] as Ref<HTMLDivElement>}
 				id={p.panelId}
 				style={combineStyle(p.style, {
 					// flex-basis must come after user style — combineStyle gives

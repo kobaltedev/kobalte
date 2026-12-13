@@ -393,7 +393,7 @@ export function MenuSubTrigger<T extends ValidComponent = "div">(
 						context.setTriggerRef(el);
 						setRef(el);
 					},
-					mergedProps.ref,
+					untrack(() => mergedProps.ref),
 				] as any
 			}
 			id={mergedProps.id}

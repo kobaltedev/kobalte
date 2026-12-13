@@ -24,6 +24,7 @@ import {
 	merge,
 	omit,
 	type Ref,
+	untrack,
 	useContext,
 } from "solid-js";
 import {
@@ -233,7 +234,7 @@ export function SliderThumb<T extends ValidComponent = "span">(
 		<ThumbContext value={{ index }}>
 			<Polymorphic<SliderThumbRenderProps>
 				as="span"
-				ref={[setRef, mergedProps.ref]}
+				ref={[setRef, untrack(() => mergedProps.ref)]}
 				role="slider"
 				id={fieldProps.id()}
 				tabindex={context.state.isDisabled() ? undefined : 0}

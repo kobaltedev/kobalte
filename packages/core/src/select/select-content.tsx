@@ -182,7 +182,7 @@ export function SelectContent<T extends ValidComponent = "div">(
 							context.setContentRef(el);
 							setRef(el);
 						},
-						props.ref,
+						untrack(() => props.ref),
 					]}
 					disableOutsidePointerEvents={context.isModal() && context.isOpen()}
 					excludedElements={[context.triggerRef]}

@@ -21,6 +21,7 @@ import {
 	type Ref,
 	Show,
 	Switch,
+	untrack,
 } from "solid-js";
 
 import {
@@ -283,7 +284,7 @@ export function ListboxRoot<
 		<ListboxContext value={context}>
 			<Polymorphic<ListboxRootRenderProps>
 				as="ul"
-				ref={[setRef, mergedProps.ref]}
+				ref={[setRef, untrack(() => mergedProps.ref)]}
 				role="listbox"
 				tabindex={selectableList.tabIndex()}
 				aria-multiselectable={

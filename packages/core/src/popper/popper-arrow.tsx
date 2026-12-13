@@ -16,6 +16,7 @@ import {
 	merge,
 	omit,
 	type Ref,
+	untrack,
 } from "solid-js";
 import {
 	type ElementOf,
@@ -99,7 +100,7 @@ export function PopperArrow<T extends ValidComponent = "div">(
 	return (
 		<Polymorphic<PopperArrowRenderProps>
 			as="div"
-			ref={[context.setArrowRef, mergedProps.ref]}
+			ref={[context.setArrowRef, untrack(() => mergedProps.ref)]}
 			aria-hidden="true"
 			style={combineStyle(
 				{

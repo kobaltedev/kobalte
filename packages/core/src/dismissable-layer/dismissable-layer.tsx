@@ -300,7 +300,7 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 				ref={[
 					setRef,
 					interactOutsideRef as (el: HTMLElement) => void,
-					props.ref,
+					untrack(() => props.ref),
 				]}
 				{...(others as any)}
 			>

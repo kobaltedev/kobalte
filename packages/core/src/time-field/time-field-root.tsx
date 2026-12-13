@@ -9,6 +9,7 @@ import {
 	merge,
 	omit,
 	type Ref,
+	untrack,
 } from "solid-js";
 import {
 	createFormControl,
@@ -263,7 +264,7 @@ export function TimeFieldRoot<T extends ValidComponent = "div">(
 			<TimeFieldContext value={context}>
 				<Polymorphic<TimeFieldRootRenderProps>
 					as="div"
-					ref={[setRef, mergedProps.ref]}
+					ref={[setRef, untrack(() => mergedProps.ref)]}
 					role="group"
 					id={access(mergedProps.id)!}
 					aria-invalid={

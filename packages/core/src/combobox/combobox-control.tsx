@@ -1,5 +1,5 @@
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { type Accessor, children, omit, type Ref } from "solid-js";
+import { type Accessor, children, omit, type Ref, untrack } from "solid-js";
 
 import {
 	type FormControlDataSet,
@@ -72,7 +72,10 @@ export function ComboboxControl<Option, T extends ValidComponent = "div">(
 		<Polymorphic<ComboboxControlRenderProps>
 			as="div"
 			ref={
-				[context.setControlRef, props.ref as (el: HTMLElement) => void] as any
+				[
+					context.setControlRef,
+					untrack(() => props.ref) as (el: HTMLElement) => void,
+				] as any
 			}
 			{...context.dataset()}
 			{...formControlContext.dataset()}

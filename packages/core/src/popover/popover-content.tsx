@@ -21,6 +21,7 @@ import {
 	omit,
 	type Ref,
 	Show,
+	untrack,
 } from "solid-js";
 import {
 	DismissableLayer,
@@ -315,7 +316,7 @@ export function PopoverContent<T extends ValidComponent = "div">(
 							context.setContentRef(el);
 							setRef(el);
 						},
-						mergedProps.ref,
+						untrack(() => mergedProps.ref),
 					]}
 					role="dialog"
 					tabindex={-1}

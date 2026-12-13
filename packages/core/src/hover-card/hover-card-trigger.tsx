@@ -8,7 +8,7 @@
 
 import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { type Component, omit, onCleanup, type Ref } from "solid-js";
+import { type Component, omit, onCleanup, type Ref, untrack } from "solid-js";
 
 import * as Link from "../link/index.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
@@ -122,7 +122,7 @@ export function HoverCardTrigger<T extends ValidComponent = "a">(
 				Omit<HoverCardTriggerRenderProps, keyof Link.LinkRootRenderProps>
 			>
 		>
-			ref={[context.setTriggerRef, p.ref]}
+			ref={[context.setTriggerRef, untrack(() => p.ref)]}
 			onPointerEnter={onPointerEnter}
 			onPointerLeave={onPointerLeave}
 			onFocus={onFocus}

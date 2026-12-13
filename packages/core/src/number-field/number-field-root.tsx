@@ -444,7 +444,7 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 			<NumberFieldContext value={context}>
 				<Polymorphic<NumberFieldRootRenderProps>
 					as="div"
-					ref={[setRef, mergedProps.ref]}
+					ref={[setRef, untrack(() => mergedProps.ref)]}
 					role="group"
 					id={access(formControlProps.id)}
 					{...formControlContext.dataset()}

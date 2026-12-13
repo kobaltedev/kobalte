@@ -8,7 +8,14 @@ import {
 	parseColor,
 } from "@solid-primitives/utils/colors";
 import type { ValidComponent } from "@solidjs/web";
-import { createSignal, createUniqueId, merge, omit, type Ref } from "solid-js";
+import {
+	createSignal,
+	createUniqueId,
+	merge,
+	omit,
+	type Ref,
+	untrack,
+} from "solid-js";
 import { createColorPickerBinding } from "../color-picker/create-color-picker-binding.ts";
 import {
 	createFormControl,
@@ -338,7 +345,7 @@ export function ColorAreaRoot<T extends ValidComponent = "div">(
 			<ColorAreaContext value={context}>
 				<Polymorphic<ColorAreaRootRenderProps>
 					as="div"
-					ref={[setRef, mergedProps.ref]}
+					ref={[setRef, untrack(() => mergedProps.ref)]}
 					role="group"
 					id={access(mergedProps.id)!}
 					{...formControlContext.dataset()}

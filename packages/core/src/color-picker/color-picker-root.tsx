@@ -422,7 +422,7 @@ export function ColorPickerRoot<T extends ValidComponent = "div">(
 					>
 						<Polymorphic<ColorPickerRootRenderProps>
 							as="div"
-							ref={[setRef, mergedProps.ref]}
+							ref={[setRef, untrack(() => mergedProps.ref)]}
 							role="group"
 							id={id()}
 							aria-labelledby={formControlContext.getAriaLabelledBy(

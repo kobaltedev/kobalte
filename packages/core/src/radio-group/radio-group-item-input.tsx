@@ -175,7 +175,7 @@ export function RadioGroupItemInput<T extends ValidComponent = "input">(
 	return (
 		<Polymorphic<RadioGroupItemInputRenderProps>
 			as="input"
-			ref={[radioContext.setInputRef, mergedProps.ref]}
+			ref={[radioContext.setInputRef, untrack(() => mergedProps.ref)]}
 			type="radio"
 			name={formControlContext.name()}
 			value={radioContext.value()}

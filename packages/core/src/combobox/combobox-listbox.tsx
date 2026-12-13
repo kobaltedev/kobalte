@@ -1,5 +1,12 @@
 import type { ValidComponent } from "@solidjs/web";
-import { type Component, createEffect, merge, omit, type Ref } from "solid-js";
+import {
+	type Component,
+	createEffect,
+	merge,
+	omit,
+	type Ref,
+	untrack,
+} from "solid-js";
 
 import { useFormControlContext } from "../form-control/index.ts";
 import * as Listbox from "../listbox/index.tsx";
@@ -74,7 +81,7 @@ export function ComboboxListbox<
 				Omit<ComboboxListboxRenderProps, keyof Listbox.ListboxRootRenderProps>
 			>
 		>
-			ref={[context.setListboxRef, mergedProps.ref]}
+			ref={[context.setListboxRef, untrack(() => mergedProps.ref)]}
 			state={context.listState()}
 			autoFocus={context.autoFocus()}
 			shouldUseVirtualFocus

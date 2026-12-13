@@ -258,7 +258,9 @@ export function MenubarRoot<T extends ValidComponent = "div">(
 		<MenubarContext value={context}>
 			<Polymorphic<MenubarRootRenderProps>
 				as="div"
-				ref={[interactOutsideRef, setRef, mergedProps.ref] as any}
+				ref={
+					[interactOutsideRef, setRef, untrack(() => mergedProps.ref)] as any
+				}
 				role="menubar"
 				data-orientation={mergedProps.orientation!}
 				aria-orientation={mergedProps.orientation!}

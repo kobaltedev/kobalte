@@ -522,7 +522,7 @@ export function TimeFieldSegment<T extends ValidComponent = "div">(
 	return (
 		<>
 			<SpinButton.Root
-				ref={[setRef, mergedProps.ref]}
+				ref={[setRef, untrack(() => mergedProps.ref)]}
 				tabindex={formControlContext.isDisabled() ? undefined : 0}
 				value={getValue()}
 				textValue={textValue()}

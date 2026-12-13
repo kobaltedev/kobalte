@@ -1,6 +1,6 @@
 import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { type Component, createEffect, merge, omit } from "solid-js";
+import { type Component, createEffect, merge, omit, untrack } from "solid-js";
 import type {
 	ListboxRootCommonProps,
 	ListboxRootRenderProps,
@@ -70,7 +70,7 @@ export function SelectListbox<
 			OptGroup,
 			Component<Omit<SelectListboxRenderProps, keyof ListboxRootRenderProps>>
 		>
-			ref={[context.setListboxRef, mergedProps.ref]}
+			ref={[context.setListboxRef, untrack(() => mergedProps.ref)]}
 			id={mergedProps.id}
 			state={context.listState()}
 			virtualized={context.isVirtualized()}

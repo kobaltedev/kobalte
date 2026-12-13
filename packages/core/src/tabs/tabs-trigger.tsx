@@ -9,7 +9,14 @@
 import { composeEventHandlers, type Orientation } from "@kobalte/utils";
 import { isWebKit } from "@solid-primitives/platform";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createEffect, createSignal, merge, omit, type Ref } from "solid-js";
+import {
+	createEffect,
+	createSignal,
+	merge,
+	omit,
+	type Ref,
+	untrack,
+} from "solid-js";
 
 import {
 	type ElementOf,
@@ -138,7 +145,7 @@ export function TabsTrigger<T extends ValidComponent = "button">(
 	return (
 		<Polymorphic<TabsTriggerRenderProps>
 			as="button"
-			ref={[setRef, mergedProps.ref]}
+			ref={[setRef, untrack(() => mergedProps.ref)]}
 			id={id()}
 			role="tab"
 			tabindex={!isDisabled() ? selectableItem.tabIndex() : undefined}

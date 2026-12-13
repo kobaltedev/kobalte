@@ -299,7 +299,7 @@ export function DateFieldRoot<T extends ValidComponent = "div">(
 					as="div"
 					{...formControlContext.dataset()}
 					{...plainOthers()}
-					ref={[setRef, mergedProps.ref]}
+					ref={[setRef, untrack(() => mergedProps.ref)]}
 					role="group"
 					id={access(mergedProps.id)!}
 					aria-invalid={

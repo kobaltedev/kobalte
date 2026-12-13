@@ -9,7 +9,7 @@
 
 import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { type Component, merge, omit, type Ref } from "solid-js";
+import { type Component, merge, omit, type Ref, untrack } from "solid-js";
 
 import * as Button from "../button/index.tsx";
 import { useFormControlContext } from "../form-control/index.ts";
@@ -118,7 +118,7 @@ export function ComboboxTrigger<T extends ValidComponent = "button">(
 				Omit<ComboboxTriggerRenderProps, keyof Button.ButtonRootRenderProps>
 			>
 		>
-			ref={[context.setTriggerRef, mergedProps.ref]}
+			ref={[context.setTriggerRef, untrack(() => mergedProps.ref)]}
 			disabled={isDisabled()}
 			tabindex={-1}
 			aria-haspopup="listbox"

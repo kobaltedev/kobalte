@@ -30,6 +30,7 @@ import {
 	onCleanup,
 	type Ref,
 	Show,
+	untrack,
 } from "solid-js";
 import {
 	DismissableLayer,
@@ -317,7 +318,7 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 					context.setContentRef(el);
 					setRef(el);
 				},
-				mergedProps.ref,
+				untrack(() => mergedProps.ref),
 			],
 			role: "menu",
 			get id() {

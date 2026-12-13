@@ -11,6 +11,7 @@ import {
 	merge,
 	omit,
 	type Ref,
+	untrack,
 } from "solid-js";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { createDomCollectionItem } from "../primitives/create-dom-collection/index.ts";
@@ -126,7 +127,7 @@ export function ToggleGroupItem<T extends ValidComponent = "button">(
 				>
 			>
 		>
-			ref={[setRef, mergedProps.ref]}
+			ref={[setRef, untrack(() => mergedProps.ref)]}
 			pressed={selectionManager().isSelected(mergedProps.value)}
 			tabindex={selectableItem.tabIndex()}
 			data-orientation={rootContext.orientation()}

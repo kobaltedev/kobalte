@@ -1,7 +1,7 @@
 import { callHandler } from "@kobalte/utils";
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createSignal, omit } from "solid-js";
+import { createSignal, omit, untrack } from "solid-js";
 import {
 	type FormControlDataSet,
 	useFormControlContext,
@@ -126,7 +126,7 @@ export function ColorWheelTrack<T extends ValidComponent = "div">(
 	return (
 		<Polymorphic<ColorWheelTrackRenderProps>
 			as="div"
-			ref={[context.setTrackRef, props.ref]}
+			ref={[context.setTrackRef, untrack(() => props.ref)]}
 			style={combineStyle(
 				{
 					"touch-action": "none",

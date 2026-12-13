@@ -8,7 +8,7 @@
 
 import type { Orientation } from "@kobalte/utils";
 import type { ValidComponent } from "@solidjs/web";
-import { createSignal, merge, omit, type Ref } from "solid-js";
+import { createSignal, merge, omit, type Ref, untrack } from "solid-js";
 
 import {
 	type ElementOf,
@@ -60,7 +60,7 @@ export function SeparatorRoot<T extends ValidComponent = "hr">(
 	return (
 		<Polymorphic<SeparatorRootRenderProps>
 			as="hr"
-			ref={[setRef, mergedProps.ref]}
+			ref={[setRef, untrack(() => mergedProps.ref)]}
 			role={tagName() !== "hr" ? "separator" : undefined}
 			aria-orientation={
 				mergedProps.orientation === "vertical" ? "vertical" : undefined

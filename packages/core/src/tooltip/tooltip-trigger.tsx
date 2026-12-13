@@ -21,7 +21,7 @@
 import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { isServer } from "@solidjs/web";
-import { createSignal, omit, onCleanup, type Ref } from "solid-js";
+import { createSignal, omit, onCleanup, type Ref, untrack } from "solid-js";
 
 import {
 	type ElementOf,
@@ -210,7 +210,7 @@ export function TooltipTrigger<T extends ValidComponent = "button">(
 						context.setTriggerRef(el);
 						setRef(el);
 					},
-					p.ref,
+					untrack(() => p.ref),
 				] as any
 			}
 			aria-describedby={context.isOpen() ? context.contentId() : undefined}

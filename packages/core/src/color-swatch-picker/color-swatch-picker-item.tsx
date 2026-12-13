@@ -13,6 +13,7 @@ import {
 	merge,
 	omit,
 	type Ref,
+	untrack,
 } from "solid-js";
 
 import { COLOR_SWATCH_INTL_TRANSLATIONS } from "../color-swatch/color-swatch.intl.ts";
@@ -174,7 +175,7 @@ export function ColorSwatchPickerItem<T extends ValidComponent = "div">(
 		<ColorSwatchPickerItemContext value={itemContext}>
 			<Polymorphic<ColorSwatchPickerItemRenderProps>
 				as="div"
-				ref={[setRef, mergedProps.ref]}
+				ref={[setRef, untrack(() => mergedProps.ref)]}
 				role="option"
 				tabindex={selectableItem.tabIndex()}
 				aria-selected={isSelected() ? "true" : "false"}

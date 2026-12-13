@@ -18,6 +18,7 @@ import {
 	onSettled,
 	type Ref,
 	Show,
+	untrack,
 } from "solid-js";
 import {
 	createFormControlField,
@@ -500,7 +501,7 @@ export function OTPFieldInput<T extends ValidComponent = "input">(
 							setInputRef(el);
 							el.value = context.value();
 						},
-						mergedProps.ref,
+						untrack(() => mergedProps.ref),
 					] as any
 				}
 				onInput={onInput}

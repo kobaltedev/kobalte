@@ -16,6 +16,7 @@ import {
 	omit,
 	type Ref,
 	Show,
+	untrack,
 } from "solid-js";
 import {
 	DismissableLayer,
@@ -92,7 +93,7 @@ export function TooltipContent<T extends ValidComponent = "div">(
 						(el: HTMLElement) => {
 							context.setContentRef(el);
 						},
-						mergedProps.ref,
+						untrack(() => mergedProps.ref),
 					]}
 					role="tooltip"
 					disableOutsidePointerEvents={false}

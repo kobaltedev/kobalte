@@ -9,7 +9,7 @@ import {
 import { combineStyle } from "@solid-primitives/props";
 import { createPreventScroll } from "@solid-primitives/scroll";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { type Component, createSignal, omit, Show } from "solid-js";
+import { type Component, createSignal, omit, Show, untrack } from "solid-js";
 import {
 	DismissableLayer,
 	type DismissableLayerCommonProps,
@@ -158,7 +158,7 @@ export function ComboboxContent<T extends ValidComponent = "div">(
 							context.setContentRef(el);
 							setRef(el);
 						},
-						props.ref,
+						untrack(() => props.ref),
 					]}
 					disableOutsidePointerEvents={context.isModal() && context.isOpen()}
 					excludedElements={[context.controlRef]}

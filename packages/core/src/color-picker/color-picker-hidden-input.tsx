@@ -3,7 +3,7 @@ import { createFormResetListener } from "@solid-primitives/form";
 import { combineStyle } from "@solid-primitives/props";
 import type { ColorFormat } from "@solid-primitives/utils/colors";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createSignal, omit, type Ref } from "solid-js";
+import { createSignal, omit, type Ref, untrack } from "solid-js";
 
 import {
 	type ElementOf,
@@ -88,7 +88,7 @@ export function ColorPickerHiddenInput<T extends ValidComponent = "input">(
 	return (
 		<Polymorphic<ColorPickerHiddenInputRenderProps>
 			as="input"
-			ref={[setRef, (props as ColorPickerHiddenInputProps).ref]}
+			ref={[setRef, untrack(() => (props as ColorPickerHiddenInputProps).ref)]}
 			type="text"
 			tabindex={-1}
 			style={combineStyle(visuallyHiddenStyles, props.style)}
