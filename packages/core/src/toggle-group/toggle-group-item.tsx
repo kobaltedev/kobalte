@@ -130,6 +130,7 @@ export function ToggleGroupItem<T extends ValidComponent = "button">(
 			ref={[setRef, untrack(() => mergedProps.ref)]}
 			pressed={selectionManager().isSelected(mergedProps.value)}
 			tabindex={selectableItem.tabIndex()}
+			data-key={selectableItem.dataKey()}
 			data-orientation={rootContext.orientation()}
 			disabled={isDisabled()}
 			onPointerDown={composeEventHandlers([
