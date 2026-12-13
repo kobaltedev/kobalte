@@ -188,12 +188,16 @@ export function FileField<T extends ValidComponent = "div">(
 
 	const removeFile = (file: UploadFile) => {
 		URL.revokeObjectURL(file.source);
-		setAcceptedFilesState((prevAcceptedFiles) =>
-			prevAcceptedFiles.filter((f) => f.source !== file.source),
+		// Compute the remaining files once: a store write isn't visible to reads
+		// (including snapshot) until the next flush, so reading the store back
+		// here would still include the deleted file.
+		const remainingFiles = snapshot(acceptedFilesState).filter(
+			(f) => f.source !== file.source,
 		);
+		setAcceptedFilesState(() => remainingFiles);
 		// trigger on change
 		mergedProps.onFileChange?.({
-			acceptedFiles: [...snapshot(acceptedFilesState)].map((f) => f.file),
+			acceptedFiles: remainingFiles.map((f) => f.file),
 			rejectedFiles: [...snapshot(rejectedFilesState)],
 		});
 	};

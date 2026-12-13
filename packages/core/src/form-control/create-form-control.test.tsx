@@ -19,6 +19,7 @@ import { FormControlContext } from "./form-control-context.tsx";
 import { FormControlDescription } from "./form-control-description.tsx";
 import { FormControlErrorMessage } from "./form-control-error-message.tsx";
 import { FormControlLabel } from "./form-control-label.tsx";
+import { FormValidationContext } from "./form-validation-context.ts";
 import { InheritedFormStateContext } from "./inherited-form-state-context.ts";
 
 function FormControl(props: ParentProps<CreateFormControlProps>) {
@@ -408,5 +409,39 @@ describe("createFormControl function-spread props", () => {
 		} finally {
 			warn.mockRestore();
 		}
+	});
+
+	describe("form registration", () => {
+		it("registers with the form and unregisters on unmount, even when the form's unregister writes state", () => {
+			// Solid 2.0.5 throws REACTIVE_WRITE_IN_OWNED_SCOPE for a write inside
+			// `onCleanup`, so the unregister must run somewhere writes are allowed.
+			const [names, setNames] = createSignal<string[]>([]);
+			const [show, setShow] = createSignal(true);
+
+			render(() => (
+				<FormValidationContext
+					value={{
+						validationBehavior: () => "aria",
+						getErrors: () => [],
+						registerControl: (entry) => {
+							setNames((prev) => [...prev, entry.name()!]);
+							return () =>
+								setNames((prev) => prev.filter((n) => n !== entry.name()));
+						},
+					}}
+				>
+					{show() && <FormControl name="email">field</FormControl>}
+				</FormValidationContext>
+			));
+			flush();
+
+			expect(names()).toEqual(["email"]);
+
+			expect(() => {
+				setShow(false);
+				flush();
+			}).not.toThrow();
+			expect(names()).toEqual([]);
+		});
 	});
 });

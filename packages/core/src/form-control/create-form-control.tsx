@@ -1,7 +1,7 @@
 import { createFormControl as _createFormControl } from "@solid-primitives/a11y";
 import { access } from "@solid-primitives/utils";
 import { isServer } from "@solidjs/web";
-import { onCleanup } from "solid-js";
+import { onSettled, untrack } from "solid-js";
 
 import type { FormControlContextValue } from "./form-control-context.tsx";
 import { useFormValidationContext } from "./form-validation-context.ts";
@@ -133,13 +133,18 @@ export function createFormControl(
 		// separator of an empty part.
 		const rootId = () => context.generateId("").slice(0, -1);
 
-		onCleanup(
-			form.registerControl({
-				name,
-				rootId,
-				fieldId: context.fieldId,
-				isInvalid: () => validationState() === "invalid",
-			}),
+		// The returned unregister becomes onSettled's cleanup: Solid 2.0.5 throws
+		// REACTIVE_WRITE_IN_OWNED_SCOPE when a write runs inside `onCleanup`, and
+		// the provider's unregister may write its own state.
+		onSettled(() =>
+			untrack(() =>
+				form.registerControl({
+					name,
+					rootId,
+					fieldId: context.fieldId,
+					isInvalid: () => validationState() === "invalid",
+				}),
+			),
 		);
 	}
 
