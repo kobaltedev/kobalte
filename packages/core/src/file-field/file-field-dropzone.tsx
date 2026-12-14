@@ -24,7 +24,11 @@ export interface FileFieldDropzoneCommonProps<
 
 export interface FileFieldDropzoneRenderProps
 	extends FileFieldDropzoneCommonProps {
-	"aria-disabled": "true" | undefined;
+	/**
+	 * Only set when the consumer gives the dropzone a `role` (e.g. `role="button"`).
+	 * A plain drop region has no role, and `aria-disabled` on it means nothing.
+	 */
+	"aria-disabled"?: "true";
 	"data-dragging": boolean;
 }
 
@@ -69,6 +73,9 @@ export function FileFieldDropzone<T extends ValidComponent = "div">(
 		if (e.key !== "Enter" && e.key !== " ") {
 			return;
 		}
+		// Stop Space from scrolling the page (and Enter from submitting) when the
+		// consumer made the dropzone itself a focusable button.
+		e.preventDefault();
 		// open the file dialog if user presses space and enter key
 		context.fileInputRef()?.click();
 	};
@@ -84,7 +91,6 @@ export function FileFieldDropzone<T extends ValidComponent = "div">(
 				e.dataTransfer.dropEffect = "copy";
 			}
 		} catch {}
-		const _isFilesEvent = isDragEventWithFiles(e);
 		if ((e.dataTransfer?.items ?? []).length > 0) {
 			setIsDragging(true);
 		}
@@ -117,7 +123,11 @@ export function FileFieldDropzone<T extends ValidComponent = "div">(
 	return (
 		<Polymorphic<FileFieldDropzoneRenderProps>
 			as="div"
-			aria-disabled={context.disabled() ? "true" : undefined}
+			aria-disabled={
+				context.disabled() && (props as { role?: string }).role
+					? "true"
+					: undefined
+			}
 			data-dragging={isDragging()}
 			ref={
 				[

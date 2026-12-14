@@ -220,10 +220,65 @@ describe("FileField", () => {
 			expect(dropzone.getAttribute("tabindex")).toBe("0");
 			expect(dropzone.getAttribute("aria-label")).toBe("Upload");
 
-			fireEvent.keyDown(dropzone, { key: "Enter" });
-			fireEvent.keyDown(dropzone, { key: " " });
+			// `fireEvent` returns false when the handler called preventDefault, so
+			// Space doesn't scroll the page.
+			expect(fireEvent.keyDown(dropzone, { key: "Enter" })).toBe(false);
+			expect(fireEvent.keyDown(dropzone, { key: " " })).toBe(false);
 
 			expect(inputClick).toHaveBeenCalledTimes(2);
+		});
+
+		it("does not cancel other keys on an opted-in dropzone", () => {
+			const { container } = render(() => (
+				<FileField.Root>
+					<FileField.Dropzone role="button" tabindex="0" aria-label="Upload">
+						Drop files here
+					</FileField.Dropzone>
+					<FileField.HiddenInput />
+				</FileField.Root>
+			));
+			const dropzone = container.querySelector(
+				'[role="button"]',
+			) as HTMLElement;
+
+			expect(fireEvent.keyDown(dropzone, { key: "Tab" })).toBe(true);
+		});
+
+		it("sets aria-disabled only when the disabled dropzone has a role", () => {
+			const { getByTestId } = render(() => (
+				<>
+					<FileField.Root disabled>
+						<FileField.Dropzone data-testid="plain">Drop</FileField.Dropzone>
+						<FileField.HiddenInput />
+					</FileField.Root>
+					<FileField.Root disabled>
+						<FileField.Dropzone
+							data-testid="button"
+							role="button"
+							tabindex="0"
+							aria-label="Upload"
+						>
+							Drop
+						</FileField.Dropzone>
+						<FileField.HiddenInput />
+					</FileField.Root>
+					<FileField.Root>
+						<FileField.Dropzone
+							data-testid="enabled"
+							role="button"
+							tabindex="0"
+							aria-label="Upload"
+						>
+							Drop
+						</FileField.Dropzone>
+						<FileField.HiddenInput />
+					</FileField.Root>
+				</>
+			));
+
+			expect(getByTestId("plain").hasAttribute("aria-disabled")).toBe(false);
+			expect(getByTestId("button").getAttribute("aria-disabled")).toBe("true");
+			expect(getByTestId("enabled").hasAttribute("aria-disabled")).toBe(false);
 		});
 
 		it("ignores dragover and drop when allowDragAndDrop is false", () => {
