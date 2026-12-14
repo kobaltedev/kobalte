@@ -24,9 +24,6 @@ export interface FileFieldDropzoneCommonProps<
 
 export interface FileFieldDropzoneRenderProps
 	extends FileFieldDropzoneCommonProps {
-	"aria-label": "dropzone";
-	role: "button";
-	tabindex: "0";
 	"aria-disabled": "true" | undefined;
 	"data-dragging": boolean;
 }
@@ -63,7 +60,10 @@ export function FileFieldDropzone<T extends ValidComponent = "div">(
 	};
 
 	const onKeyDown: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent> = (e) => {
-		if (e.defaultPrevented) {
+		// Only act when the dropzone itself is focused (consumers opt in to that
+		// with role/tabindex). Keys bubbling from a nested FileField.Trigger
+		// already open the dialog through the trigger's own activation.
+		if (e.defaultPrevented || e.target !== e.currentTarget) {
 			return;
 		}
 		if (e.key !== "Enter" && e.key !== " ") {
@@ -74,7 +74,7 @@ export function FileFieldDropzone<T extends ValidComponent = "div">(
 	};
 
 	const onDragOver: JSX.EventHandlerUnion<HTMLElement, DragEvent> = (e) => {
-		if (!context.allowDragAndDrop || context.disabled()) {
+		if (!context.allowDragAndDrop() || context.disabled()) {
 			return;
 		}
 		e.preventDefault();
@@ -91,17 +91,18 @@ export function FileFieldDropzone<T extends ValidComponent = "div">(
 	};
 
 	const onDragLeave: JSX.EventHandlerUnion<HTMLElement, DragEvent> = (_e) => {
-		if (!context.allowDragAndDrop || context.disabled()) {
+		if (!context.allowDragAndDrop() || context.disabled()) {
 			return;
 		}
 		setIsDragging(false);
 	};
 
 	const onDrop: JSX.EventHandlerUnion<HTMLElement, DragEvent> = (e) => {
-		if (context.allowDragAndDrop()) {
-			e.preventDefault();
-			e.stopPropagation();
+		if (!context.allowDragAndDrop()) {
+			return;
 		}
+		e.preventDefault();
+		e.stopPropagation();
 
 		const isFilesEvent = isDragEventWithFiles(e);
 		if (context.disabled() || !isFilesEvent) {
@@ -115,9 +116,6 @@ export function FileFieldDropzone<T extends ValidComponent = "div">(
 	return (
 		<Polymorphic<FileFieldDropzoneRenderProps>
 			as="div"
-			aria-label="dropzone"
-			role="button"
-			tabindex="0"
 			aria-disabled={context.disabled() ? "true" : undefined}
 			data-dragging={isDragging()}
 			ref={
