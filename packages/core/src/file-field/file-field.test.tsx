@@ -1,5 +1,6 @@
+import { captureReactivityDiagnostics } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
-import { flush } from "solid-js";
+import { createSignal, flush } from "solid-js";
 
 import * as FileField from ".";
 
@@ -132,5 +133,265 @@ describe("FileField", () => {
 			URL.createObjectURL = createObjectURL;
 			URL.revokeObjectURL = revokeObjectURL;
 		}
+	});
+
+	describe("Dropzone", () => {
+		function renderAnatomy(
+			props: { allowDragAndDrop?: boolean; onFileChange?: () => void } = {},
+		) {
+			const result = render(() => (
+				<FileField.Root multiple {...props}>
+					<FileField.Label>Documents</FileField.Label>
+					<FileField.Dropzone data-testid="dropzone">
+						Drop files here
+						<FileField.Trigger>Choose files</FileField.Trigger>
+					</FileField.Dropzone>
+					<FileField.HiddenInput />
+				</FileField.Root>
+			));
+			const input = result.container.querySelector(
+				'input[type="file"]',
+			) as HTMLInputElement;
+			const inputClick = vi.spyOn(input, "click").mockImplementation(() => {});
+			return {
+				...result,
+				input,
+				inputClick,
+				dropzone: result.getByTestId("dropzone"),
+				trigger: result.getByText("Choose files"),
+			};
+		}
+
+		function filesDataTransfer(files: File[]) {
+			return {
+				types: ["Files"],
+				files,
+				items: files.map((file) => ({ kind: "file", type: file.type })),
+				dropEffect: "none",
+			};
+		}
+
+		it("is a plain drop region, not a button wrapping the trigger", () => {
+			const { dropzone, trigger } = renderAnatomy();
+
+			expect(dropzone.hasAttribute("role")).toBe(false);
+			expect(dropzone.hasAttribute("tabindex")).toBe(false);
+			expect(dropzone.hasAttribute("aria-label")).toBe(false);
+			expect(dropzone.contains(trigger)).toBe(true);
+			expect(trigger.tagName).toBe("BUTTON");
+		});
+
+		it("does not open the file dialog when a key bubbles from the nested trigger", () => {
+			const { trigger, inputClick } = renderAnatomy();
+
+			fireEvent.keyDown(trigger, { key: "Enter" });
+			fireEvent.keyDown(trigger, { key: " " });
+
+			expect(inputClick).not.toHaveBeenCalled();
+		});
+
+		it("opens the file dialog once for a trigger click and once for a dropzone click", () => {
+			const { trigger, dropzone, inputClick } = renderAnatomy();
+
+			fireEvent.click(trigger);
+			expect(inputClick).toHaveBeenCalledTimes(1);
+
+			fireEvent.click(dropzone);
+			expect(inputClick).toHaveBeenCalledTimes(2);
+		});
+
+		it("still opens on Enter and Space when the consumer opts in to button semantics", () => {
+			const { container } = render(() => (
+				<FileField.Root>
+					<FileField.Dropzone role="button" tabindex="0" aria-label="Upload">
+						Drop files here
+					</FileField.Dropzone>
+					<FileField.HiddenInput />
+				</FileField.Root>
+			));
+			const input = container.querySelector(
+				'input[type="file"]',
+			) as HTMLInputElement;
+			const inputClick = vi.spyOn(input, "click").mockImplementation(() => {});
+			const dropzone = container.querySelector(
+				'[role="button"]',
+			) as HTMLElement;
+
+			expect(dropzone.getAttribute("tabindex")).toBe("0");
+			expect(dropzone.getAttribute("aria-label")).toBe("Upload");
+
+			// `fireEvent` returns false when the handler called preventDefault, so
+			// Space doesn't scroll the page.
+			expect(fireEvent.keyDown(dropzone, { key: "Enter" })).toBe(false);
+			expect(fireEvent.keyDown(dropzone, { key: " " })).toBe(false);
+
+			expect(inputClick).toHaveBeenCalledTimes(2);
+		});
+
+		it("does not cancel other keys on an opted-in dropzone", () => {
+			const { container } = render(() => (
+				<FileField.Root>
+					<FileField.Dropzone role="button" tabindex="0" aria-label="Upload">
+						Drop files here
+					</FileField.Dropzone>
+					<FileField.HiddenInput />
+				</FileField.Root>
+			));
+			const dropzone = container.querySelector(
+				'[role="button"]',
+			) as HTMLElement;
+
+			expect(fireEvent.keyDown(dropzone, { key: "Tab" })).toBe(true);
+		});
+
+		it("sets aria-disabled only when the disabled dropzone has a role", () => {
+			const { getByTestId } = render(() => (
+				<>
+					<FileField.Root disabled>
+						<FileField.Dropzone data-testid="plain">Drop</FileField.Dropzone>
+						<FileField.HiddenInput />
+					</FileField.Root>
+					<FileField.Root disabled>
+						<FileField.Dropzone
+							data-testid="button"
+							role="button"
+							tabindex="0"
+							aria-label="Upload"
+						>
+							Drop
+						</FileField.Dropzone>
+						<FileField.HiddenInput />
+					</FileField.Root>
+					<FileField.Root>
+						<FileField.Dropzone
+							data-testid="enabled"
+							role="button"
+							tabindex="0"
+							aria-label="Upload"
+						>
+							Drop
+						</FileField.Dropzone>
+						<FileField.HiddenInput />
+					</FileField.Root>
+				</>
+			));
+
+			expect(getByTestId("plain").hasAttribute("aria-disabled")).toBe(false);
+			expect(getByTestId("button").getAttribute("aria-disabled")).toBe("true");
+			expect(getByTestId("enabled").hasAttribute("aria-disabled")).toBe(false);
+		});
+
+		it("ignores dragover and drop when allowDragAndDrop is false", () => {
+			const onFileChange = vi.fn();
+			const { dropzone } = renderAnatomy({
+				allowDragAndDrop: false,
+				onFileChange,
+			});
+			const file = new File(["a"], "a.txt", { type: "text/plain" });
+
+			const dragOverNotCancelled = fireEvent.dragOver(dropzone, {
+				dataTransfer: filesDataTransfer([file]),
+			});
+			flush();
+			expect(dragOverNotCancelled).toBe(true);
+			expect(dropzone.hasAttribute("data-dragging")).toBe(false);
+
+			const dropNotCancelled = fireEvent.drop(dropzone, {
+				dataTransfer: filesDataTransfer([file]),
+			});
+			flush();
+			expect(dropNotCancelled).toBe(true);
+			expect(onFileChange).not.toHaveBeenCalled();
+		});
+
+		it("accepts dropped files when drag and drop is allowed", () => {
+			const onFileChange = vi.fn();
+			const { dropzone } = renderAnatomy({ onFileChange });
+			const file = new File(["a"], "a.txt", { type: "text/plain" });
+
+			const dragOverNotCancelled = fireEvent.dragOver(dropzone, {
+				dataTransfer: filesDataTransfer([file]),
+			});
+			flush();
+			expect(dragOverNotCancelled).toBe(false);
+			expect(dropzone.hasAttribute("data-dragging")).toBe(true);
+
+			fireEvent.drop(dropzone, { dataTransfer: filesDataTransfer([file]) });
+			flush();
+			expect(onFileChange).toHaveBeenCalledTimes(1);
+			expect(onFileChange.mock.calls[0][0].acceptedFiles).toEqual([file]);
+		});
+
+		it("clears data-dragging after a successful drop", () => {
+			const { dropzone } = renderAnatomy();
+			const file = new File(["a"], "a.txt", { type: "text/plain" });
+
+			fireEvent.dragOver(dropzone, { dataTransfer: filesDataTransfer([file]) });
+			flush();
+			expect(dropzone.hasAttribute("data-dragging")).toBe(true);
+
+			fireEvent.drop(dropzone, { dataTransfer: filesDataTransfer([file]) });
+			flush();
+			expect(dropzone.hasAttribute("data-dragging")).toBe(false);
+		});
+
+		it("clears data-dragging on dragleave and drop after allowDragAndDrop turns off mid-drag", () => {
+			const [allow, setAllow] = createSignal(true);
+			const diagnostics = captureReactivityDiagnostics();
+			try {
+				const result = render(() => (
+					<FileField.Root allowDragAndDrop={allow()}>
+						<FileField.Dropzone data-testid="dropzone">
+							Drop files here
+						</FileField.Dropzone>
+						<FileField.HiddenInput />
+					</FileField.Root>
+				));
+				const dropzone = result.getByTestId("dropzone");
+				const file = new File(["a"], "a.txt", { type: "text/plain" });
+
+				fireEvent.dragOver(dropzone, {
+					dataTransfer: filesDataTransfer([file]),
+				});
+				flush();
+				expect(dropzone.hasAttribute("data-dragging")).toBe(true);
+
+				setAllow(false);
+				flush();
+				fireEvent.dragLeave(dropzone);
+				flush();
+				expect(dropzone.hasAttribute("data-dragging")).toBe(false);
+
+				setAllow(true);
+				flush();
+				fireEvent.dragOver(dropzone, {
+					dataTransfer: filesDataTransfer([file]),
+				});
+				flush();
+				expect(dropzone.hasAttribute("data-dragging")).toBe(true);
+
+				setAllow(false);
+				flush();
+				fireEvent.drop(dropzone, { dataTransfer: filesDataTransfer([file]) });
+				flush();
+				expect(dropzone.hasAttribute("data-dragging")).toBe(false);
+				expect(diagnostics.messages()).toEqual([]);
+			} finally {
+				diagnostics.stop();
+			}
+		});
+
+		it("renders the documented anatomy without reactivity diagnostics", () => {
+			const diagnostics = captureReactivityDiagnostics();
+			try {
+				const { trigger, dropzone } = renderAnatomy();
+				fireEvent.click(trigger);
+				fireEvent.click(dropzone);
+				flush();
+				expect(diagnostics.messages()).toEqual([]);
+			} finally {
+				diagnostics.stop();
+			}
+		});
 	});
 });

@@ -24,10 +24,11 @@ export interface FileFieldDropzoneCommonProps<
 
 export interface FileFieldDropzoneRenderProps
 	extends FileFieldDropzoneCommonProps {
-	"aria-label": "dropzone";
-	role: "button";
-	tabindex: "0";
-	"aria-disabled": "true" | undefined;
+	/**
+	 * Only set when the consumer gives the dropzone a `role` (e.g. `role="button"`).
+	 * A plain drop region has no role, and `aria-disabled` on it means nothing.
+	 */
+	"aria-disabled"?: "true";
 	"data-dragging": boolean;
 }
 
@@ -63,18 +64,24 @@ export function FileFieldDropzone<T extends ValidComponent = "div">(
 	};
 
 	const onKeyDown: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent> = (e) => {
-		if (e.defaultPrevented) {
+		// Only act when the dropzone itself is focused (consumers opt in to that
+		// with role/tabindex). Keys bubbling from a nested FileField.Trigger
+		// already open the dialog through the trigger's own activation.
+		if (e.defaultPrevented || e.target !== e.currentTarget) {
 			return;
 		}
 		if (e.key !== "Enter" && e.key !== " ") {
 			return;
 		}
+		// Stop Space from scrolling the page (and Enter from submitting) when the
+		// consumer made the dropzone itself a focusable button.
+		e.preventDefault();
 		// open the file dialog if user presses space and enter key
 		context.fileInputRef()?.click();
 	};
 
 	const onDragOver: JSX.EventHandlerUnion<HTMLElement, DragEvent> = (e) => {
-		if (!context.allowDragAndDrop || context.disabled()) {
+		if (!context.allowDragAndDrop() || context.disabled()) {
 			return;
 		}
 		e.preventDefault();
@@ -84,24 +91,25 @@ export function FileFieldDropzone<T extends ValidComponent = "div">(
 				e.dataTransfer.dropEffect = "copy";
 			}
 		} catch {}
-		const _isFilesEvent = isDragEventWithFiles(e);
 		if ((e.dataTransfer?.items ?? []).length > 0) {
 			setIsDragging(true);
 		}
 	};
 
+	// Always clear the drag state, even if `allowDragAndDrop` or `disabled`
+	// changed mid-drag, so `data-dragging` can't get stuck.
 	const onDragLeave: JSX.EventHandlerUnion<HTMLElement, DragEvent> = (_e) => {
-		if (!context.allowDragAndDrop || context.disabled()) {
-			return;
-		}
 		setIsDragging(false);
 	};
 
 	const onDrop: JSX.EventHandlerUnion<HTMLElement, DragEvent> = (e) => {
-		if (context.allowDragAndDrop()) {
-			e.preventDefault();
-			e.stopPropagation();
+		// Browsers fire `drop` instead of `dragleave`, so end the drag here too.
+		setIsDragging(false);
+		if (!context.allowDragAndDrop()) {
+			return;
 		}
+		e.preventDefault();
+		e.stopPropagation();
 
 		const isFilesEvent = isDragEventWithFiles(e);
 		if (context.disabled() || !isFilesEvent) {
@@ -115,10 +123,11 @@ export function FileFieldDropzone<T extends ValidComponent = "div">(
 	return (
 		<Polymorphic<FileFieldDropzoneRenderProps>
 			as="div"
-			aria-label="dropzone"
-			role="button"
-			tabindex="0"
-			aria-disabled={context.disabled() ? "true" : undefined}
+			aria-disabled={
+				context.disabled() && (props as { role?: string }).role
+					? "true"
+					: undefined
+			}
 			data-dragging={isDragging()}
 			ref={
 				[

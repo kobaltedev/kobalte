@@ -237,7 +237,9 @@ function HTMLFormExample() {
 
 ### Keyboard Interactions
 
-| Key              | Description                                                                                              |
-| :--------------- | :------------------------------------------------------------------------------------------------------- |
-| <kbd>Space</kbd> | When focus is on dropzone, opens the file dialog.<br /> When focus is on trigger, opens the file dialog. |
-| <kbd>Enter</kbd> | When focus is on dropzone, opens the file dialog.<br /> When focus is on trigger, opens the file dialog. |
+| Key              | Description                                                                                                       |
+| :--------------- | :---------------------------------------------------------------------------------------------------------------- |
+| <kbd>Space</kbd> | When focus is on trigger, opens the file dialog.<br /> When focus is on an opted-in dropzone, opens the file dialog. |
+| <kbd>Enter</kbd> | When focus is on trigger, opens the file dialog.<br /> When focus is on an opted-in dropzone, opens the file dialog. |
+
+`FileField.Dropzone` is a plain drop region: it has no `role`, `tabindex` or `aria-label` by default, so the `FileField.Trigger` nested inside it is the keyboard path to the file dialog. Clicking the dropzone with a pointer still opens the dialog. If you use a dropzone without a trigger inside, give it button semantics yourself, for example `role="button"`, `tabindex="0"` and a translated `aria-label`, and it will open the file dialog on <kbd>Space</kbd> and <kbd>Enter</kbd> when focused.
