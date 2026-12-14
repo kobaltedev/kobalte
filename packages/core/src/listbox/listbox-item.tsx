@@ -116,8 +116,11 @@ export function ListboxItem<T extends ValidComponent = "li">(
 
 	const selectionManager = () => listBoxContext.listState().selectionManager();
 
-	const isHighlighted = () =>
-		selectionManager().focusedKey() === mergedProps.item.key;
+	// Memoized so a focus move only notifies the items whose highlight changed,
+	// instead of rerunning the `dataset` memo of every option.
+	const isHighlighted = createMemo(
+		() => selectionManager().focusedKey() === mergedProps.item.key,
+	);
 
 	const selectableItem = createSelectableItem(
 		{

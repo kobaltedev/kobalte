@@ -1,3 +1,4 @@
+import { captureReruns } from "@kobalte/tests";
 import { type Color, parseColor } from "@solid-primitives/utils/colors";
 import { fireEvent, render } from "@solidjs/testing-library";
 import { createSignal, For, flush } from "solid-js";
@@ -486,6 +487,45 @@ describe("ColorSwatchPicker", () => {
 			expect(getByRole("listbox")).toHaveAttribute("aria-disabled", "true");
 		});
 	});
+	it("only reruns the items whose highlight changes on a focus move", () => {
+		const { getByRole, items } = setup();
+		focusList(getByRole("listbox"));
+
+		expect(document.activeElement).toBe(items[0]);
+
+		// The effects applying each part's props to its element.
+		const reruns = captureReruns({ nodeName: /\.spread$/ });
+
+		try {
+			// Across the whole grid and back.
+			const moves = [
+				...items.slice(1).map((_, index) => ["ArrowRight", index + 1] as const),
+				...items
+					.slice(0, -1)
+					.map((_, index) => ["ArrowLeft", items.length - 2 - index] as const),
+			];
+
+			for (const [key, index] of moves) {
+				reruns.clear();
+
+				press(key);
+
+				expect(document.activeElement).toBe(items[index]);
+
+				for (const item of items) {
+					expect(item.getAttribute("data-highlighted")).toBe(
+						item === items[index] ? "" : null,
+					);
+				}
+
+				// Only the item losing and the item gaining the highlight.
+				expect(reruns.nodes()).toHaveLength(2);
+			}
+		} finally {
+			reruns.stop();
+		}
+	});
+
 	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		const extra = () => ({ "data-extra": "" });

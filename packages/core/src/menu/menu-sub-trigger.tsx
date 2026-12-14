@@ -20,6 +20,7 @@ import {
 import { isServer, type JSX, type ValidComponent } from "@solidjs/web";
 import {
 	createEffect,
+	createMemo,
 	createSignal,
 	createUniqueId,
 	merge,
@@ -169,7 +170,10 @@ export function MenuSubTrigger<T extends ValidComponent = "div">(
 
 	const collection = () => context.listState().collection();
 
-	const isHighlighted = () => parentSelectionManager().focusedKey() === key();
+	// Memoized so a focus move only notifies the triggers whose highlight changed.
+	const isHighlighted = createMemo(
+		() => parentSelectionManager().focusedKey() === key(),
+	);
 
 	const selectableItem = createSelectableItem(
 		{

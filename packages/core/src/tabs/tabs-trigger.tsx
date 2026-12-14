@@ -11,6 +11,7 @@ import { isWebKit } from "@solid-primitives/platform";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
 	createEffect,
+	createMemo,
 	createSignal,
 	merge,
 	omit,
@@ -102,8 +103,11 @@ export function TabsTrigger<T extends ValidComponent = "button">(
 	const id = () =>
 		mergedProps.id ?? context.generateTriggerId(mergedProps.value);
 
-	const isHighlighted = () =>
-		context.listState().selectionManager().focusedKey() === mergedProps.value;
+	// Memoized so a focus move only notifies the triggers whose highlight changed.
+	const isHighlighted = createMemo(
+		() =>
+			context.listState().selectionManager().focusedKey() === mergedProps.value,
+	);
 
 	const isDisabled = () => mergedProps.disabled || context.isDisabled();
 
