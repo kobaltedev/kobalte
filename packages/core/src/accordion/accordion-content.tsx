@@ -63,7 +63,11 @@ export function AccordionContent<T extends ValidComponent = "div">(
 			>
 		>
 			role="region"
-			aria-labelledby={itemContext.triggerId()}
+			// The trigger registers its id in an effect, which doesn't run on the server or
+			// before the first render, so fall back to the id it generates by default.
+			aria-labelledby={
+				itemContext.triggerId() ?? itemContext.generateId("trigger")
+			}
 			style={combineStyle(
 				{
 					"--kb-accordion-content-height":
