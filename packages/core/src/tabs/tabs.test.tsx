@@ -15,7 +15,7 @@ import {
 import { fireEvent, render, within } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
 import { createSignal, For, flush, Show } from "solid-js";
-import { vi } from "vitest";
+import { onTestFinished, vi } from "vitest";
 
 import * as Tabs from ".";
 
@@ -1223,6 +1223,8 @@ describe("Tabs reactivity diagnostics", () => {
 	it("reports the fallback when a controlled value changes to an unknown key", () => {
 		const [value, setValue] = createSignal("one");
 		const onChange = vi.fn((key: string) => setValue(key));
+		const diagnostics = captureReactivityDiagnostics();
+		onTestFinished(() => diagnostics.stop());
 
 		const { getByRole } = render(() => (
 			<Tabs.Root value={value()} onChange={onChange}>
@@ -1239,6 +1241,9 @@ describe("Tabs reactivity diagnostics", () => {
 
 		expect(onChange.mock.calls).toEqual([["one"]]);
 		expect(value()).toBe("one");
+		// The parent's write-back of the reported fallback must not re-run the
+		// reporting effect.
+		expect(ownWriteDiagnostics(diagnostics.messages())).toEqual([]);
 		expect(getByRole("tab", { name: "One" })).toHaveAttribute(
 			"aria-selected",
 			"true",
@@ -1248,6 +1253,8 @@ describe("Tabs reactivity diagnostics", () => {
 	it("reports the first enabled tab to a controlled parent whose value starts undefined", () => {
 		const [value, setValue] = createSignal<string | undefined>(undefined);
 		const onChange = vi.fn((key: string) => setValue(key));
+		const diagnostics = captureReactivityDiagnostics();
+		onTestFinished(() => diagnostics.stop());
 
 		const { getByRole } = render(() => (
 			<Tabs.Root value={value()} onChange={onChange}>
@@ -1263,6 +1270,8 @@ describe("Tabs reactivity diagnostics", () => {
 		// into its value, which feeds the selected key memo again, so mount
 		// logs one EFFECT_RELAY_TEAR. That relay is inherent to reporting an
 		// auto-selection to a controlling parent, so it is not asserted here.
+		// The write-back must not re-run the reporting effect, though.
+		expect(ownWriteDiagnostics(diagnostics.messages())).toEqual([]);
 		expect(onChange.mock.calls).toEqual([["one"]]);
 		expect(value()).toBe("one");
 		expect(getByRole("tab", { name: "One" })).toHaveAttribute(
@@ -1271,4 +1280,45 @@ describe("Tabs reactivity diagnostics", () => {
 		);
 		expect(getByRole("tab", { name: "One" })).toHaveAttribute("tabindex", "0");
 	});
+
+	it("keeps the held fallback when a controlled parent ignores a click", () => {
+		const onChange = vi.fn();
+		const [values, setValues] = createSignal(["one", "two"]);
+
+		const { getByRole } = render(() => (
+			<Tabs.Root value="bogus" onChange={onChange}>
+				<Tabs.List>
+					<For each={values()}>
+						{(value) => <Tabs.Trigger value={value}>{value}</Tabs.Trigger>}
+					</For>
+				</Tabs.List>
+			</Tabs.Root>
+		));
+		flush();
+
+		setValues(["zero", "one", "two"]);
+		flush();
+
+		const two = getByRole("tab", { name: "two" });
+		fireEvent.pointerDown(two, { pointerType: "mouse" });
+		fireEvent.pointerUp(two, { pointerType: "mouse" });
+		fireEvent.click(two);
+		flush();
+
+		// The parent did not accept "two", so the held fallback stays and no
+		// other tab is reported.
+		expect(getByRole("tab", { name: "one" })).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
+		expect(getByRole("tab", { name: "zero" })).toHaveAttribute(
+			"aria-selected",
+			"false",
+		);
+		expect(onChange.mock.calls).toEqual([["one"], ["two"]]);
+	});
 });
+
+function ownWriteDiagnostics(messages: string[]) {
+	return messages.filter((message) => message.includes("its own write"));
+}

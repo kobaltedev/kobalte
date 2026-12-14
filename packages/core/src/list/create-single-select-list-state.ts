@@ -77,14 +77,16 @@ export function createSingleSelectListState(
 
 	const collection = createListCollection(props);
 
-	// Bumped on every explicit selection. The fallback is never written to the
-	// raw key, so selecting the key the raw signal still holds (e.g. a
+	// Bumped when a selection picks the key the raw signal already holds. The
+	// fallback is never written to the raw key, so selecting that key (e.g. a
 	// `defaultValue` tab that was removed and came back) does not change the
 	// raw key. The bump tells `selectedKey` the selection was made anyway.
+	// Any other selection changes the raw key itself, or, when a controlling
+	// parent ignores it, leaves the held key alone.
 	const [selectionCount, setSelectionCount] = createSignal(0);
 
 	const setSelectedKey = (key: string) => {
-		if (props.fallbackKey) {
+		if (props.fallbackKey && key === untrack(rawSelectedKey)) {
 			setSelectionCount((count) => count + 1);
 		}
 		setRawSelectedKey(key);
@@ -123,21 +125,28 @@ export function createSingleSelectListState(
 	});
 
 	if (props.fallbackKey) {
+		// The fallback to report, as a new object every time the effective or
+		// raw key changes while they differ. Watching the raw key means a
+		// controlled value that changes to an unknown key is reported even when
+		// its fallback is the key already selected. When they agree again (a
+		// controlled parent wrote the reported fallback back), the memo keeps
+		// its previous report, so the write-back does not re-run the effect.
+		const fallbackReport = createMemo<{ key: string } | undefined>((prev) => {
+			const key = selectedKey();
+			const raw = rawSelectedKey();
+			return key != null && key !== raw ? { key } : prev;
+		});
+
 		// Report the fallback to `onSelectionChange`. The selection itself is
 		// not written back: `selectedKey` already resolves to the fallback, and
-		// writing it would make this effect a relay of its own input. The raw
-		// key is tracked too, so a controlled value that changes to an unknown
-		// key is reported even when its fallback is the key already selected.
-		createEffect(
-			() => ({ key: selectedKey(), raw: rawSelectedKey() }),
-			({ key, raw }) => {
-				// The callback prop is read untracked on purpose: it is called,
-				// not tracked.
-				if (key != null && key !== raw) {
-					untrack(() => props.onSelectionChange?.(key));
-				}
-			},
-		);
+		// writing it would make this effect a relay of its own input.
+		createEffect(fallbackReport, (report) => {
+			// The callback prop is read untracked on purpose: it is called, not
+			// tracked.
+			if (report) {
+				untrack(() => props.onSelectionChange?.(report.key));
+			}
+		});
 	}
 
 	const selectedKeys = createMemo(() => {
