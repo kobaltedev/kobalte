@@ -11,7 +11,13 @@ import {
 	installAnimationsMock,
 	installPointerEvent,
 } from "@kobalte/tests";
-import { fireEvent, render, screen, within } from "@solidjs/testing-library";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
 import { createMemo, createSignal, flush } from "solid-js";
 import { vi } from "vitest";
@@ -4486,30 +4492,90 @@ describe("Select exit animation", () => {
 
 	const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
-	const renderSelect = () => {
+	interface RenderOptions {
+		portal?: boolean;
+		shadowRoot?: ShadowRoot;
+	}
+
+	const renderSelect = ({ portal, shadowRoot }: RenderOptions = {}) => {
 		const [open, setOpen] = createSignal(true);
+		const [modal, setModal] = createSignal(false);
+		const onCloseAutoFocus = vi.fn<(event: Event) => void>();
+		const extra = () => ({ onCloseAutoFocus });
+		const Content = () => (
+			<Select.Content data-testid="content" {...extra}>
+				<Select.Listbox />
+			</Select.Content>
+		);
+		const ui = () => (
+			<>
+				<Select.Root
+					open={open()}
+					onOpenChange={setOpen}
+					modal={modal()}
+					options={DATA_SOURCE}
+					optionValue="key"
+					optionTextValue="textValue"
+					optionDisabled="disabled"
+					itemComponent={(props) => (
+						<Select.Item item={props.item}>
+							{props.item.rawValue.label}
+						</Select.Item>
+					)}
+				>
+					<Select.Trigger>trigger</Select.Trigger>
+					{portal ? (
+						<Select.Portal>
+							<Content />
+						</Select.Portal>
+					) : (
+						<Content />
+					)}
+				</Select.Root>
+				<input aria-label="outside" />
+			</>
+		);
+		const { container } = render(ui, {
+			container: shadowRoot?.appendChild(document.createElement("div")),
+		});
 
-		const result = render(() => (
-			<Select.Root
-				open={open()}
-				options={DATA_SOURCE}
-				optionValue="key"
-				optionTextValue="textValue"
-				optionDisabled="disabled"
-				itemComponent={(props) => (
-					<Select.Item item={props.item}>
-						{props.item.rawValue.label}
-					</Select.Item>
-				)}
-			>
-				<Select.Trigger>trigger</Select.Trigger>
-				<Select.Content data-testid="content">
-					<Select.Listbox />
-				</Select.Content>
-			</Select.Root>
-		));
+		return { ...within(container), setOpen, setModal, onCloseAutoFocus };
+	};
 
-		return { ...result, setOpen };
+	const renderAnimatedSelect = async (options: RenderOptions = {}) => {
+		const view = renderSelect(options);
+		const { getByRole, setOpen, onCloseAutoFocus } = view;
+		const content = (options.portal ? screen : view).getByTestId("content");
+		if (options.portal) {
+			expect(view.queryByTestId("content")).toBeNull();
+		}
+		const trigger = getByRole("button");
+		const outside = getByRole("textbox");
+		const option = within(content).getByRole("option", { name: "One" });
+		const listbox = within(content).getByRole("listbox");
+		const root = options.shadowRoot ?? document;
+		await waitFor(() => expect(root.activeElement).toBe(listbox));
+
+		const finish = animations.animate(content);
+		const finishExit = async () => {
+			expect(trigger).toHaveAttribute("aria-expanded", "false");
+			expect(content).toBeInTheDocument();
+			expect(onCloseAutoFocus).not.toHaveBeenCalled();
+
+			finish();
+			await waitFor(() => expect(content).not.toBeInTheDocument());
+			expect(onCloseAutoFocus).toHaveBeenCalledTimes(1);
+		};
+
+		return {
+			content,
+			trigger,
+			outside,
+			option,
+			setOpen,
+			onCloseAutoFocus,
+			finishExit,
+		};
 	};
 
 	it("should keep the content mounted until its exit animation finishes", async () => {
@@ -4537,6 +4603,156 @@ describe("Select exit animation", () => {
 		await wait();
 
 		expect(queryByTestId("content")).not.toBeInTheDocument();
+	});
+
+	it.each(["click", "click followed by pointermove"])(
+		"keeps focus on an outside input during and after exit on %s",
+		async (interaction) => {
+			const { outside, option, trigger, finishExit } =
+				await renderAnimatedSelect();
+
+			await userEvent.click(outside);
+			expect(trigger).toHaveAttribute("aria-expanded", "false");
+			expect(outside).toHaveFocus();
+
+			if (interaction !== "click") {
+				await fireEvent(
+					option,
+					createPointerEvent("pointermove", { pointerType: "mouse" }),
+				);
+				expect(outside).toHaveFocus();
+			}
+
+			await finishExit();
+			expect(outside).toHaveFocus();
+		},
+	);
+
+	it("keeps outside focus during and after a portalled exit", async () => {
+		const { outside, finishExit } = await renderAnimatedSelect({
+			portal: true,
+		});
+
+		await userEvent.click(outside);
+		expect(outside).toHaveFocus();
+		await finishExit();
+		expect(outside).toHaveFocus();
+	});
+
+	it("restores trigger focus after Escape in a portal", async () => {
+		const { content, trigger, finishExit } = await renderAnimatedSelect({
+			portal: true,
+		});
+
+		await userEvent.keyboard("{Escape}");
+		expect(content.contains(document.activeElement)).toBe(true);
+		await finishExit();
+		expect(trigger).toHaveFocus();
+	});
+
+	it("leaves focus on a focusable shadow host after exit", async () => {
+		const host = document.body.appendChild(document.createElement("div"));
+		try {
+			host.tabIndex = 0;
+			const shadowRoot = host.attachShadow({ mode: "open" });
+			const { setOpen, finishExit } = await renderAnimatedSelect({
+				shadowRoot,
+			});
+
+			host.focus();
+			setOpen(false);
+			flush();
+			expect(document.activeElement).toBe(host);
+			expect(shadowRoot.activeElement).toBeNull();
+			await finishExit();
+			expect(document.activeElement).toBe(host);
+			expect(shadowRoot.activeElement).toBeNull();
+		} finally {
+			host.remove();
+		}
+	});
+
+	it("restores trigger focus after Escape in a nested shadow root", async () => {
+		const outerHost = document.body.appendChild(document.createElement("div"));
+		try {
+			const outerShadow = outerHost.attachShadow({ mode: "open" });
+			const innerHost = outerShadow.appendChild(document.createElement("div"));
+			const innerShadow = innerHost.attachShadow({ mode: "open" });
+			const { content, trigger, finishExit } = await renderAnimatedSelect({
+				shadowRoot: innerShadow,
+			});
+
+			await userEvent.keyboard("{Escape}");
+			expect(document.activeElement).toBe(outerHost);
+			expect(content.contains(innerShadow.activeElement)).toBe(true);
+			await finishExit();
+			expect(innerShadow.activeElement).toBe(trigger);
+		} finally {
+			outerHost.remove();
+		}
+	});
+
+	it("keeps focus on an input focused during exit after Escape", async () => {
+		const { outside, trigger, finishExit } = await renderAnimatedSelect();
+
+		await userEvent.keyboard("{Escape}");
+		expect(trigger).toHaveAttribute("aria-expanded", "false");
+		outside.focus();
+		expect(outside).toHaveFocus();
+
+		await finishExit();
+		expect(outside).toHaveFocus();
+	});
+
+	it.each(["Escape", "option selection"])(
+		"restores focus to the trigger after exit on %s",
+		async (action) => {
+			const { content, trigger, option, finishExit } =
+				await renderAnimatedSelect();
+
+			if (action === "Escape") {
+				await userEvent.keyboard("{Escape}");
+			} else {
+				await userEvent.click(option);
+				expect(option).toHaveAttribute("aria-selected", "true");
+			}
+
+			expect(content.contains(document.activeElement)).toBe(true);
+			await finishExit();
+			expect(trigger).toHaveFocus();
+		},
+	);
+
+	it("allows a function-spread onCloseAutoFocus to prevent restoration without untracked reads", async () => {
+		const { trigger, onCloseAutoFocus, finishExit } =
+			await renderAnimatedSelect();
+		onCloseAutoFocus.mockImplementation((event) => event.preventDefault());
+
+		await userEvent.keyboard("{Escape}");
+		const diagnostics = captureReactivityDiagnostics();
+		try {
+			await finishExit();
+			expect(trigger).not.toHaveFocus();
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+		}
+	});
+
+	it("does not restore focus when switching to modal while open", async () => {
+		const { getByRole, getByTestId, setModal, onCloseAutoFocus } =
+			renderSelect();
+		const trigger = getByRole("button");
+		const content = getByTestId("content");
+		await waitFor(() => expect(getByRole("listbox")).toHaveFocus());
+
+		setModal(true);
+		flush();
+
+		expect(trigger).toHaveAttribute("aria-expanded", "true");
+		expect(content).toBeInTheDocument();
+		expect(onCloseAutoFocus).not.toHaveBeenCalled();
+		expect(trigger).not.toHaveFocus();
 	});
 });
 
