@@ -312,6 +312,32 @@ describe("Slider readOnly", () => {
 	});
 });
 
+describe("Slider stepping", () => {
+	it("keeps the decimals of a fractional minValue when stepping", () => {
+		const onChange = vi.fn();
+		const { getByTestId } = render(() => (
+			<TestSlider
+				minValue={0.125}
+				maxValue={10}
+				step={0.5}
+				defaultValue={[0.125]}
+				onChange={onChange}
+			/>
+		));
+		flush();
+		const thumb = getByTestId("thumb");
+		thumb.focus();
+		flush();
+		fireEvent.keyDown(thumb, { key: "ArrowRight" });
+		flush();
+		expect(onChange).toHaveBeenLastCalledWith([0.625]);
+		fireEvent.keyDown(thumb, { key: "ArrowRight" });
+		flush();
+		expect(onChange).toHaveBeenLastCalledWith([1.125]);
+		expect(thumb).toHaveAttribute("aria-valuenow", "1.125");
+	});
+});
+
 describe("Slider locale", () => {
 	it("formats the value with the current locale", () => {
 		const [locale, setLocale] = createSignal("en-US");
