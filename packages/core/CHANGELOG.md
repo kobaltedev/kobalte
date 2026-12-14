@@ -1,5 +1,51 @@
 # @kobalte/core
 
+## 2.1.1
+
+### Patch Changes
+
+- 9ca3eea: ## v2.1.1 (December 14, 2026)
+
+  **New features**
+
+  - Popper: add a boundary prop and PopperBoundaryProvider ([#861](https://github.com/kobaltedev/kobalte/pull/861))
+
+  **Bug fixes**
+
+  - Dialog: fix focus restore without trigger and aria-hide nested portalled layers ([#798](https://github.com/kobaltedev/kobalte/pull/798))
+  - TextField, NumberField: inputs without text selection ([#833](https://github.com/kobaltedev/kobalte/pull/833))
+  - Calendar: avoid page banner landmark in header ([#837](https://github.com/kobaltedev/kobalte/pull/837))
+  - Menu: modal menu trigger tab order while open ([#838](https://github.com/kobaltedev/kobalte/pull/838))
+  - Presence: wait for exit animations before unmounting ([#840](https://github.com/kobaltedev/kobalte/pull/840))
+  - Menu: register items without tracking their refs ([#841](https://github.com/kobaltedev/kobalte/pull/841))
+  - List: derive the focused key reset from the collection ([#842](https://github.com/kobaltedev/kobalte/pull/842))
+  - Slider: derive state that effects relayed and seed label tag names ([#843](https://github.com/kobaltedev/kobalte/pull/843))
+  - Combobox: derive the displayed options ([#844](https://github.com/kobaltedev/kobalte/pull/844))
+  - Form control: register the error message id while mounted ([#845](https://github.com/kobaltedev/kobalte/pull/845))
+  - HoverCard: pointermove listener without effect ([#847](https://github.com/kobaltedev/kobalte/pull/847))
+  - OTPField: link the input to its label, description and error message ([#848](https://github.com/kobaltedev/kobalte/pull/848))
+  - Menu: select items on a virtual click (#849) ([#850](https://github.com/kobaltedev/kobalte/pull/850))
+  - Toast: attach the region hotkey once the list is mounted ([#852](https://github.com/kobaltedev/kobalte/pull/852))
+  - Popover: move focus in and back when not modal ([#853](https://github.com/kobaltedev/kobalte/pull/853))
+  - Menu: keep focus on the highlighted item after a keyboard open ([#854](https://github.com/kobaltedev/kobalte/pull/854))
+  - Select: stop the hidden input blocking native validation of a required Select ([#855](https://github.com/kobaltedev/kobalte/pull/855))
+  - FileField: give the hidden input its own id and keep root options off the DOM ([#856](https://github.com/kobaltedev/kobalte/pull/856))
+  - Tabs: walk Tabs.Content once per burst of mutations and skip unrendered panels ([#857](https://github.com/kobaltedev/kobalte/pull/857))
+  - Aria-hide outside replaced with createInertOthers ([#860](https://github.com/kobaltedev/kobalte/pull/860))
+  - Selection: keep Space from scrolling the page when it selects an item ([#864](https://github.com/kobaltedev/kobalte/pull/864))
+  - DismissableLayer, Menubar: ignore outside interactions inside top-layer elements ([#867](https://github.com/kobaltedev/kobalte/pull/867))
+  - Slider: honor readOnly and expose aria-readonly on thumb ([#868](https://github.com/kobaltedev/kobalte/pull/868))
+  - TextField, Select: read the caller's ref untracked ([#869](https://github.com/kobaltedev/kobalte/pull/869))
+  - Tooltip, Menu, HoverCard: read the initial placement untracked ([#870](https://github.com/kobaltedev/kobalte/pull/870))
+  - Read the caller's ref untracked in every part ([#872](https://github.com/kobaltedev/kobalte/pull/872))
+  - Stop STRICT_READ_UNTRACKED for function-spread props across parts ([#873](https://github.com/kobaltedev/kobalte/pull/873))
+  - Tabs: re-check tabindex on selection without relaying through an effect ([#874](https://github.com/kobaltedev/kobalte/pull/874))
+  - FileField: fall back to the default id when id is explicitly undefined ([#875](https://github.com/kobaltedev/kobalte/pull/875))
+  - Select, Combobox: tie required to a selected option in the collection ([#876](https://github.com/kobaltedev/kobalte/pull/876))
+  - DismissableLayer: hand nested layers to the content directly and test #798 on Popover ([#877](https://github.com/kobaltedev/kobalte/pull/877))
+  - ToggleGroup: keep focus on an item focused from outside ([#879](https://github.com/kobaltedev/kobalte/pull/879))
+  - Menu: activate an item rendered as a link on Space ([#880](https://github.com/kobaltedev/kobalte/pull/880))
+
 ## 2.1.0
 
 ### Minor Changes
