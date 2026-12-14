@@ -207,11 +207,16 @@ export function CalendarGrid<T extends ValidComponent = "table">(
 	) => {
 		callHandler(e, mergedProps.onFocusOut);
 
-		// Focus moving between two cells of the grid keeps it focused. Clearing the flag
-		// here and setting it again on focusin made every keyboard move write isFocused
-		// twice from inside the cell's focus effect (EFFECT_WRITES_OWN_SOURCE).
+		// Focus moving between two cells of the calendar, in this grid or another one
+		// (visibleDuration > 1 month), keeps it focused. Clearing the flag here and
+		// setting it again on focusin made every keyboard move write isFocused twice
+		// from inside the cell's focus effect (EFFECT_WRITES_OWN_SOURCE).
+		// Focus leaving the grids (e.g. to the Previous/Next triggers) still clears it.
 		const next = e.relatedTarget;
-		if (next instanceof Node && e.currentTarget.contains(next)) {
+		const root = rootContext.rootRef() ?? e.currentTarget;
+		const nextGrid =
+			next instanceof Element ? next.closest('[role="grid"]') : null;
+		if (nextGrid && root.contains(nextGrid)) {
 			return;
 		}
 

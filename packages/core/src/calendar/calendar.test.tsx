@@ -1,6 +1,6 @@
 import { captureReactivityDiagnostics } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
-import { createSignal, flush } from "solid-js";
+import { createSignal, For, flush } from "solid-js";
 import { vi } from "vitest";
 
 import * as Calendar from ".";
@@ -354,6 +354,134 @@ describe("Calendar", () => {
 			setMin(new Date(2024, 0, 1));
 			flush();
 			expect(heading(container)).toBe("April 2024");
+		});
+
+		it("does not report a constrained date when tightened bounds move focus to its cell", () => {
+			const diagnostics = captureReactivityDiagnostics();
+
+			try {
+				const [focused, setFocused] = createSignal(new Date(2024, 0, 15));
+				const onFocusChange = vi.fn((date: Date) => setFocused(date));
+				const [min, setMin] = createSignal(new Date(2024, 0, 1));
+
+				const { container } = render(() => (
+					<CalendarExample
+						selectionMode="single"
+						focusedValue={focused()}
+						onFocusChange={onFocusChange}
+						minValue={min()}
+					/>
+				));
+				flush();
+
+				getCell(container, "2024-01-15").focus();
+				flush();
+
+				// The cell's focus effect moves DOM focus to the constrained cell. Its focus
+				// echo must not call onFocusChange from inside the effect.
+				setMin(new Date(2024, 2, 3));
+				flush();
+
+				expect(heading(container)).toBe("March 2024");
+				expect(document.activeElement).toBe(getCell(container, "2024-03-03"));
+				expect(onFocusChange).not.toHaveBeenCalled();
+				expect(diagnostics.messages()).toEqual([]);
+			} finally {
+				diagnostics.stop();
+			}
+		});
+
+		it("does not report a constrained date to an owner with a fixed focusedValue", () => {
+			const onFocusChange = vi.fn();
+			const [min, setMin] = createSignal(new Date(2024, 0, 1));
+
+			const { container } = render(() => (
+				<CalendarExample
+					selectionMode="single"
+					focusedValue={new Date(2024, 0, 15)}
+					onFocusChange={onFocusChange}
+					minValue={min()}
+				/>
+			));
+			flush();
+
+			getCell(container, "2024-01-15").focus();
+			flush();
+
+			setMin(new Date(2024, 2, 3));
+			flush();
+
+			expect(document.activeElement).toBe(getCell(container, "2024-03-03"));
+			expect(onFocusChange).not.toHaveBeenCalled();
+		});
+
+		it("does not report an out-of-range controlled focusedValue on autoFocus", () => {
+			const onFocusChange = vi.fn();
+
+			const { container } = render(() => (
+				<CalendarExample
+					selectionMode="single"
+					autoFocus
+					focusedValue={new Date(2024, 0, 15)}
+					onFocusChange={onFocusChange}
+					minValue={new Date(2024, 2, 3)}
+				/>
+			));
+			flush();
+
+			expect(document.activeElement).toBe(getCell(container, "2024-03-03"));
+			expect(onFocusChange).not.toHaveBeenCalled();
+		});
+
+		it("keeps the calendar focused when focus moves between two grids", () => {
+			const diagnostics = captureReactivityDiagnostics();
+
+			try {
+				const { container } = render(() => (
+					<Calendar.Root
+						selectionMode="single"
+						visibleDuration={{ months: 2 }}
+						defaultFocusedValue={new Date(2024, 0, 31)}
+					>
+						<Calendar.Body>
+							<For each={[{ months: 0 }, { months: 1 }]}>
+								{(offset) => (
+									<Calendar.Grid offset={offset}>
+										<Calendar.GridBody>
+											{(weekIndex) => (
+												<Calendar.GridBodyRow weekIndex={weekIndex()}>
+													{(date) => (
+														<Calendar.GridBodyCell date={date()!}>
+															<Calendar.GridBodyCellTrigger />
+														</Calendar.GridBodyCell>
+													)}
+												</Calendar.GridBodyRow>
+											)}
+										</Calendar.GridBody>
+									</Calendar.Grid>
+								)}
+							</For>
+						</Calendar.Body>
+					</Calendar.Root>
+				));
+				flush();
+
+				const [first] = container.querySelectorAll<HTMLElement>(
+					'[data-value="2024-01-31"][data-type="day"]',
+				);
+				first.focus();
+				flush();
+				fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
+				flush();
+
+				expect(document.activeElement).toHaveAttribute(
+					"data-value",
+					"2024-02-01",
+				);
+				expect(diagnostics.messages()).toEqual([]);
+			} finally {
+				diagnostics.stop();
+			}
 		});
 	});
 });
