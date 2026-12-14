@@ -73,6 +73,11 @@ export function SliderInput(props: SliderInputProps) {
 	// label) is forwarded here by the browser. The input is `display: none` and
 	// can't take focus, so move focus to the thumb, the actual slider.
 	// Browsers don't forward the click when the input is disabled.
+	// A wrapping `<label>` also forwards clicks made on the slider itself, and on
+	// a multi-thumb slider every input shares the same id, so a forwarded click
+	// always lands on the first thumb's input. Leave focus alone when a thumb of
+	// this slider already has it, or pressing the second thumb would move focus
+	// to the first one.
 	const onClick: JSX.EventHandlerUnion<HTMLInputElement, MouseEvent> = (e) => {
 		callHandler(
 			e as MouseEvent & { currentTarget: HTMLInputElement; target: Element },
@@ -83,9 +88,14 @@ export function SliderInput(props: SliderInputProps) {
 
 		if (e.defaultPrevented) return;
 
-		(
-			context.thumbs()[thumb.index()]?.ref() as HTMLElement | undefined
-		)?.focus();
+		const activeElement = document.activeElement;
+		const thumbs = context.thumbs();
+
+		if (activeElement && thumbs.some((t) => t.ref()?.contains(activeElement))) {
+			return;
+		}
+
+		(thumbs[thumb.index()]?.ref() as HTMLElement | undefined)?.focus();
 	};
 
 	return (

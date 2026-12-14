@@ -485,6 +485,37 @@ describe("Slider hidden form input (#811)", () => {
 		expect(document.activeElement).not.toBe(getByTestId("thumb"));
 	});
 
+	it("keeps focus on the second thumb of a range slider inside a wrapping label", () => {
+		const { getAllByRole } = render(() => (
+			// biome-ignore lint/a11y/noLabelWithoutControl: the slider inputs are the controls
+			<label>
+				Price
+				<Slider.Root defaultValue={[20, 80]}>
+					<Slider.Track>
+						<Slider.Thumb>
+							<Slider.Input />
+						</Slider.Thumb>
+						<Slider.Thumb>
+							<Slider.Input />
+						</Slider.Thumb>
+					</Slider.Track>
+				</Slider.Root>
+			</label>
+		));
+		flush();
+
+		const thumbs = getAllByRole("slider");
+		thumbs[1]!.focus();
+		expect(document.activeElement).toBe(thumbs[1]);
+
+		// The click on the thumb triggers label activation, which forwards a
+		// click to the first thumb's input.
+		fireEvent.click(thumbs[1]!);
+		flush();
+
+		expect(document.activeElement).toBe(thumbs[1]);
+	});
+
 	it("still submits the value with the form and syncs native changes", () => {
 		const { container, getByTestId } = render(() => <FormSlider />);
 		flush();
