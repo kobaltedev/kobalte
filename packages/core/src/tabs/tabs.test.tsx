@@ -1190,7 +1190,7 @@ describe("Tabs reactivity diagnostics", () => {
 		expect(onChange.mock.calls).toEqual([["one"], ["three"]]);
 	});
 
-	it("selects a tab that loads after mount when it matches the unknown default value", () => {
+	it("keeps the fallback when a tab matching the unknown default value loads after mount, until it is clicked", () => {
 		const onChange = vi.fn();
 		const [values, setValues] = createSignal(["one", "two"]);
 
