@@ -28,8 +28,9 @@ import { type SelectDataSet, useSelectContext } from "./select-context.tsx";
 
 export interface SelectContentOptions {
 	/**
-	 * Event handler called when focus moves to the trigger after closing.
-	 * It can be prevented by calling `event.preventDefault`.
+	 * Called on close before the select tries to restore focus to its trigger.
+	 * A non-modal select leaves focus outside if it has already moved there.
+	 * Call `event.preventDefault()` to prevent focus restoration.
 	 */
 	onCloseAutoFocus?: (event: Event) => void;
 
@@ -65,6 +66,22 @@ export interface SelectContentRenderProps
 export type SelectContentProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
 > = SelectContentOptions & Partial<SelectContentCommonProps<ElementOf<T>>>;
+
+function hasFocusMovedOutside(content: HTMLElement | undefined) {
+	const doc = content?.ownerDocument ?? document;
+	const root = content?.getRootNode();
+	const activeElement =
+		root instanceof ShadowRoot && root.activeElement != null
+			? root.activeElement
+			: doc.activeElement;
+
+	return (
+		activeElement != null &&
+		activeElement !== doc.body &&
+		activeElement !== doc.documentElement &&
+		!content?.contains(activeElement)
+	);
+}
 
 /**
  * The component that pops out when the select is open.
@@ -147,10 +164,8 @@ export function SelectContent<T extends ValidComponent = "div">(
 		onFinalFocus,
 	});
 
-	// `createFocusTrap`'s `enabled` flag gates both Tab-trapping AND focus
-	// restoration behind modal mode, so a non-modal select (Select's default)
-	// never gets `onFinalFocus`. Restore focus to the trigger ourselves when
-	// content closes while non-modal.
+	// The focus trap only restores focus in modal mode. For non-modal selects,
+	// respect focus changes made before the exit animation finishes.
 	createEffect(
 		() => context.contentPresent() && !context.isModal(),
 		(isNonModalAndPresent) => {
@@ -159,12 +174,30 @@ export function SelectContent<T extends ValidComponent = "div">(
 			}
 
 			return () => {
-				onFinalFocus(
-					new CustomEvent("selectCloseAutoFocus", {
-						bubbles: false,
-						cancelable: true,
-					}),
-				);
+				// Cleanup also runs when switching to modal or disposing while open.
+				if (untrack(context.contentPresent)) {
+					return;
+				}
+
+				const event = new CustomEvent("selectCloseAutoFocus", {
+					bubbles: false,
+					cancelable: true,
+				});
+				untrack(() => props.onCloseAutoFocus)?.(event);
+
+				if (event.defaultPrevented) {
+					return;
+				}
+
+				const content = untrack(ref);
+				if (hasFocusMovedOutside(content)) {
+					return;
+				}
+
+				const trigger = untrack(context.triggerRef);
+				if (trigger?.isConnected) {
+					trigger.focus({ preventScroll: true });
+				}
 			};
 		},
 	);
