@@ -11,7 +11,7 @@ import {
 	createPointerEvent,
 } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
-import { flush } from "solid-js";
+import { createSignal, For, flush } from "solid-js";
 import { vi } from "vitest";
 
 import * as Listbox from ".";
@@ -1058,6 +1058,63 @@ describe("Listbox", () => {
 			expect(container.querySelectorAll("[data-extra]").length).toBe(13);
 		} finally {
 			warn.mockRestore();
+		}
+	});
+});
+
+describe("Listbox virtualized", () => {
+	it("calls a signal-driven scrollToItem without reactivity diagnostics", async () => {
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			const first = vi.fn();
+			const second = vi.fn();
+			// A function passed to `createSignal` is a compute: wrap the handler.
+			const [scrollToItem, setScrollToItem] = createSignal<
+				(key: string) => void
+			>(() => first);
+
+			const { getByRole } = render(() => (
+				<Listbox.Root
+					options={DATA_SOURCE}
+					virtualized
+					scrollToItem={scrollToItem()}
+				>
+					{(items) => (
+						<For each={[...items()]}>
+							{(item) => (
+								<Listbox.Item item={item}>{item.rawValue.label}</Listbox.Item>
+							)}
+						</For>
+					)}
+				</Listbox.Root>
+			));
+			flush();
+
+			const listbox = getByRole("listbox");
+
+			fireEvent.focusIn(listbox);
+			await Promise.resolve();
+			flush();
+			fireEvent.keyDown(listbox, { key: "ArrowDown" });
+			await Promise.resolve();
+			flush();
+
+			const firstCalls = first.mock.calls.length;
+			expect(firstCalls).toBeGreaterThan(0);
+			expect(first).toHaveBeenLastCalledWith("2");
+
+			setScrollToItem(() => second);
+			flush();
+			fireEvent.keyDown(listbox, { key: "ArrowDown" });
+			await Promise.resolve();
+			flush();
+
+			expect(first).toHaveBeenCalledTimes(firstCalls);
+			expect(second).toHaveBeenLastCalledWith("3");
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
 		}
 	});
 });

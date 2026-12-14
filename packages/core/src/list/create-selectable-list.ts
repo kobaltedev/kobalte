@@ -8,7 +8,7 @@
 
 import type { Orientation } from "@kobalte/utils";
 import { access, type MaybeAccessor } from "@solid-primitives/utils";
-import { type Accessor, createMemo } from "solid-js";
+import { type Accessor, createMemo, untrack } from "solid-js";
 
 import { createCollator } from "../i18n/index.tsx";
 import type { Collection, CollectionNode } from "../primitives/index.ts";
@@ -104,7 +104,10 @@ export function createSelectableList<
 			shouldUseVirtualFocus: () => access(props.shouldUseVirtualFocus),
 			allowsTabNavigation: () => access(props.allowsTabNavigation),
 			isVirtualized: () => access(props.isVirtualized),
-			scrollToKey: (key) => access(props.scrollToKey)?.(key),
+			// A handler, read when it is called: `createSelectableCollection`
+			// calls it from an effect's apply half, where a tracked read of a
+			// signal-driven `scrollToItem` logs STRICT_READ_UNTRACKED.
+			scrollToKey: (key) => untrack(() => access(props.scrollToKey))?.(key),
 			orientation: () => access(props.orientation),
 		},
 		ref,
