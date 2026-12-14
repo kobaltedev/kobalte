@@ -1,3 +1,4 @@
+import { captureReactivityDiagnostics } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
 import { createSignal, flush } from "solid-js";
@@ -941,5 +942,87 @@ describe("NumberField", () => {
 		} finally {
 			warn.mockRestore();
 		}
+	});
+});
+
+describe("NumberField controlled rawValue", () => {
+	it("follows a signal-driven rawValue without reactivity diagnostics", () => {
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			const [raw, setRaw] = createSignal(1234);
+
+			const { getByRole, getByTestId } = render(() => (
+				<NumberField.Root rawValue={raw()}>
+					<NumberField.Label>Favorite Number</NumberField.Label>
+					<NumberField.Input />
+					<NumberField.HiddenInput data-testid="hidden-input" />
+				</NumberField.Root>
+			));
+			flush();
+
+			const input = getByRole("spinbutton") as HTMLInputElement;
+			const hiddenInput = getByTestId("hidden-input") as HTMLInputElement;
+
+			setRaw(5678);
+			flush();
+
+			expect(input.value).toBe("5,678");
+			expect(hiddenInput.value).toBe("5678");
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+		}
+	});
+
+	it("clamps every out-of-range controlled rawValue", () => {
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			const [raw, setRaw] = createSignal(50);
+
+			const { getByRole, getByTestId } = render(() => (
+				<NumberField.Root rawValue={raw()} maxValue={100}>
+					<NumberField.Label>Favorite Number</NumberField.Label>
+					<NumberField.Input />
+					<NumberField.HiddenInput data-testid="hidden-input" />
+				</NumberField.Root>
+			));
+			flush();
+
+			const input = getByRole("spinbutton") as HTMLInputElement;
+			const hiddenInput = getByTestId("hidden-input") as HTMLInputElement;
+
+			setRaw(150);
+			flush();
+			expect(input.value).toBe("100");
+
+			setRaw(2000000);
+			flush();
+			expect(input.value).toBe("100");
+			expect(hiddenInput.value).toBe("100");
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+		}
+	});
+
+	it("clamps to a bound of 0 when the input value is committed", async () => {
+		const { getByRole } = render(() => (
+			<NumberField.Root defaultValue={-5} maxValue={0}>
+				<NumberField.Label>Favorite Number</NumberField.Label>
+				<NumberField.Input />
+			</NumberField.Root>
+		));
+
+		const input = getByRole("spinbutton") as HTMLInputElement;
+
+		fireEvent.input(input, { target: { value: "3" } });
+		flush();
+		expect(input.value).toBe("3");
+		fireEvent.change(input);
+		flush();
+
+		expect(input.value).toBe("0");
 	});
 });

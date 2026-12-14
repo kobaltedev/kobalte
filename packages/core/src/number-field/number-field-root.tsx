@@ -209,6 +209,16 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 	const formatNumber = (number: number) =>
 		mergedProps.format ? numberFormatter().format(number) : number.toString();
 
+	// A bound of `0` clamps too: only a missing bound is skipped.
+	const clampRawValue = (rawValue: number) => {
+		const min = mergedProps.minValue;
+		const max = mergedProps.maxValue;
+		let clamped = rawValue;
+		if (min != null) clamped = Math.max(clamped, min);
+		if (max != null) clamped = Math.min(clamped, max);
+		return clamped;
+	};
+
 	const parseRawValue = (value: string | number | undefined) => {
 		// An empty field is a state of its own: `Number("")` would report a zero,
 		// which is below `minValue` and indistinguishable from a real one.
@@ -350,10 +360,7 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 				return;
 			}
 
-			if (context.minValue())
-				rawValue = Math.max(rawValue, context.minValue()!);
-			if (context.maxValue())
-				rawValue = Math.min(rawValue, context.maxValue()!);
+			rawValue = clampRawValue(rawValue);
 
 			const formattedValue = context.formatNumber(rawValue);
 
@@ -414,14 +421,28 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 		},
 	};
 
+	// Follows a controlled `rawValue`. The clamped, formatted text is derived in
+	// the compute half so the format, bounds and formatter are tracked there;
+	// the apply half only writes it. The input and the hidden input already
+	// follow `value()`, so no DOM writes are needed here.
+	let lastRawValue = untrack(() => mergedProps.rawValue);
 	createEffect(
-		() => mergedProps.rawValue,
-		(rawValue) => {
-			if (rawValue !== untrack(context.rawValue)) {
-				if (Number.isNaN(rawValue)) return;
-				setValue(rawValue ?? "");
-				context.format(rawValue ?? Number.NaN);
+		() => {
+			const rawValue = mergedProps.rawValue;
+			if (rawValue === undefined) return { rawValue, next: "" };
+			if (Number.isNaN(rawValue) || !mergedProps.format) {
+				return { rawValue, next: rawValue };
 			}
+			return { rawValue, next: formatNumber(clampRawValue(rawValue)) };
+		},
+		({ rawValue, next }) => {
+			// The compute also re-runs when the format, bounds or locale change;
+			// only a new `rawValue` is applied, as before.
+			if (rawValue === lastRawValue) return;
+			lastRawValue = rawValue;
+			if (rawValue === untrack(context.rawValue)) return;
+			if (Number.isNaN(rawValue)) return;
+			setValue(next);
 		},
 		{ defer: true },
 	);
