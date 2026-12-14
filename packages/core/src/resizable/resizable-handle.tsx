@@ -151,6 +151,15 @@ export function ResizableHandle<T extends ValidComponent = "button">(
 	const [endIntersection, setEndIntersection] =
 		createSignal<ResizableHandleInstance | null>(null);
 
+	// The candidate is always stored: `registerHandle()` calls `setHandle` from
+	// whichever handle's registration effect runs last, so the props are
+	// checked where the intersection is read instead of where it is written.
+	// That keeps the read tracked and lets a later prop change apply.
+	const activeStartIntersection = () =>
+		p.startIntersection === true ? startIntersection() : null;
+	const activeEndIntersection = () =>
+		p.endIntersection === true ? endIntersection() : null;
+
 	const context = useResizableInternalContext();
 
 	const ariaInformation = createMemo(() => {
@@ -197,20 +206,18 @@ export function ResizableHandle<T extends ValidComponent = "button">(
 				element: el,
 				orientation: untrack(() => context.orientation()),
 				handleCursorStyle: context.handleCursorStyle,
-				altKey: untrack(() => p.altKey),
+				// Read when a drag moves (from a pointer handler), so a later
+				// change applies.
+				get altKey() {
+					return p.altKey!;
+				},
 				startIntersection: {
-					handle: startIntersection,
-					setHandle: (h) => {
-						if (p.startIntersection !== true) return;
-						setStartIntersection(h);
-					},
+					handle: activeStartIntersection,
+					setHandle: setStartIntersection,
 				},
 				endIntersection: {
-					handle: endIntersection,
-					setHandle: (h) => {
-						if (p.endIntersection !== true) return;
-						setEndIntersection(h);
-					},
+					handle: activeEndIntersection,
+					setHandle: setEndIntersection,
 				},
 				hovered,
 				focused,
@@ -356,7 +363,7 @@ export function ResizableHandle<T extends ValidComponent = "button">(
 			data-kb-resizable-handle=""
 			{...others}
 		>
-			<Show when={startIntersection()}>
+			<Show when={activeStartIntersection()}>
 				{/* biome-ignore lint/a11y/noStaticElementInteractions: Draggable */}
 				<div
 					data-kb-resizable-handle-start-intersection
@@ -384,7 +391,7 @@ export function ResizableHandle<T extends ValidComponent = "button">(
 				/>
 			</Show>
 			{p.children}
-			<Show when={endIntersection()}>
+			<Show when={activeEndIntersection()}>
 				{/* biome-ignore lint/a11y/noStaticElementInteractions: Draggable */}
 				<div
 					data-kb-resizable-handle-end-intersection

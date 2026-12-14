@@ -1,3 +1,4 @@
+import { captureReactivityDiagnostics } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
 import { createSignal, flush } from "solid-js";
 import { vi } from "vitest";
@@ -216,6 +217,137 @@ describe("Resizable strict reads", () => {
 			expect(strict).toEqual([]);
 		} finally {
 			warn.mockRestore();
+		}
+	});
+});
+
+describe("Resizable signal-driven props", () => {
+	// The outer (vertical root) handle's bottom edge touches the inner
+	// (horizontal root) handle's top edge, so the inner handle gets a start
+	// intersection.
+	function mockIntersectingHandles() {
+		const rects: Record<string, Partial<DOMRect>> = {
+			"outer-handle": { top: 99, bottom: 100, left: 0, right: 1000 },
+			"inner-handle": { top: 100, bottom: 200, left: 500, right: 501 },
+		};
+		const original = HTMLElement.prototype.getBoundingClientRect;
+		const spy = vi
+			.spyOn(HTMLElement.prototype, "getBoundingClientRect")
+			.mockImplementation(function (this: HTMLElement) {
+				const rect = rects[this.dataset.testid ?? ""];
+				if (!rect) return original.call(this);
+				return {
+					x: rect.left,
+					y: rect.top,
+					width: rect.right! - rect.left!,
+					height: rect.bottom! - rect.top!,
+					...rect,
+					toJSON() {},
+				} as DOMRect;
+			});
+		return () => spy.mockRestore();
+	}
+
+	it("follows a signal-driven startIntersection without reactivity diagnostics", () => {
+		const restore = mockIntersectingHandles();
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			const [intersection, setIntersection] = createSignal(true);
+
+			const { container } = render(() => (
+				<Resizable.Root orientation="vertical">
+					<Resizable.Panel initialSize={0.5}>
+						<Resizable.Root>
+							<Resizable.Panel initialSize={0.5}>A</Resizable.Panel>
+							<Resizable.Handle
+								data-testid="inner-handle"
+								startIntersection={intersection()}
+							/>
+							<Resizable.Panel initialSize={0.5}>B</Resizable.Panel>
+						</Resizable.Root>
+					</Resizable.Panel>
+					<Resizable.Handle
+						data-testid="outer-handle"
+						startIntersection={intersection()}
+					/>
+					<Resizable.Panel initialSize={0.5}>C</Resizable.Panel>
+				</Resizable.Root>
+			));
+			flush();
+
+			const intersections = () =>
+				container.querySelectorAll(
+					"[data-kb-resizable-handle-start-intersection]",
+				);
+
+			expect(intersections()).toHaveLength(1);
+			// The other handle registers the intersection from its own effect.
+			expect(diagnostics.messages()).toEqual([]);
+
+			setIntersection(false);
+			flush();
+			expect(intersections()).toHaveLength(0);
+
+			setIntersection(true);
+			flush();
+			expect(intersections()).toHaveLength(1);
+
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+			restore();
+		}
+	});
+
+	it("applies a changed minSize and onResize after the panel mounted", () => {
+		const offsetWidth = vi
+			.spyOn(HTMLElement.prototype, "offsetWidth", "get")
+			.mockReturnValue(1000);
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			const first = vi.fn();
+			const second = vi.fn();
+			const [minSize, setMinSize] = createSignal(0.1);
+			// A function passed to `createSignal` is a compute: wrap the handler.
+			const [onResize, setOnResize] = createSignal<(size: number) => void>(
+				() => first,
+			);
+
+			const { getByTestId, getByRole } = render(() => (
+				<Resizable.Root>
+					<Resizable.Panel
+						data-testid="panel-1"
+						initialSize={0.5}
+						minSize={minSize()}
+						onResize={onResize()}
+					>
+						{(panel) => (
+							<button type="button" onClick={() => panel.resize(0.2)}>
+								resize
+							</button>
+						)}
+					</Resizable.Panel>
+					<Resizable.Handle />
+					<Resizable.Panel initialSize={0.5}>Panel 2</Resizable.Panel>
+				</Resizable.Root>
+			));
+			flush();
+
+			setMinSize(0.4);
+			setOnResize(() => second);
+			flush();
+
+			fireEvent.click(getByRole("button", { name: "resize" }));
+			flush();
+
+			expect(getByTestId("panel-1").style.flexBasis).toBe("40%");
+			expect(second).toHaveBeenLastCalledWith(0.4);
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+			offsetWidth.mockRestore();
 		}
 	});
 });
