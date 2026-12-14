@@ -4,6 +4,7 @@ import {
 	installPointerEvent,
 } from "@kobalte/tests";
 import { fireEvent, render, within } from "@solidjs/testing-library";
+import { createSignal } from "solid-js";
 
 import * as Menubar from ".";
 
@@ -501,6 +502,78 @@ describe("Menubar", () => {
 			expect(onOpenChange1.mock.calls).toEqual([[true], [false]]);
 			expect(onOpenChange2.mock.calls).toEqual([[true]]);
 			expect(within(document.body).getByText("Item 2")).toBeVisible();
+		});
+
+		// Menu "one" is controlled. Its content ignores outside focus and
+		// interaction, so only the menubar can close it.
+		const controlledUI = (
+			open: () => boolean,
+			onOpenChange: (open: boolean) => void,
+		) => (
+			<Menubar.Root>
+				<Menubar.Menu value="one" open={open()} onOpenChange={onOpenChange}>
+					<Menubar.Trigger>One</Menubar.Trigger>
+					<Menubar.Portal>
+						<Menubar.Content
+							onFocusOutside={(e) => e.preventDefault()}
+							onInteractOutside={(e) => e.preventDefault()}
+						>
+							<Menubar.Item>Item 1</Menubar.Item>
+						</Menubar.Content>
+					</Menubar.Portal>
+				</Menubar.Menu>
+				<Menubar.Menu value="two">
+					<Menubar.Trigger>Two</Menubar.Trigger>
+					<Menubar.Portal>
+						<Menubar.Content>
+							<Menubar.Item>Item 2</Menubar.Item>
+						</Menubar.Content>
+					</Menubar.Portal>
+				</Menubar.Menu>
+			</Menubar.Root>
+		);
+
+		it("keeps a menu with a controlled open of true at mount open", async () => {
+			const [open, setOpen] = createSignal(true);
+			const calls: boolean[] = [];
+
+			const { getByText } = render(() =>
+				controlledUI(open, (isOpen) => {
+					calls.push(isOpen);
+					setOpen(isOpen);
+				}),
+			);
+			await flush();
+
+			expect(calls).toEqual([]);
+			expect(open()).toBe(true);
+			expect(getByText("One")).toHaveAttribute("aria-expanded", "true");
+		});
+
+		it("reports a controlled-open menu closed when the menubar moves to another menu", async () => {
+			const [open, setOpen] = createSignal(false);
+			const calls: boolean[] = [];
+
+			const { getByText } = render(() =>
+				controlledUI(open, (isOpen) => {
+					calls.push(isOpen);
+					setOpen(isOpen);
+				}),
+			);
+			await flush();
+
+			setOpen(true);
+			await flush();
+
+			expect(getByText("One")).toHaveAttribute("aria-expanded", "true");
+			expect(calls).toEqual([]);
+
+			fireEvent.keyDown(getByText("One"), { key: "ArrowRight" });
+			await flush();
+
+			expect(calls).toEqual([false]);
+			expect(open()).toBe(false);
+			expect(getByText("One")).toHaveAttribute("aria-expanded", "false");
 		});
 
 		// Guards the open state staying writable by user interaction: the menubar

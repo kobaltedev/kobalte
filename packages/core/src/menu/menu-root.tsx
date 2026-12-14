@@ -111,8 +111,17 @@ export function MenuRoot(props: MenuRootProps) {
 	);
 
 	// The open state last reported through `onOpenChange`, so a menubar-driven
-	// change is reported once and a user-driven one is not reported twice.
-	let reportedOpen = untrack(() => mergedProps.open ?? menubarOpen());
+	// change to an uncontrolled menu is reported once and a user-driven one is
+	// not reported twice.
+	let reportedOpen = untrack(menubarOpen);
+
+	// What the menubar wants for a controlled menu: closed when it selects
+	// another menu or none, open when it selects this one with `autoFocusMenu`
+	// on, and no opinion when it selects this one without `autoFocusMenu`.
+	const menubarWantsOpen = (): boolean | undefined => {
+		if (optionalMenubarContext!.value() !== mergedProps.value) return false;
+		return optionalMenubarContext!.autoFocusMenu() ? true : undefined;
+	};
 
 	const disclosureState = createDisclosureState({
 		open: () =>
@@ -134,12 +143,27 @@ export function MenuRoot(props: MenuRootProps) {
 	if (inMenubar) {
 		// Report a menubar-driven open change, as opening or closing the menu
 		// from an effect used to.
+		let mounted = false;
 		createEffect(
-			() => menubarOpen(),
-			(isOpen) => {
-				if (isOpen === reportedOpen) return;
+			() => ({ isOpen: menubarOpen(), wantsOpen: menubarWantsOpen() }),
+			({ isOpen, wantsOpen }) => {
+				const controlledOpen = untrack(() => mergedProps.open);
+				const isMount = !mounted;
+				mounted = true;
+
+				if (controlledOpen === undefined) {
+					if (isOpen === reportedOpen) return;
+					reportedOpen = isOpen;
+					mergedProps.onOpenChange?.(isOpen);
+					return;
+				}
+
+				// A controlled menu follows `open`, so compare what the menubar wants
+				// with it. Skip the mount run: a controlled `open` of true selects
+				// the menu below, so the menubar has not caught up yet.
 				reportedOpen = isOpen;
-				mergedProps.onOpenChange?.(isOpen);
+				if (isMount || wantsOpen === undefined) return;
+				if (wantsOpen !== controlledOpen) mergedProps.onOpenChange?.(wantsOpen);
 			},
 		);
 
