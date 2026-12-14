@@ -41,6 +41,7 @@
 		"@commitlint/cli": "21.3.0",
 		"@commitlint/config-conventional": "21.3.0",
 		"@commitlint/cz-commitlint": "21.3.0",
+		"@internationalized/date": "3.12.4",
 		"@solidjs/signals": "catalog:",
 		"@solidjs/testing-library": "catalog:",
 		"@solidjs/vite-plugin": "3.0.1",

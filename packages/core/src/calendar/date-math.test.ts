@@ -1,5 +1,6 @@
 import {
 	addDays,
+	addDuration,
 	addMonths,
 	addYears,
 	compareDates,
@@ -55,6 +56,18 @@ describe("date-math", () => {
 			expect(result.getHours()).toBe(10);
 			expect(result.getMinutes()).toBe(30);
 			expect(result.getSeconds()).toBe(45);
+		});
+	});
+
+	describe("addDuration", () => {
+		it("clamps the day once for years and months together (Feb 29 + 1 year 1 month -> Mar 29)", () => {
+			const result = addDuration(new Date(2024, 1, 29), {
+				years: 1,
+				months: 1,
+			});
+			expect(result.getFullYear()).toBe(2025);
+			expect(result.getMonth()).toBe(2);
+			expect(result.getDate()).toBe(29);
 		});
 	});
 
