@@ -40,4 +40,24 @@ describe("Tabs (SSR)", () => {
 			]),
 		);
 	});
+
+	for (const mode of ["defaultValue", "value"] as const) {
+		it(`renders the tab and panel selected by ${mode}`, () => {
+			const html = renderToString(() => (
+				<Tabs.Root {...{ [mode]: "two" }}>
+					<Tabs.List>
+						<Tabs.Trigger value="one">One</Tabs.Trigger>
+						<Tabs.Trigger value="two">Two</Tabs.Trigger>
+					</Tabs.List>
+					<Tabs.Content value="one">Body 1</Tabs.Content>
+					<Tabs.Content value="two">Body 2</Tabs.Content>
+				</Tabs.Root>
+			));
+
+			expect(attr(html, "aria-selected")).toEqual(["false", "true"]);
+			expect(attr(html, "role")).toContain("tabpanel");
+			expect(html).toContain("Body 2");
+			expect(html).not.toContain("Body 1");
+		});
+	}
 });

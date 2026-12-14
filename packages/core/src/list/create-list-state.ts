@@ -7,7 +7,7 @@
  */
 
 import { access } from "@solid-primitives/utils";
-import { type Accessor, createSignal } from "solid-js";
+import { type Accessor, createMemo, createSignal } from "solid-js";
 
 import {
 	type Collection,
@@ -27,6 +27,22 @@ export interface CreateListStateProps
 		CreateMultipleSelectionStateProps {
 	/** Filter function to generate a filtered list of nodes. */
 	filter?: (nodes: Iterable<CollectionNode>) => Iterable<CollectionNode>;
+
+	/**
+	 * A key for the focused key to follow, derived by the caller (e.g. the
+	 * selected key). The focused key takes `key` when it has none, and each
+	 * time this returns a new object whose `follow` is true. `setFocusedKey`
+	 * still wins until the next new object.
+	 */
+	focusTarget?: Accessor<FocusTarget | undefined>;
+}
+
+export interface FocusTarget {
+	/** The key to focus. */
+	key: string | undefined;
+
+	/** Whether the focused key moves to `key` now, not only when it has none. */
+	follow: boolean;
 }
 
 export interface ListState {
@@ -65,12 +81,23 @@ export function createListState(props: CreateListStateProps): ListState {
 	// sticks (the key does not come back with its item) because each
 	// recomputation starts from the current value, including one set through
 	// `setFocusedKey`.
-	const [focusedKey, setFocusedKey] = createSignal<string | undefined>(
+	//
+	// With a `focusTarget`, the same computation applies it. The signal keeps
+	// the last target it applied next to the key, so a new target is told
+	// apart from a collection change without any outside state.
+	const [focus, setFocus] = createSignal<FocusState>(
 		(prev) => {
 			const items = collection();
-			return prev != null && items.getItem(prev) ? prev : undefined;
+			const target = props.focusTarget?.();
+			const kept =
+				prev?.key != null && items.getItem(prev.key) ? prev.key : undefined;
+			const moved = target != null && target !== prev?.target && target.follow;
+			return { key: moved || kept == null ? target?.key : kept, target };
 		},
+		{ equals: (a, b) => a.key === b.key && a.target === b.target },
 	);
+
+	const focusedKey = createMemo(() => focus().key);
 
 	// Injected so the selection state owns no focused key signal of its own;
 	// this derived one is the single source of truth.
@@ -78,7 +105,7 @@ export function createListState(props: CreateListStateProps): ListState {
 		focusedKey: [
 			focusedKey,
 			(key?: string) => {
-				setFocusedKey(key);
+				setFocus((prev) => ({ key, target: prev.target }));
 			},
 		],
 	});
@@ -89,4 +116,9 @@ export function createListState(props: CreateListStateProps): ListState {
 		collection,
 		selectionManager: () => selectionManager,
 	};
+}
+
+interface FocusState {
+	key: string | undefined;
+	target: FocusTarget | undefined;
 }

@@ -11,6 +11,7 @@ import type { Orientation } from "@kobalte/utils";
 import type { ValidComponent } from "@solidjs/web";
 import {
 	createEffect,
+	createMemo,
 	createSignal,
 	createUniqueId,
 	merge,
@@ -18,7 +19,11 @@ import {
 	untrack,
 } from "solid-js";
 
-import { createSingleSelectListState } from "../list/index.ts";
+import {
+	createSingleSelectListState,
+	type FocusTarget,
+	type SingleSelectListState,
+} from "../list/index.ts";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -99,11 +104,119 @@ export function TabsRoot<T extends ValidComponent = "div">(
 		onItemsChange: setItems,
 	});
 
-	const listState = createSingleSelectListState({
-		selectedKey: () => mergedProps.value,
-		defaultSelectedKey: () => mergedProps.defaultValue,
-		onSelectionChange: (key) => mergedProps.onChange?.(String(key)),
+	const isControlled = () => mergedProps.value !== undefined;
+
+	// The requested key: the controlled value, or the uncontrolled selection.
+	// A new object per selection, so selecting the key it already holds (e.g.
+	// a `defaultValue` whose tab was replaced by the fallback and came back)
+	// still counts as a change.
+	const [request, setRequest] = createSignal<{ key: string | undefined }>(
+		() => ({
+			key: mergedProps.value ?? untrack(() => mergedProps.defaultValue),
+		}),
+	);
+
+	// The selected key and the key the tabs resolve to, derived in one place
+	// so no effect has to write a fallback into the selection. The history it
+	// needs (which request the held key answered) is carried in the previous
+	// value, not in outside variables.
+	const selection = createMemo<SelectionState>(
+		(prev) => {
+			const current = request();
+			const list = items();
+			const has = (key: string | undefined) =>
+				key != null && list.some((item) => item.key === key);
+			const fallback = getFirstEnabledKey(list);
+
+			// Controlled: the value is shown as is, so a value that matches no
+			// tab shows no tab selected (the parent is told about the fallback,
+			// see below). With no tab registered yet (e.g. on the server) the
+			// value is kept, so its content still renders.
+			if (isControlled()) {
+				return {
+					request: current,
+					key: current.key,
+					resolved: has(current.key) ? current.key : (fallback ?? current.key),
+				};
+			}
+
+			// Uncontrolled: the fallback holds like a selection would. A tab
+			// inserted before it does not take the selection, and the requested
+			// tab coming back does not take it back until it is selected again.
+			// `prev.request` is the request seen when the output last changed
+			// (see `equals`), so a request that left the output as it was still
+			// counts as new on a later run. Either way the requested tab is the
+			// newest request, so it is the one to select once it exists.
+			const changed = current !== prev?.request;
+			let key: string | undefined;
+			if (has(current.key) && (changed || !has(prev?.key))) {
+				key = current.key;
+			} else if (has(prev?.key)) {
+				key = prev!.key;
+			} else {
+				key = fallback ?? current.key;
+			}
+
+			return { request: current, key, resolved: key };
+		},
+		{
+			// A new request that leaves both keys as they were changes nothing
+			// downstream. In particular, a controlling parent writing the
+			// reported fallback back into `value` does not re-run the readers.
+			equals: (a, b) => a.key === b.key && a.resolved === b.resolved,
+		},
+	);
+
+	const selectedKey = createMemo(() => selection().key);
+	const resolvedKey = createMemo(() => selection().resolved);
+
+	// The focused key starts on the resolved tab and moves with it while the
+	// tablist does not have focus. A new object only when the key changes.
+	const focusTarget = createMemo<FocusTarget>((prev) => {
+		const key = resolvedKey();
+		if (prev && prev.key === key) {
+			return prev;
+		}
+		return {
+			key,
+			follow: !prev || !untrack(() => listState.selectionManager().isFocused()),
+		};
+	});
+
+	const singleSelectState = createSingleSelectListState({
+		// `null` rather than `undefined` when no tab is selected, so the list
+		// state stays controlled and never keeps a key the parent did not take.
+		selectedKey: () => (selectedKey() ?? null) as string | undefined,
+		onSelectionChange: (key) => {
+			if (!isControlled()) {
+				setRequest({ key });
+			}
+			mergedProps.onChange?.(String(key));
+		},
 		dataSource: items,
+		focusTarget,
+	});
+
+	const listState: SingleSelectListState = {
+		...singleSelectState,
+		selectedKey,
+	};
+
+	// The fallback to report: a new object whenever the resolved key differs
+	// from the requested one after either changed. When they agree again (a
+	// controlling parent wrote the fallback back) the previous report is
+	// kept, so the write-back does not run the effect again.
+	const fallbackReport = createMemo<{ key: string } | undefined>((prev) => {
+		const key = resolvedKey();
+		return key != null && key !== request().key ? { key } : prev;
+	});
+
+	// Tell the parent about an auto-selected tab. Nothing reactive is written
+	// here: the selection already resolved to it.
+	createEffect(fallbackReport, (report) => {
+		if (report) {
+			untrack(() => mergedProps.onChange?.(report.key));
+		}
 	});
 
 	// The trigger element of the selected tab, derived from the registered
@@ -111,68 +224,9 @@ export function TabsRoot<T extends ValidComponent = "div">(
 	// trigger (e.g. while the triggers register).
 	const [selectedTab, setSelectedTab] = createSignal<HTMLElement | undefined>(
 		(prev) => {
-			const selectedKey = listState.selectedKey();
-			const item = items().find((item) => item.key === selectedKey);
+			const key = selectedKey();
+			const item = items().find((item) => item.key === key);
 			return (item?.ref() as HTMLElement | undefined) ?? prev;
-		},
-	);
-
-	let lastSelectedKey = untrack(() => listState.selectedKey());
-
-	createEffect(
-		() => ({
-			selectionManager: listState.selectionManager(),
-			collection: listState.collection(),
-			currentSelectedKey: listState.selectedKey(),
-		}),
-		({ selectionManager, collection, currentSelectedKey }) => {
-			let selectedKey = currentSelectedKey;
-
-			// Ensure a tab is always selected (in case no selected key was specified or if selected item was deleted from collection)
-			if (
-				untrack(() => selectionManager.isEmpty()) ||
-				selectedKey == null ||
-				!collection.getItem(selectedKey)
-			) {
-				selectedKey = collection.getFirstKey();
-
-				let selectedItem =
-					selectedKey != null ? collection.getItem(selectedKey) : undefined;
-
-				// loop over tabs until we find one that isn't disabled and select that
-				while (
-					selectedItem?.disabled &&
-					selectedItem.key !== collection.getLastKey()
-				) {
-					selectedKey = collection.getKeyAfter(selectedItem.key);
-					selectedItem =
-						selectedKey != null ? collection.getItem(selectedKey) : undefined;
-				}
-
-				// if this check is true, then every item is disabled, it makes more sense to default to the first key than the last
-				if (selectedItem?.disabled && selectedKey === collection.getLastKey()) {
-					selectedKey = collection.getFirstKey();
-				}
-
-				// directly set selection because replace/toggle selection won't consider disabled keys
-				if (selectedKey != null) {
-					untrack(() =>
-						selectionManager.setSelectedKeys([selectedKey] as Iterable<string>),
-					);
-				}
-			}
-
-			// If there isn't a focused key yet or the tabs doesn't have focus and the selected key changes,
-			// change focused key to the selected key if it exists.
-			if (
-				untrack(() => selectionManager.focusedKey()) == null ||
-				(!untrack(() => selectionManager.isFocused()) &&
-					selectedKey !== lastSelectedKey)
-			) {
-				untrack(() => selectionManager.setFocusedKey(selectedKey));
-			}
-
-			lastSelectedKey = selectedKey;
 		},
 	);
 
@@ -215,4 +269,25 @@ export function TabsRoot<T extends ValidComponent = "div">(
 			</TabsContext>
 		</DomCollectionProvider>
 	);
+}
+
+interface SelectionState {
+	/** The request this state was derived from. */
+	request: { key: string | undefined };
+
+	/** The selected key. */
+	key: string | undefined;
+
+	/** The selected key, or the fallback a controlled value resolves to. */
+	resolved: string | undefined;
+}
+
+/**
+ * The key of the first enabled tab, or of the first tab when every tab is
+ * disabled.
+ */
+function getFirstEnabledKey(
+	items: CollectionItemWithRef[],
+): string | undefined {
+	return (items.find((item) => !item.disabled) ?? items[0])?.key;
 }

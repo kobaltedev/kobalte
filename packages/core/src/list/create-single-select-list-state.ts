@@ -26,6 +26,9 @@ export interface CreateSingleSelectListStateProps
 		Omit<SingleSelection, "disallowEmptySelection"> {
 	/** Filter function to generate a filtered list of nodes. */
 	filter?: (nodes: Iterable<CollectionNode>) => Iterable<CollectionNode>;
+
+	/** A key for the focused key to follow, see `CreateListStateProps`. */
+	focusTarget?: CreateListStateProps["focusTarget"];
 }
 
 export interface SingleSelectListState extends ListState {
