@@ -197,7 +197,7 @@ describe("ToggleGroup", () => {
 		const nextSelectedItem = toggles[1];
 		expect(nextSelectedItem).toHaveAttribute("tabindex", "0");
 
-		fireEvent.keyDown(selectedItem, {
+		fireEvent.keyDown(nextSelectedItem, {
 			key: "ArrowUp",
 			code: 38,
 			charCode: 38,
@@ -423,6 +423,29 @@ describe("ToggleGroup", () => {
 			await user.click(toggles[1]);
 
 			expect(onValueChangeSpy).not.toBeCalled();
+		},
+	);
+
+	it.each([
+		["a selected value", "day"],
+		["no selection", undefined],
+	])(
+		"focusing an item from outside the group keeps focus on that item (%s)",
+		async (_, value) => {
+			const { getByRole } = render(() => (
+				<ToggleGroup.Root aria-label="Precision" value={value}>
+					<ToggleGroup.Item value="day">Day</ToggleGroup.Item>
+					<ToggleGroup.Item value="month">Month</ToggleGroup.Item>
+					<ToggleGroup.Item value="year">Year</ToggleGroup.Item>
+				</ToggleGroup.Root>
+			));
+
+			const year = getByRole("button", { name: "Year" });
+
+			year.focus();
+			flush();
+
+			expect(document.activeElement).toBe(year);
 		},
 	);
 });
