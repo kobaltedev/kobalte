@@ -1,3 +1,4 @@
+import { captureReactivityDiagnostics } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
 import { createSignal, flush } from "solid-js";
 import { afterEach, vi } from "vitest";
@@ -330,5 +331,141 @@ describe("DateField", () => {
 		expect(month).toHaveAttribute("data-placeholder");
 		expect(day).toHaveAttribute("data-placeholder");
 		expect(year).toHaveAttribute("data-placeholder");
+	});
+
+	describe("derived state (no effect relays)", () => {
+		it("updates the segment aria-label and the input aria-describedby in the same flush", () => {
+			const diagnostics = captureReactivityDiagnostics();
+
+			try {
+				const [label, setLabel] = createSignal("a");
+				const [describedBy, setDescribedBy] = createSignal("x");
+				const [validationState, setValidationState] = createSignal<
+					"valid" | "invalid"
+				>("invalid");
+
+				const { getAllByRole, getByRole } = render(() => (
+					<DateField.Root
+						defaultValue={new Date(2024, 0, 15)}
+						validationState={validationState()}
+					>
+						<DateField.Label>Date</DateField.Label>
+						<DateField.Input
+							aria-label={label()}
+							aria-describedby={describedBy()}
+						>
+							{(segment) => <DateField.Segment segment={segment()} />}
+						</DateField.Input>
+						<DateField.Description>Description</DateField.Description>
+						<DateField.ErrorMessage>Error</DateField.ErrorMessage>
+					</DateField.Root>
+				));
+				flush();
+
+				const input = getByRole("presentation");
+				expect(getAllByRole("spinbutton")[0]).toHaveAttribute(
+					"aria-label",
+					"month, a",
+				);
+				expect(input.getAttribute("aria-describedby")).toMatch(
+					/^x .*-error-message$/,
+				);
+
+				setLabel("b");
+				setDescribedBy("y");
+				setValidationState("valid");
+				flush();
+
+				expect(getAllByRole("spinbutton")[0]).toHaveAttribute(
+					"aria-label",
+					"month, b",
+				);
+				expect(input.getAttribute("aria-describedby")).toMatch(
+					/^y .*-description$/,
+				);
+				expect(diagnostics.messages()).toEqual([]);
+			} finally {
+				diagnostics.stop();
+			}
+		});
+
+		it("marks the segments valid and resets them in the same flush as a controlled value change", () => {
+			const diagnostics = captureReactivityDiagnostics();
+
+			try {
+				const [value, setValue] = createSignal<Date | undefined>();
+				const [granularity, setGranularity] = createSignal<"day" | "minute">(
+					"day",
+				);
+
+				const { getAllByRole } = render(() => (
+					<DateFieldExample
+						value={value()}
+						onChange={setValue}
+						granularity={granularity()}
+					/>
+				));
+				flush();
+
+				const texts = () =>
+					getAllByRole("spinbutton").map((segment) => segment.textContent);
+				const placeholders = () =>
+					getAllByRole("spinbutton").filter((segment) =>
+						segment.hasAttribute("data-placeholder"),
+					).length;
+
+				expect(placeholders()).toBe(3);
+
+				setValue(new Date(2024, 0, 15));
+				flush();
+				expect(texts()).toEqual(["1", "15", "2024"]);
+				expect(placeholders()).toBe(0);
+
+				setGranularity("minute");
+				flush();
+				expect(getAllByRole("spinbutton")).toHaveLength(6);
+				expect(placeholders()).toBe(0);
+
+				setValue(undefined);
+				flush();
+				expect(placeholders()).toBe(6);
+
+				expect(diagnostics.messages()).toEqual([]);
+			} finally {
+				diagnostics.stop();
+			}
+		});
+
+		it("keeps aria-valuetext in step with the value", () => {
+			const diagnostics = captureReactivityDiagnostics();
+
+			try {
+				const [value, setValue] = createSignal<Date | undefined>(
+					new Date(2024, 0, 15),
+				);
+
+				const { getAllByRole } = render(() => (
+					<DateFieldExample value={value()} onChange={setValue} />
+				));
+				flush();
+
+				const [month, day] = getAllByRole("spinbutton");
+				expect(month).toHaveAttribute("aria-valuetext", "1 – January");
+				expect(day).toHaveAttribute("aria-valuetext", "15");
+
+				setValue(new Date(2024, 1, 22));
+				flush();
+				expect(month).toHaveAttribute("aria-valuetext", "2 – February");
+				expect(day).toHaveAttribute("aria-valuetext", "22");
+
+				setValue(new Date(2024, 2, 22));
+				flush();
+				expect(month).toHaveAttribute("aria-valuetext", "3 – March");
+
+				expect(diagnostics.messages()).toEqual([]);
+			} finally {
+				diagnostics.stop();
+			}
+		});
 	});
 });

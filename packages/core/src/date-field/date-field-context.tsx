@@ -24,7 +24,6 @@ export interface DateFieldContextValue {
 	inputRef: Accessor<HTMLElement | undefined>;
 	setInputRef: (el: HTMLElement) => void;
 	valueDescriptionId: Accessor<string | undefined>;
-	registerValueDescriptionId: (id: string) => () => void;
 	generateId: (part: string) => string;
 
 	increment(type: SegmentType): void;
@@ -38,9 +37,14 @@ export interface DateFieldContextValue {
 	fieldAriaLabel: Accessor<string | undefined>;
 	fieldAriaLabelledBy: Accessor<string | undefined>;
 	fieldAriaDescribedBy: Accessor<string | undefined>;
-	setFieldAriaLabel: (s: string | undefined) => void;
-	setFieldAriaLabelledBy: (s: string | undefined) => void;
-	setFieldAriaDescribedBy: (s: string | undefined) => void;
+	registerFieldAria: (source: FieldAriaSource) => void;
+}
+
+/** Accessors for the field-level ARIA values, registered once by the Input. */
+export interface FieldAriaSource {
+	label: Accessor<string | undefined>;
+	labelledBy: Accessor<string | undefined>;
+	describedBy: Accessor<string | undefined>;
 }
 
 export const DateFieldContext = createContext<DateFieldContextValue>();

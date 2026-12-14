@@ -261,10 +261,17 @@ export function CalendarGridBodyCellTrigger<T extends ValidComponent = "div">(
 	// clicking a cell other than the currently-focused one briefly leaves
 	// `focusedDate` pointing at the old cell while native focus has already
 	// moved, causing its highlight to flash before `onClick` catches up.
+	//
+	// Focus that the effect below moves here is skipped: this cell is already the
+	// focused date, so reporting it would only echo the date back. When that date
+	// was constrained to min/max, the echo would call onFocusChange from inside the
+	// effect (EFFECT_RELAY_TEAR) without any user action.
+	let isFocusingFromEffect = false;
+
 	const onFocus: JSX.EventHandlerUnion<HTMLElement, FocusEvent> = (e) => {
 		callHandler(e, p.onFocus);
 
-		if (e.target === untrack(ref)) {
+		if (!isFocusingFromEffect && e.target === untrack(ref)) {
 			rootContext.focusCell(context.date());
 		}
 	};
@@ -279,7 +286,12 @@ export function CalendarGridBodyCellTrigger<T extends ValidComponent = "div">(
 				// cell state in this (already untracked) effect callback. Run the
 				// focus action untracked so those one-shot handler reads don't warn
 				// under Solid 2's strict-read diagnostics.
-				untrack(() => el?.focus({ preventScroll: true }));
+				isFocusingFromEffect = true;
+				try {
+					untrack(() => el?.focus({ preventScroll: true }));
+				} finally {
+					isFocusingFromEffect = false;
+				}
 			}
 		},
 	);

@@ -1,8 +1,10 @@
 import { createFocusGroup, type FocusGroup } from "@solid-primitives/focus";
 import { type Accessor, createSignal } from "solid-js";
-import { createRegisterId } from "../primitives/index.ts";
 import type { DateFieldState } from "./create-date-field-state.ts";
-import type { DateFieldContextValue } from "./date-field-context.tsx";
+import type {
+	DateFieldContextValue,
+	FieldAriaSource,
+} from "./date-field-context.tsx";
 
 export interface CreateDateFieldContextValueOptions {
 	/**
@@ -28,12 +30,25 @@ export function createDateFieldContextValue(
 	options: CreateDateFieldContextValueOptions,
 ): DateFieldContextValue {
 	const [inputRef, setInputRef] = createSignal<HTMLElement>();
-	const [valueDescriptionId, setValueDescriptionId] = createSignal<string>();
+	// The hidden value description is rendered while there is a value, so its id is derived
+	// from the value rather than registered by an effect one flush after the value changes.
+	const valueDescriptionDefaultId = options.generateId("value-description");
+	const valueDescriptionId = () =>
+		state.value() !== undefined ? valueDescriptionDefaultId : undefined;
 
-	const [fieldAriaLabel, setFieldAriaLabel] = createSignal<string>();
-	const [fieldAriaLabelledBy, setFieldAriaLabelledBy] = createSignal<string>();
-	const [fieldAriaDescribedBy, setFieldAriaDescribedBy] =
-		createSignal<string>();
+	// The Input registers accessors for its field-level ARIA values once, and the segments
+	// read through them, so a prop change reaches the segments in the same flush. Copying
+	// the values into signals from an effect left every reader one flush behind.
+	const [fieldAriaSource, setFieldAriaSource] = createSignal<
+		FieldAriaSource | undefined
+	>(undefined, { ownedWrite: true });
+
+	const fieldAriaLabel = () => fieldAriaSource()?.label();
+	const fieldAriaLabelledBy = () => fieldAriaSource()?.labelledBy();
+	const fieldAriaDescribedBy = () => fieldAriaSource()?.describedBy();
+	const registerFieldAria = (source: FieldAriaSource) => {
+		setFieldAriaSource(() => source);
+	};
 
 	// Segment navigation is driven manually (see `date-field-segment.tsx`), so
 	// disable `createFocusGroup`'s automatic arrow-key/Home/End/Tab handling.
@@ -56,13 +71,10 @@ export function createDateFieldContextValue(
 		inputRef,
 		setInputRef,
 		valueDescriptionId,
-		registerValueDescriptionId: createRegisterId(setValueDescriptionId),
 		generateId: options.generateId,
 		fieldAriaLabel,
 		fieldAriaLabelledBy,
 		fieldAriaDescribedBy,
-		setFieldAriaLabel,
-		setFieldAriaLabelledBy,
-		setFieldAriaDescribedBy,
+		registerFieldAria,
 	};
 }

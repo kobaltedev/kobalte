@@ -477,49 +477,28 @@ export function DateFieldSegment<T extends ValidComponent = "div">(
 		context.setSegment(mergedProps.segment.type, mergedProps.segment.maxValue);
 	};
 
-	const [textValue, setTextValue] = createSignal(
-		untrack(() =>
-			mergedProps.segment.isPlaceholder ? "" : mergedProps.segment.text,
-		),
-	);
+	// Derived from the segment, as React Aria's `useDateSegment` does: the month spells out
+	// its name next to its number, the hour uses the hour formatter, and every other segment
+	// reads its own text. Holding this in a signal written from an effect left it one flush
+	// behind, let the month string grow on each change and froze the other segments.
+	const textValue = createMemo(() => {
+		const isPlaceholder = mergedProps.segment.isPlaceholder;
+		const text = isPlaceholder ? "" : mergedProps.segment.text;
+		const resolvedDateValue = context.dateValue();
 
-	createEffect(
-		() => {
-			const resolvedDateValue = context.dateValue();
-			const type = mergedProps.segment.type;
-			const isPlaceholder = mergedProps.segment.isPlaceholder;
-			const text = mergedProps.segment.text;
-
-			if (resolvedDateValue && type === "month" && !isPlaceholder) {
-				return {
-					kind: "month",
-					value: monthDateFormatter().format(resolvedDateValue),
-				} as const;
+		if (resolvedDateValue && !isPlaceholder) {
+			if (mergedProps.segment.type === "month") {
+				const month = monthDateFormatter().format(resolvedDateValue);
+				return month !== text ? `${text} – ${month}` : month;
 			}
 
-			if (resolvedDateValue && type === "hour" && !isPlaceholder) {
-				return {
-					kind: "hour",
-					value: hourDateFormatter().format(resolvedDateValue),
-				} as const;
+			if (mergedProps.segment.type === "hour") {
+				return hourDateFormatter().format(resolvedDateValue);
 			}
+		}
 
-			if (resolvedDateValue) {
-				return { kind: "none" } as const;
-			}
-
-			return { kind: "fallback", value: isPlaceholder ? "" : text } as const;
-		},
-		(result) => {
-			if (result.kind === "month") {
-				setTextValue((prev) =>
-					result.value !== prev ? `${prev} – ${result.value}` : result.value,
-				);
-			} else if (result.kind === "hour" || result.kind === "fallback") {
-				setTextValue(result.value);
-			}
-		},
-	);
+		return text;
+	});
 
 	createEffect(
 		() => context.focusManager(),

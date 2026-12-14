@@ -289,30 +289,94 @@ export function createCalendarState(
 		);
 	});
 
-	const [focusedDate, setFocusedDate] = createControllableSignal({
-		value: focusedDateFromProps,
-		defaultValue: defaultFocusedDate,
-		onChange: (value) => props.onFocusChange?.(value!),
-	});
+	// The focused date. Controlled, it is the owner's `focusedValue` constrained to min/max.
+	// Uncontrolled, it is a writable derived signal: focus moves write it, and a change of
+	// min/max re-constrains the latest write. The constrained date is what gets stored, so it
+	// stays put when the bounds loosen again, and it settles in the same flush as min/max (an
+	// effect that wrote the constrained date back left one frame focused on a date the grid
+	// can't show). `ownedWrite: true` allows the writes from within the owning scope.
+	const [focusedDate, writeFocusedDate] = createSignal<DateValue>(
+		(prev) => {
+			const controlled = focusedDateFromProps();
 
-	// These signals are mutated imperatively from the public state API
-	// (`focusCell`/`focusNextDay`/etc.) rather than purely reactive derivation,
-	// so they need `ownedWrite: true` to allow writes from within the owning
-	// scope (matching `@solid-primitives/controlled-signal`'s own internal use
-	// of this option for the same reason).
-	const [startDate, setStartDate] = createSignal(
-		untrack(() =>
-			alignDate(
-				focusedDate()!,
-				selectionAlignment(),
-				visibleDuration(),
-				locale(),
-				min(),
-				max(),
-			),
-		),
+			if (controlled !== undefined) {
+				return controlled;
+			}
+
+			return constrainValue(prev ?? untrack(defaultFocusedDate), min(), max());
+		},
 		{ ownedWrite: true },
 	);
+
+	// The focused date before constraining: the owner's value when controlled.
+	const rawFocusedDate = () => props.focusedValue ?? focusedDate();
+
+	const setFocusedDate = (next: DateValue) => {
+		untrack(() => {
+			if (Object.is(next, rawFocusedDate())) {
+				return;
+			}
+
+			if (props.focusedValue === undefined) {
+				writeFocusedDate(next);
+			}
+
+			props.onFocusChange?.(next);
+		});
+	};
+
+	// The first visible date. The page/row/section navigation writes it directly, and it is
+	// re-derived from the latest write whenever the focused date, min/max, the visible
+	// duration or the locale change, so the visible range always contains the focused date
+	// in the same flush as the focus move. This replaces an effect that read startDate and
+	// focusedDate and wrote the adjusted values back one flush late.
+	// `ownedWrite: true` allows the writes from within the owning scope (matching
+	// `@solid-primitives/controlled-signal`'s own internal use of this option).
+	const [writtenStartDate, setStartDate] = createSignal<DateValue>(
+		(prev) => {
+			const focused = focusedDate();
+			const duration = visibleDuration();
+			const resolvedLocale = locale();
+			const resolvedMin = min();
+			const resolvedMax = max();
+
+			return getAdjustedDateFn(
+				duration,
+				resolvedLocale,
+				resolvedMin,
+				resolvedMax,
+			)({
+				startDate:
+					prev ??
+					alignDate(
+						focused,
+						untrack(selectionAlignment),
+						duration,
+						resolvedLocale,
+						resolvedMin,
+						resolvedMax,
+					),
+				focusedDate: focused,
+			}).startDate;
+		},
+		{ ownedWrite: true },
+	);
+
+	// The navigation writes above happen before (or without) a focused-date change: a
+	// controlled owner may keep or reject the date that onFocusChange reported, in which case
+	// `writtenStartDate` is not re-derived. Adjust the latest write against the current focused
+	// date here as well, so the visible range always contains it (as the old adjust effect did).
+	const startDate = createMemo(() => {
+		return getAdjustedDateFn(
+			visibleDuration(),
+			locale(),
+			min(),
+			max(),
+		)({
+			startDate: writtenStartDate(),
+			focusedDate: focusedDate(),
+		}).startDate;
+	});
 
 	const endDate = createMemo(() => {
 		return getEndDate(startDate(), visibleDuration());
@@ -532,7 +596,16 @@ export function createCalendarState(
 
 	const focusCell = (date: DateValue) => {
 		untrack(() => {
-			setFocusedDate(constrainValue(date, min(), max()));
+			const constrained = constrainValue(date, min(), max());
+
+			// A cell that receives DOM focus because it became the focused date reports its
+			// own date back (see the cell trigger's onFocus). Skip that echo: it is the same
+			// instant in a new Date object, and writing it would notify onFocusChange and
+			// re-run every focus reader for no change. Compare with the unconstrained date so
+			// that focusing a cell shown in place of an out-of-range date commits it.
+			if (constrained.getTime() !== rawFocusedDate().getTime()) {
+				setFocusedDate(constrained);
+			}
 
 			if (!isFocused()) {
 				setIsFocused(true);
@@ -691,26 +764,6 @@ export function createCalendarState(
 			addDuration(weekStart, { days: i }),
 		);
 	};
-
-	createEffect(
-		() => {
-			const adjust = getAdjustedDateFn(
-				visibleDuration(),
-				locale(),
-				min(),
-				max(),
-			);
-
-			return adjust({
-				startDate: startDate(),
-				focusedDate: focusedDate()!,
-			});
-		},
-		(adjustment) => {
-			setStartDate(adjustment.startDate);
-			setFocusedDate(adjustment.focusedDate);
-		},
-	);
 
 	// Announce when the visible date range changes only when pressing the Previous or Next triggers.
 	createEffect(

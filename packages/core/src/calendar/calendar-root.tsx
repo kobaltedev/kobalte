@@ -250,6 +250,7 @@ export function CalendarRoot<T extends ValidComponent = "div">(
 
 	const context: CalendarContextValue = {
 		dataset,
+		rootRef: ref,
 		...state,
 	};
 
