@@ -384,6 +384,11 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 						}
 						excludedElements={[context.triggerRef]}
 						bypassTopMostLayerCheck
+						_nestedLayersSetter={
+							context.parentMenuContext() == null
+								? context.setNestedLayers
+								: undefined
+						}
 						style={combineStyle(
 							{
 								"--kb-menu-content-transform-origin":

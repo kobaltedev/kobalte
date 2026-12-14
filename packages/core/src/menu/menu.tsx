@@ -116,6 +116,10 @@ export function Menu(props: MenuProps) {
 		untrack(() => others.placement!),
 	);
 	const [nestedMenus, setNestedMenus] = createSignal<HTMLElement[]>([]);
+	// Child layers registered with the root content's DismissableLayer, such as a
+	// Popover or Select portalled out of the menu. They stay among the inert
+	// targets so the modal menu doesn't hide overlays it opened itself (#766).
+	const [nestedLayers, setNestedLayers] = createSignal<Element[]>([]);
 
 	const [items, setItems] = createSignal<CollectionItemWithRef[]>([]);
 
@@ -212,7 +216,12 @@ export function Menu(props: MenuProps) {
 
 	// aria-hide everything except the content (better supported equivalent to setting aria-modal)
 	createInertOthers(
-		() => [contentRef(), ...nestedMenus()].filter(Boolean) as HTMLElement[],
+		() => {
+			const el = contentRef();
+			return el
+				? ([el, ...nestedMenus(), ...nestedLayers()] as HTMLElement[])
+				: [];
+		},
 		() =>
 			parentMenuContext == null &&
 			disclosureState.isOpen() &&
@@ -320,6 +329,7 @@ export function Menu(props: MenuProps) {
 		setPointerGraceIntent: (intent: GraceIntent | null) =>
 			(pointerGraceIntent = intent),
 		registerNestedMenu,
+		setNestedLayers,
 		registerItemToParentDomCollection: parentDomCollectionContext?.registerItem,
 		registerTriggerId: createRegisterId(setTriggerId),
 		registerContentId: createRegisterId(setContentId),
