@@ -328,4 +328,16 @@ describe("ColorSlider hidden form input (#811)", () => {
 		expect(input).toHaveAttribute("tabindex", "-1");
 		expect(input).not.toHaveAttribute("aria-valuetext");
 	});
+
+	it("moves focus to the thumb when the label is clicked", () => {
+		const { getByTestId, getByText } = render(() => (
+			<Slider channel="hue" defaultValue={parseColor("hsl(0, 100%, 50%)")} />
+		));
+		flush();
+
+		fireEvent.click(getByText("Channel"));
+		flush();
+
+		expect(document.activeElement).toBe(getByTestId("thumb"));
+	});
 });

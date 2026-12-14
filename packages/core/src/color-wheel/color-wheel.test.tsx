@@ -386,4 +386,16 @@ describe("ColorWheel hidden form input", () => {
 		const form = getByTestId("form") as HTMLFormElement;
 		expect([...new FormData(form).entries()]).toEqual([["hue", "0"]]);
 	});
+
+	it("moves focus to the thumb when the label is clicked", () => {
+		const { getByTestId, getByText } = render(() => (
+			<Wheel defaultValue={parseColor("hsl(0, 100%, 50%)")} />
+		));
+		flush();
+
+		fireEvent.click(getByText("Hue"));
+		flush();
+
+		expect(document.activeElement).toBe(getByTestId("thumb"));
+	});
 });

@@ -29,11 +29,17 @@ export function ColorWheelInput(props: ColorWheelInputProps) {
 		props,
 	);
 
-	const formControlFieldProps = omit(mergedProps, "style", "onChange");
+	const formControlFieldProps = omit(
+		mergedProps,
+		"style",
+		"onChange",
+		"onClick",
+	);
 	const others = omit(
 		mergedProps,
 		"style",
 		"onChange",
+		"onClick",
 		...FORM_CONTROL_FIELD_PROP_NAMES,
 	);
 
@@ -61,6 +67,23 @@ export function ColorWheelInput(props: ColorWheelInputProps) {
 		target.value = String(context.state.hue()) ?? "";
 	};
 
+	// A click on a `<label for>` pointing at this input (e.g. the form control
+	// label) is forwarded here by the browser. The input is `display: none` and
+	// can't take focus, so move focus to the thumb, the actual slider.
+	// Browsers don't forward the click when the input is disabled.
+	const onClick: JSX.EventHandlerUnion<HTMLInputElement, MouseEvent> = (e) => {
+		callHandler(
+			e as MouseEvent & { currentTarget: HTMLInputElement; target: Element },
+			mergedProps.onClick as
+				| JSX.EventHandlerUnion<HTMLInputElement, MouseEvent>
+				| undefined,
+		);
+
+		if (e.defaultPrevented) return;
+
+		context.thumbRef()?.focus();
+	};
+
 	return (
 		<input
 			type="range"
@@ -78,6 +101,7 @@ export function ColorWheelInput(props: ColorWheelInputProps) {
 			readonly={formControlContext.isReadOnly()}
 			style={combineStyle({ ...visuallyHiddenStyles }, mergedProps.style)}
 			onChange={onChange}
+			onClick={onClick}
 			{...formControlContext.dataset()}
 			{...others}
 		/>

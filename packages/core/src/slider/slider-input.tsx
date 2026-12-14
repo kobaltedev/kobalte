@@ -31,11 +31,17 @@ export function SliderInput(props: SliderInputProps) {
 		props,
 	);
 
-	const formControlFieldProps = omit(mergedProps, "style", "onChange");
+	const formControlFieldProps = omit(
+		mergedProps,
+		"style",
+		"onChange",
+		"onClick",
+	);
 	const others = omit(
 		mergedProps,
 		"style",
 		"onChange",
+		"onClick",
 		...FORM_CONTROL_FIELD_PROP_NAMES,
 	);
 
@@ -63,6 +69,25 @@ export function SliderInput(props: SliderInputProps) {
 		target.value = String(context.state.values()[thumb.index()]) ?? "";
 	};
 
+	// A click on a `<label for>` pointing at this input (e.g. the form control
+	// label) is forwarded here by the browser. The input is `display: none` and
+	// can't take focus, so move focus to the thumb, the actual slider.
+	// Browsers don't forward the click when the input is disabled.
+	const onClick: JSX.EventHandlerUnion<HTMLInputElement, MouseEvent> = (e) => {
+		callHandler(
+			e as MouseEvent & { currentTarget: HTMLInputElement; target: Element },
+			mergedProps.onClick as
+				| JSX.EventHandlerUnion<HTMLInputElement, MouseEvent>
+				| undefined,
+		);
+
+		if (e.defaultPrevented) return;
+
+		(
+			context.thumbs()[thumb.index()]?.ref() as HTMLElement | undefined
+		)?.focus();
+	};
+
 	return (
 		<input
 			type="range"
@@ -80,6 +105,7 @@ export function SliderInput(props: SliderInputProps) {
 			readonly={formControlContext.isReadOnly()}
 			style={combineStyle({ ...visuallyHiddenStyles }, mergedProps.style)}
 			onChange={onChange}
+			onClick={onClick}
 			{...context.dataset()}
 			{...others}
 		/>

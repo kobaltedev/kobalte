@@ -465,6 +465,26 @@ describe("Slider hidden form input (#811)", () => {
 		expect(getByTestId("thumb")).toHaveAttribute("aria-invalid", "true");
 	});
 
+	it("moves focus to the thumb when the label is clicked", () => {
+		const { getByTestId, getByText } = render(() => <FormSlider />);
+		flush();
+
+		fireEvent.click(getByText("Wand length"));
+		flush();
+
+		expect(document.activeElement).toBe(getByTestId("thumb"));
+	});
+
+	it("does not move focus to the thumb from the label when disabled", () => {
+		const { getByTestId, getByText } = render(() => <FormSlider disabled />);
+		flush();
+
+		fireEvent.click(getByText("Wand length"));
+		flush();
+
+		expect(document.activeElement).not.toBe(getByTestId("thumb"));
+	});
+
 	it("still submits the value with the form and syncs native changes", () => {
 		const { container, getByTestId } = render(() => <FormSlider />);
 		flush();
