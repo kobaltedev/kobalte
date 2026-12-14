@@ -332,7 +332,7 @@ export function createCalendarState(
 	// focusedDate and wrote the adjusted values back one flush late.
 	// `ownedWrite: true` allows the writes from within the owning scope (matching
 	// `@solid-primitives/controlled-signal`'s own internal use of this option).
-	const [startDate, setStartDate] = createSignal<DateValue>(
+	const [writtenStartDate, setStartDate] = createSignal<DateValue>(
 		(prev) => {
 			const focused = focusedDate();
 			const duration = visibleDuration();
@@ -361,6 +361,22 @@ export function createCalendarState(
 		},
 		{ ownedWrite: true },
 	);
+
+	// The navigation writes above happen before (or without) a focused-date change: a
+	// controlled owner may keep or reject the date that onFocusChange reported, in which case
+	// `writtenStartDate` is not re-derived. Adjust the latest write against the current focused
+	// date here as well, so the visible range always contains it (as the old adjust effect did).
+	const startDate = createMemo(() => {
+		return getAdjustedDateFn(
+			visibleDuration(),
+			locale(),
+			min(),
+			max(),
+		)({
+			startDate: writtenStartDate(),
+			focusedDate: focusedDate(),
+		}).startDate;
+	});
 
 	const endDate = createMemo(() => {
 		return getEndDate(startDate(), visibleDuration());

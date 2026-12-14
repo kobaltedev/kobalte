@@ -483,5 +483,86 @@ describe("Calendar", () => {
 				diagnostics.stop();
 			}
 		});
+
+		const tabStop = (container: HTMLElement) =>
+			container
+				.querySelector('[data-type="day"][tabindex="0"]')
+				?.getAttribute("data-value");
+
+		it("keeps the visible range on a controlled focusedValue the owner does not update", () => {
+			const onFocusChange = vi.fn();
+
+			const { container, getByText } = render(() => (
+				<CalendarExample
+					selectionMode="single"
+					focusedValue={new Date(2024, 0, 15)}
+					onFocusChange={onFocusChange}
+				/>
+			));
+			flush();
+
+			// Next trigger (page navigation).
+			fireEvent.click(getByText("Next"));
+			flush();
+
+			expect(onFocusChange).toHaveBeenCalled();
+			expect(heading(container)).toBe("January 2024");
+			expect(tabStop(container)).toBe("2024-01-15");
+
+			// PageDown from the grid.
+			const cell = getCell(container, "2024-01-15");
+			cell.focus();
+			flush();
+			fireEvent.keyDown(cell, { key: "PageDown" });
+			flush();
+
+			expect(heading(container)).toBe("January 2024");
+			expect(tabStop(container)).toBe("2024-01-15");
+			expect(document.activeElement).toBe(getCell(container, "2024-01-15"));
+		});
+
+		it("keeps the visible range when the owner rejects a row move into another month", () => {
+			const { container } = render(() => (
+				<CalendarExample
+					selectionMode="single"
+					focusedValue={new Date(2024, 0, 29)}
+					onFocusChange={() => {}}
+				/>
+			));
+			flush();
+
+			const cell = getCell(container, "2024-01-29");
+			cell.focus();
+			flush();
+			fireEvent.keyDown(cell, { key: "ArrowDown" });
+			flush();
+
+			expect(heading(container)).toBe("January 2024");
+			expect(tabStop(container)).toBe("2024-01-29");
+			expect(document.activeElement).toBe(getCell(container, "2024-01-29"));
+		});
+
+		it("keeps the visible range when the owner only accepts some dates", () => {
+			const [focused, setFocused] = createSignal(new Date(2024, 0, 15));
+
+			const { container, getByText } = render(() => (
+				<CalendarExample
+					selectionMode="single"
+					focusedValue={focused()}
+					onFocusChange={(date: Date) => {
+						if (date.getMonth() === 0) {
+							setFocused(date);
+						}
+					}}
+				/>
+			));
+			flush();
+
+			fireEvent.click(getByText("Next"));
+			flush();
+
+			expect(heading(container)).toBe("January 2024");
+			expect(tabStop(container)).toBe("2024-01-15");
+		});
 	});
 });
