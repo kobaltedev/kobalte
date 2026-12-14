@@ -90,14 +90,15 @@ export function FileFieldDropzone<T extends ValidComponent = "div">(
 		}
 	};
 
+	// Always clear the drag state, even if `allowDragAndDrop` or `disabled`
+	// changed mid-drag, so `data-dragging` can't get stuck.
 	const onDragLeave: JSX.EventHandlerUnion<HTMLElement, DragEvent> = (_e) => {
-		if (!context.allowDragAndDrop() || context.disabled()) {
-			return;
-		}
 		setIsDragging(false);
 	};
 
 	const onDrop: JSX.EventHandlerUnion<HTMLElement, DragEvent> = (e) => {
+		// Browsers fire `drop` instead of `dragleave`, so end the drag here too.
+		setIsDragging(false);
 		if (!context.allowDragAndDrop()) {
 			return;
 		}

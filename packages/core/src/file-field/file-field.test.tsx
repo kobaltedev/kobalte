@@ -1,6 +1,6 @@
 import { captureReactivityDiagnostics } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
-import { flush } from "solid-js";
+import { createSignal, flush } from "solid-js";
 
 import * as FileField from ".";
 
@@ -265,6 +265,65 @@ describe("FileField", () => {
 			flush();
 			expect(onFileChange).toHaveBeenCalledTimes(1);
 			expect(onFileChange.mock.calls[0][0].acceptedFiles).toEqual([file]);
+		});
+
+		it("clears data-dragging after a successful drop", () => {
+			const { dropzone } = renderAnatomy();
+			const file = new File(["a"], "a.txt", { type: "text/plain" });
+
+			fireEvent.dragOver(dropzone, { dataTransfer: filesDataTransfer([file]) });
+			flush();
+			expect(dropzone.hasAttribute("data-dragging")).toBe(true);
+
+			fireEvent.drop(dropzone, { dataTransfer: filesDataTransfer([file]) });
+			flush();
+			expect(dropzone.hasAttribute("data-dragging")).toBe(false);
+		});
+
+		it("clears data-dragging on dragleave and drop after allowDragAndDrop turns off mid-drag", () => {
+			const [allow, setAllow] = createSignal(true);
+			const diagnostics = captureReactivityDiagnostics();
+			try {
+				const result = render(() => (
+					<FileField.Root allowDragAndDrop={allow()}>
+						<FileField.Dropzone data-testid="dropzone">
+							Drop files here
+						</FileField.Dropzone>
+						<FileField.HiddenInput />
+					</FileField.Root>
+				));
+				const dropzone = result.getByTestId("dropzone");
+				const file = new File(["a"], "a.txt", { type: "text/plain" });
+
+				fireEvent.dragOver(dropzone, {
+					dataTransfer: filesDataTransfer([file]),
+				});
+				flush();
+				expect(dropzone.hasAttribute("data-dragging")).toBe(true);
+
+				setAllow(false);
+				flush();
+				fireEvent.dragLeave(dropzone);
+				flush();
+				expect(dropzone.hasAttribute("data-dragging")).toBe(false);
+
+				setAllow(true);
+				flush();
+				fireEvent.dragOver(dropzone, {
+					dataTransfer: filesDataTransfer([file]),
+				});
+				flush();
+				expect(dropzone.hasAttribute("data-dragging")).toBe(true);
+
+				setAllow(false);
+				flush();
+				fireEvent.drop(dropzone, { dataTransfer: filesDataTransfer([file]) });
+				flush();
+				expect(dropzone.hasAttribute("data-dragging")).toBe(false);
+				expect(diagnostics.messages()).toEqual([]);
+			} finally {
+				diagnostics.stop();
+			}
 		});
 
 		it("renders the documented anatomy without reactivity diagnostics", () => {
