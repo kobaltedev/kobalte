@@ -289,18 +289,41 @@ export function createCalendarState(
 		);
 	});
 
-	const [rawFocusedDate, setFocusedDate] = createControllableSignal({
-		value: focusedDateFromProps,
-		defaultValue: defaultFocusedDate,
-		onChange: (value) => props.onFocusChange?.(value!),
-	});
+	// The focused date. Controlled, it is the owner's `focusedValue` constrained to min/max.
+	// Uncontrolled, it is a writable derived signal: focus moves write it, and a change of
+	// min/max re-constrains the latest write. The constrained date is what gets stored, so it
+	// stays put when the bounds loosen again, and it settles in the same flush as min/max (an
+	// effect that wrote the constrained date back left one frame focused on a date the grid
+	// can't show). `ownedWrite: true` allows the writes from within the owning scope.
+	const [focusedDate, writeFocusedDate] = createSignal<DateValue>(
+		(prev) => {
+			const controlled = focusedDateFromProps();
 
-	// A focused date outside min/max can't be focused, so it is read constrained. Deriving it
-	// here keeps it in step with min/max in the same flush; an effect that wrote the
-	// constrained date back left one frame focused on a date the grid can't show.
-	const focusedDate = createMemo(() =>
-		constrainValue(rawFocusedDate()!, min(), max()),
+			if (controlled !== undefined) {
+				return controlled;
+			}
+
+			return constrainValue(prev ?? untrack(defaultFocusedDate), min(), max());
+		},
+		{ ownedWrite: true },
 	);
+
+	// The focused date before constraining: the owner's value when controlled.
+	const rawFocusedDate = () => props.focusedValue ?? focusedDate();
+
+	const setFocusedDate = (next: DateValue) => {
+		untrack(() => {
+			if (Object.is(next, rawFocusedDate())) {
+				return;
+			}
+
+			if (props.focusedValue === undefined) {
+				writeFocusedDate(next);
+			}
+
+			props.onFocusChange?.(next);
+		});
+	};
 
 	// The first visible date. The page/row/section navigation writes it directly, and it is
 	// re-derived from the latest write whenever the focused date, min/max, the visible
@@ -562,8 +585,9 @@ export function createCalendarState(
 			// A cell that receives DOM focus because it became the focused date reports its
 			// own date back (see the cell trigger's onFocus). Skip that echo: it is the same
 			// instant in a new Date object, and writing it would notify onFocusChange and
-			// re-run every focus reader for no change.
-			if (constrained.getTime() !== focusedDate().getTime()) {
+			// re-run every focus reader for no change. Compare with the unconstrained date so
+			// that focusing a cell shown in place of an out-of-range date commits it.
+			if (constrained.getTime() !== rawFocusedDate().getTime()) {
 				setFocusedDate(constrained);
 			}
 

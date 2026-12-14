@@ -207,6 +207,14 @@ export function CalendarGrid<T extends ValidComponent = "table">(
 	) => {
 		callHandler(e, mergedProps.onFocusOut);
 
+		// Focus moving between two cells of the grid keeps it focused. Clearing the flag
+		// here and setting it again on focusin made every keyboard move write isFocused
+		// twice from inside the cell's focus effect (EFFECT_WRITES_OWN_SOURCE).
+		const next = e.relatedTarget;
+		if (next instanceof Node && e.currentTarget.contains(next)) {
+			return;
+		}
+
 		rootContext.setIsFocused(false);
 	};
 

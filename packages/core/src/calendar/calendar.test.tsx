@@ -221,6 +221,13 @@ describe("Calendar", () => {
 
 				expect(heading(container)).toBe("February 2024");
 				expect(document.activeElement).toBe(getCell(container, "2024-02-01"));
+
+				// A second move inside the grid must not toggle isFocused off and on
+				// (focusout/focusin between two cells) from within the focus effect.
+				fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+				flush();
+
+				expect(document.activeElement).toBe(getCell(container, "2024-02-08"));
 				expect(diagnostics.messages()).toEqual([]);
 			} finally {
 				diagnostics.stop();
@@ -261,6 +268,92 @@ describe("Calendar", () => {
 			} finally {
 				diagnostics.stop();
 			}
+		});
+
+		it("keeps an uncontrolled focused date constrained after min/max loosen again", () => {
+			const onFocusChange = vi.fn();
+			const [min, setMin] = createSignal(new Date(2024, 0, 1));
+
+			const { container } = render(() => (
+				<CalendarExample
+					selectionMode="single"
+					defaultFocusedValue={new Date(2024, 0, 15)}
+					onFocusChange={onFocusChange}
+					minValue={min()}
+				/>
+			));
+			flush();
+			expect(heading(container)).toBe("January 2024");
+
+			setMin(new Date(2024, 2, 3));
+			flush();
+			expect(heading(container)).toBe("March 2024");
+			expect(getCell(container, "2024-03-03")).toHaveAttribute("tabindex", "0");
+
+			setMin(new Date(2024, 0, 1));
+			flush();
+			expect(heading(container)).toBe("March 2024");
+			expect(getCell(container, "2024-03-03")).toHaveAttribute("tabindex", "0");
+		});
+
+		it("commits a constrained focused date when its cell is focused", () => {
+			const onFocusChange = vi.fn();
+			const [min, setMin] = createSignal<Date | undefined>(undefined);
+
+			const { container } = render(() => (
+				<CalendarExample
+					selectionMode="single"
+					defaultFocusedValue={new Date(2024, 0, 15)}
+					onFocusChange={onFocusChange}
+					minValue={min()}
+				/>
+			));
+			flush();
+
+			setMin(new Date(2024, 3, 10));
+			flush();
+			expect(heading(container)).toBe("April 2024");
+
+			const cell = getCell(container, "2024-04-10");
+			fireEvent.mouseDown(cell);
+			cell.focus();
+			fireEvent.click(cell);
+			flush();
+
+			setMin(undefined);
+			flush();
+			expect(heading(container)).toBe("April 2024");
+			expect(document.activeElement).toBe(getCell(container, "2024-04-10"));
+		});
+
+		it("reports a constrained date to a controlled owner when its cell is focused", () => {
+			const [focused, setFocused] = createSignal(new Date(2024, 0, 15));
+			const onFocusChange = vi.fn((date: Date) => setFocused(date));
+			const [min, setMin] = createSignal(new Date(2024, 3, 10));
+
+			const { container } = render(() => (
+				<CalendarExample
+					selectionMode="single"
+					focusedValue={focused()}
+					onFocusChange={onFocusChange}
+					minValue={min()}
+				/>
+			));
+			flush();
+			expect(heading(container)).toBe("April 2024");
+
+			getCell(container, "2024-04-10").focus();
+			flush();
+
+			expect(onFocusChange).toHaveBeenCalledTimes(1);
+			expect(onFocusChange.mock.calls[0][0].getTime()).toBe(
+				new Date(2024, 3, 10).getTime(),
+			);
+			expect(focused().getTime()).toBe(new Date(2024, 3, 10).getTime());
+
+			setMin(new Date(2024, 0, 1));
+			flush();
+			expect(heading(container)).toBe("April 2024");
 		});
 	});
 });
