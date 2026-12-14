@@ -1,14 +1,6 @@
 import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import {
-	type Accessor,
-	createEffect,
-	For,
-	merge,
-	omit,
-	type Ref,
-	untrack,
-} from "solid-js";
+import { type Accessor, For, merge, omit, type Ref, untrack } from "solid-js";
 import { useFormControlContext } from "../form-control/index.ts";
 import { useLocale } from "../i18n/index.tsx";
 import {
@@ -67,34 +59,23 @@ export function DateFieldInput<T extends ValidComponent = "div">(
 		"aria-describedby",
 	);
 
-	createEffect(
-		() => others["aria-label"],
-		(label) => {
-			dateFieldContext.setFieldAriaLabel(label);
-		},
-	);
+	// Hand the field-level ARIA values to the segments as accessors, so they are derived
+	// from the live props in the same flush rather than copied by an effect.
+	const fieldAriaDescribedBy = () =>
+		[mergedProps["aria-describedby"], dateFieldContext.ariaDescribedBy()]
+			.filter(Boolean)
+			.join(" ");
 
-	createEffect(
-		() =>
+	dateFieldContext.registerFieldAria({
+		label: () => others["aria-label"],
+		labelledBy: () =>
 			formControlContext.getAriaLabelledBy(
 				others.id,
 				others["aria-label"],
 				mergedProps["aria-labelledby"],
 			),
-		(labelledBy) => {
-			dateFieldContext.setFieldAriaLabelledBy(labelledBy);
-		},
-	);
-
-	createEffect(
-		() =>
-			[mergedProps["aria-describedby"], dateFieldContext.ariaDescribedBy()]
-				.filter(Boolean)
-				.join(" "),
-		(describedBy) => {
-			dateFieldContext.setFieldAriaDescribedBy(describedBy);
-		},
-	);
+		describedBy: fieldAriaDescribedBy,
+	});
 
 	const { direction } = useLocale();
 

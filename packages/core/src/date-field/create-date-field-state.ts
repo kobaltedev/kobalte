@@ -161,12 +161,6 @@ export function createDateFieldState(
 
 	const { locale } = useLocale();
 
-	// We keep track of the placeholder date separately in state so that onChange is not called
-	// until all segments are set.
-	const [placeholderDate, setPlaceholderDate] = createSignal(
-		untrack(() => createPlaceholderDate(props.placeholderValue())),
-	);
-
 	const formatOpts: Accessor<FormatterOptions> = createMemo(() => ({
 		granularity: props.granularity() ?? "day",
 		maxGranularity: props.maxGranularity() ?? "year",
@@ -198,9 +192,60 @@ export function createDateFieldState(
 		},
 	);
 
-	const [validSegments, setValidSegments] = createSignal<
-		Partial<typeof EDITABLE_SEGMENTS>
-	>(untrack(() => (value() ? { ...allSegments() } : {})));
+	type ValidSegments = Partial<typeof EDITABLE_SEGMENTS>;
+
+	const isCompleteFor = (valid: ValidSegments, all: ValidSegments) =>
+		Object.keys(valid).length >= Object.keys(all).length;
+
+	const freshPlaceholderDate = () =>
+		createPlaceholderDate(untrack(() => props.placeholderValue()));
+
+	// The segments the user has filled in, and the placeholder date that holds them, so that
+	// onChange is not called until all segments are set. This is a writable derived signal:
+	// the segment operations write it directly, and a change of value (or of the segment set)
+	// re-derives it from the latest write. A value marks every segment valid; clearing a
+	// complete value from outside resets the segments and the placeholder. Doing this in the
+	// derivation, rather than in effects that wrote back the state they read, means readers
+	// see the new value and its segments in the same flush.
+	const [segmentState, setSegmentState] = createSignal<{
+		valid: ValidSegments;
+		placeholderDate: DateValue;
+	}>((prev) => {
+		const all = allSegments();
+		const hasValue = value() != null;
+
+		if (prev === undefined) {
+			return {
+				valid: hasValue ? { ...all } : {},
+				placeholderDate: freshPlaceholderDate(),
+			};
+		}
+
+		if (hasValue) {
+			return isCompleteFor(prev.valid, all)
+				? prev
+				: { ...prev, valid: { ...all } };
+		}
+
+		return isCompleteFor(prev.valid, all)
+			? { valid: {}, placeholderDate: freshPlaceholderDate() }
+			: prev;
+	});
+
+	const validSegments = createMemo(() => segmentState().valid);
+	const placeholderDate = createMemo(() => segmentState().placeholderDate);
+
+	const setValidSegments = (
+		next: ValidSegments | ((prev: ValidSegments) => ValidSegments),
+	) =>
+		setSegmentState((state) => ({
+			...state,
+			valid: typeof next === "function" ? next(state.valid) : next,
+		})).valid;
+
+	const setPlaceholderDate = (date: DateValue) => {
+		setSegmentState((state) => ({ ...state, placeholderDate: date }));
+	};
 
 	// If all segments are valid, use the date from state, otherwise use the placeholder date.
 	const displayValue = createMemo(() => {
@@ -210,10 +255,8 @@ export function createDateFieldState(
 			: placeholderDate();
 	});
 
-	type ValidSegments = Partial<typeof EDITABLE_SEGMENTS>;
-
 	const isComplete = (valid: ValidSegments) =>
-		Object.keys(valid).length >= Object.keys(allSegments()).length;
+		isCompleteFor(valid, allSegments());
 
 	// A write isn't visible to reads until the next flush, so the callers that just changed
 	// `validSegments` pass the value the setter returned instead of reading it back.
@@ -412,17 +455,17 @@ export function createDateFieldState(
 	);
 
 	const resetSegments = () => {
-		setValidSegments({});
-		setPlaceholderDate(
-			createPlaceholderDate(untrack(() => props.placeholderValue())),
-		);
+		setSegmentState({ valid: {}, placeholderDate: freshPlaceholderDate() });
 	};
 
-	// If there is a value prop, and some segments were previously placeholders, mark them all as valid.
+	// The derivation above handles every change of value. These two cover a write the value
+	// does not follow: a controlled field whose owner ignores onChange (a cleared segment, or
+	// all segments filled while the value stays empty), or a form reset to an unchanged value.
+	// In the normal flows their conditions are already false by the time they run, so they
+	// write nothing.
 	createEffect(
 		() =>
-			value() != null &&
-			Object.keys(validSegments()).length < Object.keys(allSegments()).length
+			value() != null && !isComplete(validSegments())
 				? allSegments()
 				: undefined,
 		(segmentsToMarkValid) => {
@@ -432,8 +475,6 @@ export function createDateFieldState(
 		},
 	);
 
-	// If the value is set to undefined and all segments are valid, reset the placeholder.
-	// A cleared segment leaves the others valid, so clearing one segment keeps the rest.
 	createEffect(
 		() => value() == null && isComplete(validSegments()),
 		(shouldReset) => {
@@ -456,8 +497,10 @@ export function createDateFieldState(
 				next.isEmpty &&
 				next.placeholderValue !== prev.placeholderValue
 			) {
-				setValidSegments({});
-				setPlaceholderDate(createPlaceholderDate(next.placeholderValue));
+				setSegmentState({
+					valid: {},
+					placeholderDate: createPlaceholderDate(next.placeholderValue),
+				});
 			}
 		},
 	);

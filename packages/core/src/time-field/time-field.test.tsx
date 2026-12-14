@@ -1,3 +1,4 @@
+import { captureReactivityDiagnostics } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
 import { createSignal, flush } from "solid-js";
 import { afterEach, vi } from "vitest";
@@ -331,6 +332,47 @@ describe("TimeField", () => {
 			expect(strict).toEqual([]);
 		} finally {
 			warn.mockRestore();
+		}
+	});
+
+	it("updates the segment aria-label and aria-describedby in the same flush as the Input props", () => {
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			const [label, setLabel] = createSignal("a");
+			const [describedBy, setDescribedBy] = createSignal("x");
+
+			const { getAllByRole } = render(() => (
+				<TimeField.Root>
+					<TimeField.Label>Time</TimeField.Label>
+					<TimeField.Input
+						aria-label={label()}
+						aria-describedby={describedBy()}
+					>
+						{(segment) => <TimeField.Segment segment={segment()} />}
+					</TimeField.Input>
+					<TimeField.Description>Description</TimeField.Description>
+				</TimeField.Root>
+			));
+			flush();
+
+			const hour = getAllByRole("spinbutton")[0];
+			expect(hour).toHaveAttribute("aria-label", "hour, a");
+			expect(hour.getAttribute("aria-describedby")).toMatch(
+				/^x .*-description$/,
+			);
+
+			setLabel("b");
+			setDescribedBy("y");
+			flush();
+
+			expect(hour).toHaveAttribute("aria-label", "hour, b");
+			expect(hour.getAttribute("aria-describedby")).toMatch(
+				/^y .*-description$/,
+			);
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
 		}
 	});
 });
