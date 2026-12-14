@@ -1,5 +1,6 @@
 import {
 	captureReactivityDiagnostics,
+	captureReruns,
 	installAnimationsMock,
 } from "@kobalte/tests";
 import { fireEvent, render, screen } from "@solidjs/testing-library";
@@ -128,6 +129,65 @@ describe("DropdownMenu", () => {
 			expect(diagnostics.messages()).toEqual([]);
 		} finally {
 			diagnostics.stop();
+		}
+	});
+
+	it("only reruns the sub triggers whose highlight changes on a focus move", async () => {
+		const spells = ["Accio", "Lumos", "Nox", "Reparo", "Stupefy", "Tergeo"];
+
+		render(() => (
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+				<DropdownMenu.Portal>
+					<DropdownMenu.Content>
+						{spells.map((spell) => (
+							<DropdownMenu.Sub>
+								<DropdownMenu.SubTrigger data-testid={spell}>
+									{spell}
+								</DropdownMenu.SubTrigger>
+								<DropdownMenu.Portal>
+									<DropdownMenu.SubContent>
+										<DropdownMenu.Item>{spell} item</DropdownMenu.Item>
+									</DropdownMenu.SubContent>
+								</DropdownMenu.Portal>
+							</DropdownMenu.Sub>
+						))}
+					</DropdownMenu.Content>
+				</DropdownMenu.Portal>
+			</DropdownMenu.Root>
+		));
+
+		fireEvent.keyDown(screen.getByText("Spells"), { key: "ArrowDown" });
+		await flush();
+
+		expect(document.activeElement).toBe(screen.getByTestId("Accio"));
+
+		// The effect applying each sub trigger's props to its element.
+		const reruns = captureReruns({ nodeName: /\.spread$/ });
+
+		try {
+			// Wrap around the whole list twice.
+			for (let step = 1; step <= spells.length * 2; step++) {
+				reruns.clear();
+
+				fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+				await flush();
+
+				const highlighted = spells[step % spells.length];
+
+				expect(document.activeElement).toBe(screen.getByTestId(highlighted));
+
+				for (const spell of spells) {
+					expect(
+						screen.getByTestId(spell).getAttribute("data-highlighted"),
+					).toBe(spell === highlighted ? "" : null);
+				}
+
+				// Only the sub trigger losing and the one gaining the highlight.
+				expect(reruns.nodes()).toHaveLength(2);
+			}
+		} finally {
+			reruns.stop();
 		}
 	});
 

@@ -40,3 +40,39 @@ export function captureReactivityDiagnostics(
 		},
 	};
 }
+
+export interface CaptureRerunsOptions {
+	/**
+	 * Keeps only the reruns of nodes whose debug name matches, e.g. `/\.spread$/`
+	 * for the effect applying a spread of props to an element.
+	 */
+	nodeName?: RegExp;
+}
+
+/**
+ * Records which reactive nodes rerun, through the attribution engine's rerun
+ * records. Use it to check that an update only reruns the nodes it should,
+ * e.g. that a focus move only updates the two items whose highlight changed.
+ * Call `stop()` when done, ideally in a `finally` block.
+ */
+export function captureReruns(options: CaptureRerunsOptions = {}) {
+	const release = attribution.enable({ log: false });
+	let nodes: number[] = [];
+	const unsubscribe = OBSERVE!.records.subscribe("rerun", (event) => {
+		if (options.nodeName && !options.nodeName.test(event.nodeName ?? "")) {
+			return;
+		}
+		nodes.push(event.nodeId);
+	});
+	return {
+		/** The ids of the nodes that reran so far, once per rerun. */
+		nodes: () => [...nodes],
+		clear: () => {
+			nodes = [];
+		},
+		stop: () => {
+			unsubscribe();
+			release();
+		},
+	};
+}

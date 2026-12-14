@@ -8,6 +8,7 @@
 
 import {
 	captureReactivityDiagnostics,
+	captureReruns,
 	createPointerEvent,
 	installAnimationsMock,
 } from "@kobalte/tests";
@@ -858,6 +859,56 @@ describe("Tabs reactivity diagnostics", () => {
 			expect(diagnostics.messages()).toEqual([]);
 		} finally {
 			diagnostics.stop();
+		}
+	});
+
+	it("only reruns the triggers whose highlight changes on a focus move", () => {
+		const values = ["one", "two", "three", "four", "five", "six"];
+
+		const { getByRole } = render(() => (
+			<Tabs.Root activationMode="manual" defaultValue="one">
+				<Tabs.List>
+					{values.map((value) => (
+						<Tabs.Trigger value={value}>{value}</Tabs.Trigger>
+					))}
+				</Tabs.List>
+			</Tabs.Root>
+		));
+		flush();
+
+		const tabs = within(getByRole("tablist")).getAllByRole("tab");
+
+		tabs[0].focus();
+		flush();
+
+		expect(document.activeElement).toBe(tabs[0]);
+
+		// The effect applying each trigger's props to its button.
+		const reruns = captureReruns({ nodeName: /\.spread$/ });
+
+		try {
+			// Wrap around the whole list twice.
+			for (let step = 1; step <= tabs.length * 2; step++) {
+				reruns.clear();
+
+				fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
+				flush();
+
+				const highlighted = tabs[step % tabs.length];
+
+				expect(document.activeElement).toBe(highlighted);
+
+				for (const tab of tabs) {
+					expect(tab.getAttribute("data-highlighted")).toBe(
+						tab === highlighted ? "" : null,
+					);
+				}
+
+				// Only the trigger losing and the trigger gaining the highlight.
+				expect(reruns.nodes()).toHaveLength(2);
+			}
+		} finally {
+			reruns.stop();
 		}
 	});
 });
