@@ -115,6 +115,10 @@ export function MenuRoot(props: MenuRootProps) {
 	// not reported twice.
 	let reportedOpen = untrack(menubarOpen);
 
+	// For a controlled menu: the open state a user action just reported, so
+	// the menubar change it caused (selecting this menu) is not reported again.
+	let userReportedOpen: boolean | undefined;
+
 	// What the menubar wants for a controlled menu: closed when it selects
 	// another menu or none, open when it selects this one with `autoFocusMenu`
 	// on, and no opinion when it selects this one without `autoFocusMenu`.
@@ -133,6 +137,7 @@ export function MenuRoot(props: MenuRootProps) {
 			if (inMenubar) {
 				setMenubarOpen(isOpen);
 				reportedOpen = isOpen;
+				userReportedOpen = isOpen;
 				// Opening a menu selects it in the menubar, in the same event.
 				if (isOpen) optionalMenubarContext!.setValue(mergedProps.value!);
 			}
@@ -144,12 +149,17 @@ export function MenuRoot(props: MenuRootProps) {
 		// Report a menubar-driven open change, as opening or closing the menu
 		// from an effect used to.
 		let mounted = false;
+		let lastWantsOpen: boolean | undefined;
 		createEffect(
 			() => ({ isOpen: menubarOpen(), wantsOpen: menubarWantsOpen() }),
 			({ isOpen, wantsOpen }) => {
 				const controlledOpen = untrack(() => mergedProps.open);
 				const isMount = !mounted;
 				mounted = true;
+				const wantsChanged = wantsOpen !== lastWantsOpen;
+				lastWantsOpen = wantsOpen;
+				const alreadyReported = userReportedOpen;
+				userReportedOpen = undefined;
 
 				if (controlledOpen === undefined) {
 					if (isOpen === reportedOpen) return;
@@ -158,11 +168,15 @@ export function MenuRoot(props: MenuRootProps) {
 					return;
 				}
 
-				// A controlled menu follows `open`, so compare what the menubar wants
-				// with it. Skip the mount run: a controlled `open` of true selects
-				// the menu below, so the menubar has not caught up yet.
+				// A controlled menu follows `open`, so report when what the menubar
+				// wants changes and differs from it. Only a change counts: a user
+				// close that leaves this menu selected must not be reopened. Skip
+				// the mount run, where a controlled `open` of true selects the menu
+				// below and the menubar has not caught up yet, and a change the user
+				// action that caused it has already reported.
 				reportedOpen = isOpen;
-				if (isMount || wantsOpen === undefined) return;
+				if (isMount || !wantsChanged || wantsOpen === undefined) return;
+				if (wantsOpen === alreadyReported) return;
 				if (wantsOpen !== controlledOpen) mergedProps.onOpenChange?.(wantsOpen);
 			},
 		);

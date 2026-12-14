@@ -576,6 +576,49 @@ describe("Menubar", () => {
 			expect(getByText("One")).toHaveAttribute("aria-expanded", "false");
 		});
 
+		it("keeps a controlled menu closed after an item is selected", async () => {
+			const [open, setOpen] = createSignal(false);
+			const calls: boolean[] = [];
+
+			const { getByText } = render(() =>
+				controlledUI(open, (isOpen) => {
+					calls.push(isOpen);
+					setOpen(isOpen);
+				}),
+			);
+			await flush();
+
+			await pointerClick(getByText("One"));
+			expect(calls).toEqual([true]);
+			expect(open()).toBe(true);
+
+			await pointerClick(within(document.body).getByText("Item 1"));
+			await flush();
+			await flush();
+
+			expect(calls).toEqual([true, false]);
+			expect(open()).toBe(false);
+			expect(getByText("One")).toHaveAttribute("aria-expanded", "false");
+		});
+
+		it("reports opening a controlled menu once when the parent declines it", async () => {
+			const calls: boolean[] = [];
+
+			const { getByText } = render(() =>
+				controlledUI(
+					() => false,
+					(isOpen) => calls.push(isOpen),
+				),
+			);
+			await flush();
+
+			await pointerClick(getByText("One"));
+			await flush();
+
+			expect(calls).toEqual([true]);
+			expect(getByText("One")).toHaveAttribute("aria-expanded", "false");
+		});
+
 		// Guards the open state staying writable by user interaction: the menubar
 		// is not expanded (autoFocusMenu off), so only the key press opens it.
 		it("opens a focused trigger's menu with ArrowUp while the menubar is not expanded", async () => {
