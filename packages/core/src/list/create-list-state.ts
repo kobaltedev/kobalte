@@ -7,7 +7,7 @@
  */
 
 import { access } from "@solid-primitives/utils";
-import { type Accessor, createSignal } from "solid-js";
+import { type Accessor, createMemo, createSignal } from "solid-js";
 
 import {
 	type Collection,
@@ -29,16 +29,20 @@ export interface CreateListStateProps
 	filter?: (nodes: Iterable<CollectionNode>) => Iterable<CollectionNode>;
 
 	/**
-	 * Derives the focused key in the same computation that keeps it in sync
-	 * with the collection. Receives the current focused key (or `undefined`
-	 * when it is unset or its item left the collection) and returns the key
-	 * to use. Lets a caller make the focused key follow other state without
-	 * an effect that writes it.
+	 * A key for the focused key to follow, derived by the caller (e.g. the
+	 * selected key). The focused key takes `key` when it has none, and each
+	 * time this returns a new object whose `follow` is true. `setFocusedKey`
+	 * still wins until the next new object.
 	 */
-	resolveFocusedKey?: (
-		key: string | undefined,
-		collection: Collection<CollectionNode>,
-	) => string | undefined;
+	focusTarget?: Accessor<FocusTarget | undefined>;
+}
+
+export interface FocusTarget {
+	/** The key to focus. */
+	key: string | undefined;
+
+	/** Whether the focused key moves to `key` now, not only when it has none. */
+	follow: boolean;
 }
 
 export interface ListState {
@@ -53,26 +57,47 @@ export interface ListState {
  * Provides state management for list-like components.
  * Handles building a collection of items from props, and manages multiple selection state.
  */
-export function createListState(
-	props: CreateListStateProps,
-	collection: Accessor<Collection<CollectionNode>> = createListCollection(
-		props,
-	),
-): ListState {
+export function createListState(props: CreateListStateProps): ListState {
+	const factory = (nodes: Iterable<CollectionNode>) => {
+		return props.filter
+			? new ListCollection(props.filter(nodes))
+			: new ListCollection(nodes);
+	};
+
+	const collection = createCollection(
+		{
+			dataSource: () => access(props.dataSource),
+			getKey: () => access(props.getKey),
+			getTextValue: () => access(props.getTextValue),
+			getDisabled: () => access(props.getDisabled),
+			getSectionChildren: () => access(props.getSectionChildren),
+			factory,
+		},
+		[() => props.filter],
+	);
+
 	// The focused key is derived from the collection: when the collection
 	// changes, a key whose item has left it resets to `undefined`. The reset
 	// sticks (the key does not come back with its item) because each
 	// recomputation starts from the current value, including one set through
 	// `setFocusedKey`.
-	const [focusedKey, setFocusedKey] = createSignal<string | undefined>(
+	//
+	// With a `focusTarget`, the same computation applies it. The signal keeps
+	// the last target it applied next to the key, so a new target is told
+	// apart from a collection change without any outside state.
+	const [focus, setFocus] = createSignal<FocusState>(
 		(prev) => {
 			const items = collection();
-			const kept = prev != null && items.getItem(prev) ? prev : undefined;
-			return props.resolveFocusedKey
-				? props.resolveFocusedKey(kept, items)
-				: kept;
+			const target = props.focusTarget?.();
+			const kept =
+				prev?.key != null && items.getItem(prev.key) ? prev.key : undefined;
+			const moved = target != null && target !== prev?.target && target.follow;
+			return { key: moved || kept == null ? target?.key : kept, target };
 		},
+		{ equals: (a, b) => a.key === b.key && a.target === b.target },
 	);
+
+	const focusedKey = createMemo(() => focus().key);
 
 	// Injected so the selection state owns no focused key signal of its own;
 	// this derived one is the single source of truth.
@@ -80,7 +105,7 @@ export function createListState(
 		focusedKey: [
 			focusedKey,
 			(key?: string) => {
-				setFocusedKey(key);
+				setFocus((prev) => ({ key, target: prev.target }));
 			},
 		],
 	});
@@ -93,29 +118,7 @@ export function createListState(
 	};
 }
 
-/**
- * Builds the collection of a list from its props. `createListState` calls it
- * unless it is given a collection, so a caller can derive state from the
- * collection before the selection state is created.
- */
-export function createListCollection(
-	props: CollectionBase & Pick<CreateListStateProps, "filter">,
-): Accessor<Collection<CollectionNode>> {
-	const factory = (nodes: Iterable<CollectionNode>) => {
-		return props.filter
-			? new ListCollection(props.filter(nodes))
-			: new ListCollection(nodes);
-	};
-
-	return createCollection(
-		{
-			dataSource: () => access(props.dataSource),
-			getKey: () => access(props.getKey),
-			getTextValue: () => access(props.getTextValue),
-			getDisabled: () => access(props.getDisabled),
-			getSectionChildren: () => access(props.getSectionChildren),
-			factory,
-		},
-		[() => props.filter],
-	);
+interface FocusState {
+	key: string | undefined;
+	target: FocusTarget | undefined;
 }

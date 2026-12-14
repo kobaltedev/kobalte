@@ -1078,6 +1078,8 @@ describe("Tabs reactivity diagnostics", () => {
 	it("selects the first enabled tab when the selected tab is removed", () => {
 		const onChange = vi.fn();
 		const [values, setValues] = createSignal(["one", "two", "three"]);
+		const diagnostics = captureReactivityDiagnostics();
+		onTestFinished(() => diagnostics.stop());
 
 		const { getByRole } = render(() => (
 			<Tabs.Root defaultValue="three" onChange={onChange}>
@@ -1120,6 +1122,7 @@ describe("Tabs reactivity diagnostics", () => {
 			"false",
 		);
 		expect(onChange).toHaveBeenCalledTimes(1);
+		expect(diagnostics.messages()).toEqual([]);
 	});
 
 	it("mounts with no value without writing its own selection source", () => {
@@ -1241,13 +1244,21 @@ describe("Tabs reactivity diagnostics", () => {
 
 		expect(onChange.mock.calls).toEqual([["one"]]);
 		expect(value()).toBe("one");
-		// The parent's write-back of the reported fallback must not re-run the
-		// reporting effect.
-		expect(ownWriteDiagnostics(diagnostics.messages())).toEqual([]);
 		expect(getByRole("tab", { name: "One" })).toHaveAttribute(
 			"aria-selected",
 			"true",
 		);
+
+		// Known remaining: the parent writes the reported fallback into
+		// `value`, which the tabs read, so the nodes that already ran for
+		// "bogus" run again (two EFFECT_RELAY_TEARs). Reporting the fallback
+		// can only happen in an effect, and a controlled value that matches no
+		// tab shows no tab selected until the parent takes the fallback, as
+		// before. Nothing else is logged, and the write-back does not re-run
+		// the reporting effect.
+		const { writeBack, other } = splitWriteBackTears(diagnostics.messages());
+		expect(other).toEqual([]);
+		expect(writeBack).toHaveLength(2);
 	});
 
 	it("reports the first enabled tab to a controlled parent whose value starts undefined", () => {
@@ -1266,12 +1277,15 @@ describe("Tabs reactivity diagnostics", () => {
 		));
 		flush();
 
-		// Known remaining diagnostic: the parent writes the reported fallback
-		// into its value, which feeds the selected key memo again, so mount
-		// logs one EFFECT_RELAY_TEAR. That relay is inherent to reporting an
-		// auto-selection to a controlling parent, so it is not asserted here.
-		// The write-back must not re-run the reporting effect, though.
-		expect(ownWriteDiagnostics(diagnostics.messages())).toEqual([]);
+		// Known remaining: `value` starts undefined, so the tabs are
+		// uncontrolled until the parent writes the reported first tab back.
+		// The memo that resolved the selection when the tabs registered runs
+		// again for that write (one EFFECT_RELAY_TEAR), though its output
+		// does not change. Nothing else is logged, and the write-back does not
+		// re-run the reporting effect.
+		const { writeBack, other } = splitWriteBackTears(diagnostics.messages());
+		expect(other).toEqual([]);
+		expect(writeBack).toHaveLength(1);
 		expect(onChange.mock.calls).toEqual([["one"]]);
 		expect(value()).toBe("one");
 		expect(getByRole("tab", { name: "One" })).toHaveAttribute(
@@ -1281,11 +1295,13 @@ describe("Tabs reactivity diagnostics", () => {
 		expect(getByRole("tab", { name: "One" })).toHaveAttribute("tabindex", "0");
 	});
 
-	it("keeps the held fallback when a controlled parent ignores a click", () => {
+	it("shows no tab selected for an unknown controlled value the parent keeps", () => {
 		const onChange = vi.fn();
 		const [values, setValues] = createSignal(["one", "two"]);
+		const diagnostics = captureReactivityDiagnostics();
+		onTestFinished(() => diagnostics.stop());
 
-		const { getByRole } = render(() => (
+		const { getAllByRole, getByRole } = render(() => (
 			<Tabs.Root value="bogus" onChange={onChange}>
 				<Tabs.List>
 					<For each={values()}>
@@ -1296,8 +1312,18 @@ describe("Tabs reactivity diagnostics", () => {
 		));
 		flush();
 
+		// As before this branch: the fallback is reported and focusable, but
+		// the parent kept its value, so no tab is selected.
+		expect(tabState(getAllByRole)).toBe("one:false:0 two:false:-1");
+		expect(onChange.mock.calls).toEqual([["one"]]);
+
 		setValues(["zero", "one", "two"]);
 		flush();
+
+		expect(tabState(getAllByRole)).toBe(
+			"zero:false:0 one:false:-1 two:false:-1",
+		);
+		expect(onChange.mock.calls).toEqual([["one"], ["zero"]]);
 
 		const two = getByRole("tab", { name: "two" });
 		fireEvent.pointerDown(two, { pointerType: "mouse" });
@@ -1305,30 +1331,16 @@ describe("Tabs reactivity diagnostics", () => {
 		fireEvent.click(two);
 		flush();
 
-		// The parent did not accept "two", so the held fallback stays and no
-		// other tab is reported.
-		expect(getByRole("tab", { name: "one" })).toHaveAttribute(
-			"aria-selected",
-			"true",
-		);
-		expect(getByRole("tab", { name: "zero" })).toHaveAttribute(
-			"aria-selected",
-			"false",
-		);
-		expect(onChange.mock.calls).toEqual([["one"], ["two"]]);
+		// The parent did not accept "two" either.
+		expect(
+			getAllByRole("tab").map((tab) => tab.getAttribute("aria-selected")),
+		).toEqual(["false", "false", "false"]);
+		expect(onChange.mock.calls).toEqual([["one"], ["zero"], ["two"]]);
+		expect(diagnostics.messages()).toEqual([]);
 	});
 });
 
 describe("Tabs controlled value and empty collection", () => {
-	function tabState(getAllByRole: (role: string) => HTMLElement[]) {
-		return getAllByRole("tab")
-			.map(
-				(tab) =>
-					`${tab.textContent}:${tab.getAttribute("aria-selected")}:${tab.getAttribute("tabindex")}`,
-			)
-			.join(" ");
-	}
-
 	it("selects the controlled value again when its tab comes back", () => {
 		const onChange = vi.fn();
 		const [values, setValues] = createSignal(["one", "two", "three"]);
@@ -1410,6 +1422,25 @@ describe("Tabs controlled value and empty collection", () => {
 	});
 });
 
-function ownWriteDiagnostics(messages: string[]) {
-	return messages.filter((message) => message.includes("its own write"));
+/**
+ * Splits the relay tears caused by a controlling parent writing a reported
+ * value back into its `value` signal from the other diagnostics.
+ */
+function splitWriteBackTears(messages: string[]) {
+	const isWriteBack = (message: string) =>
+		message.startsWith("[EFFECT_RELAY_TEAR]") &&
+		message.includes('relayed it by writing "value"');
+	return {
+		writeBack: messages.filter(isWriteBack),
+		other: messages.filter((message) => !isWriteBack(message)),
+	};
+}
+
+function tabState(getAllByRole: (role: string) => HTMLElement[]) {
+	return getAllByRole("tab")
+		.map(
+			(tab) =>
+				`${tab.textContent}:${tab.getAttribute("aria-selected")}:${tab.getAttribute("tabindex")}`,
+		)
+		.join(" ");
 }
