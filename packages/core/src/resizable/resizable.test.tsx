@@ -350,4 +350,59 @@ describe("Resizable signal-driven props", () => {
 			offsetWidth.mockRestore();
 		}
 	});
+
+	it("applies a changed altKey to the next drag", () => {
+		const offsetWidth = vi
+			.spyOn(HTMLElement.prototype, "offsetWidth", "get")
+			.mockReturnValue(1000);
+		const pointerCapture = HTMLElement.prototype.setPointerCapture;
+		HTMLElement.prototype.setPointerCapture = () => {};
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			const [altKey, setAltKey] = createSignal<boolean | "only">(false);
+
+			const { getByTestId } = render(() => (
+				<Resizable.Root>
+					<Resizable.Panel data-testid="panel-1" initialSize={0.25}>
+						Panel 1
+					</Resizable.Panel>
+					<Resizable.Handle />
+					<Resizable.Panel data-testid="panel-2" initialSize={0.5}>
+						Panel 2
+					</Resizable.Panel>
+					<Resizable.Handle data-testid="handle" altKey={altKey()} />
+					<Resizable.Panel data-testid="panel-3" initialSize={0.25}>
+						Panel 3
+					</Resizable.Panel>
+				</Resizable.Root>
+			));
+			flush();
+
+			// "only" turns every drag of this handle into a symmetric resize of
+			// the middle panel, which also moves panel 1 on the far side.
+			setAltKey("only");
+			flush();
+
+			const handle = getByTestId("handle");
+			fireEvent.pointerDown(handle, { clientX: 0, clientY: 0 });
+			flush();
+			// Switching into alt mode restarts the drag from the current pointer
+			// position, so the resize is measured from the second move.
+			fireEvent.pointerMove(window, { clientX: 50, clientY: 0 });
+			fireEvent.pointerMove(window, { clientX: 150, clientY: 0 });
+			fireEvent.pointerUp(window);
+			flush();
+
+			// A plain drag would leave panel 1 at 25%.
+			expect(getByTestId("panel-1").style.flexBasis).toBe("15%");
+			expect(getByTestId("panel-2").style.flexBasis).toBe("70%");
+			expect(getByTestId("panel-3").style.flexBasis).toBe("15%");
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+			HTMLElement.prototype.setPointerCapture = pointerCapture;
+			offsetWidth.mockRestore();
+		}
+	});
 });
