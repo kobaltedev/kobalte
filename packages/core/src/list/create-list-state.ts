@@ -27,6 +27,18 @@ export interface CreateListStateProps
 		CreateMultipleSelectionStateProps {
 	/** Filter function to generate a filtered list of nodes. */
 	filter?: (nodes: Iterable<CollectionNode>) => Iterable<CollectionNode>;
+
+	/**
+	 * Derives the focused key in the same computation that keeps it in sync
+	 * with the collection. Receives the current focused key (or `undefined`
+	 * when it is unset or its item left the collection) and returns the key
+	 * to use. Lets a caller make the focused key follow other state without
+	 * an effect that writes it.
+	 */
+	resolveFocusedKey?: (
+		key: string | undefined,
+		collection: Collection<CollectionNode>,
+	) => string | undefined;
 }
 
 export interface ListState {
@@ -41,25 +53,12 @@ export interface ListState {
  * Provides state management for list-like components.
  * Handles building a collection of items from props, and manages multiple selection state.
  */
-export function createListState(props: CreateListStateProps): ListState {
-	const factory = (nodes: Iterable<CollectionNode>) => {
-		return props.filter
-			? new ListCollection(props.filter(nodes))
-			: new ListCollection(nodes);
-	};
-
-	const collection = createCollection(
-		{
-			dataSource: () => access(props.dataSource),
-			getKey: () => access(props.getKey),
-			getTextValue: () => access(props.getTextValue),
-			getDisabled: () => access(props.getDisabled),
-			getSectionChildren: () => access(props.getSectionChildren),
-			factory,
-		},
-		[() => props.filter],
-	);
-
+export function createListState(
+	props: CreateListStateProps,
+	collection: Accessor<Collection<CollectionNode>> = createListCollection(
+		props,
+	),
+): ListState {
 	// The focused key is derived from the collection: when the collection
 	// changes, a key whose item has left it resets to `undefined`. The reset
 	// sticks (the key does not come back with its item) because each
@@ -68,7 +67,10 @@ export function createListState(props: CreateListStateProps): ListState {
 	const [focusedKey, setFocusedKey] = createSignal<string | undefined>(
 		(prev) => {
 			const items = collection();
-			return prev != null && items.getItem(prev) ? prev : undefined;
+			const kept = prev != null && items.getItem(prev) ? prev : undefined;
+			return props.resolveFocusedKey
+				? props.resolveFocusedKey(kept, items)
+				: kept;
 		},
 	);
 
@@ -89,4 +91,31 @@ export function createListState(props: CreateListStateProps): ListState {
 		collection,
 		selectionManager: () => selectionManager,
 	};
+}
+
+/**
+ * Builds the collection of a list from its props. `createListState` calls it
+ * unless it is given a collection, so a caller can derive state from the
+ * collection before the selection state is created.
+ */
+export function createListCollection(
+	props: CollectionBase & Pick<CreateListStateProps, "filter">,
+): Accessor<Collection<CollectionNode>> {
+	const factory = (nodes: Iterable<CollectionNode>) => {
+		return props.filter
+			? new ListCollection(props.filter(nodes))
+			: new ListCollection(nodes);
+	};
+
+	return createCollection(
+		{
+			dataSource: () => access(props.dataSource),
+			getKey: () => access(props.getKey),
+			getTextValue: () => access(props.getTextValue),
+			getDisabled: () => access(props.getDisabled),
+			getSectionChildren: () => access(props.getSectionChildren),
+			factory,
+		},
+		[() => props.filter],
+	);
 }

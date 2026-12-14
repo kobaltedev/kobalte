@@ -7,9 +7,17 @@
  */
 
 import { access } from "@solid-primitives/utils";
-import { type Accessor, createMemo, merge, omit } from "solid-js";
+import {
+	type Accessor,
+	createEffect,
+	createMemo,
+	merge,
+	omit,
+	untrack,
+} from "solid-js";
 
 import {
+	type Collection,
 	type CollectionBase,
 	type CollectionNode,
 	createControllableSignal,
@@ -17,6 +25,7 @@ import {
 import type { SingleSelection } from "../selection/index.ts";
 import {
 	type CreateListStateProps,
+	createListCollection,
 	createListState,
 	type ListState,
 } from "./create-list-state.ts";
@@ -26,6 +35,19 @@ export interface CreateSingleSelectListStateProps
 		Omit<SingleSelection, "disallowEmptySelection"> {
 	/** Filter function to generate a filtered list of nodes. */
 	filter?: (nodes: Iterable<CollectionNode>) => Iterable<CollectionNode>;
+
+	/**
+	 * Whether the focused key follows the selected key: it starts on the
+	 * selected key and moves with it while the list does not have focus.
+	 */
+	focusFollowsSelection?: boolean;
+
+	/**
+	 * The key to select when no key is selected or the selected key is not in
+	 * the collection. `selectedKey` returns it in the same flush, and
+	 * `onSelectionChange` is called with it.
+	 */
+	fallbackKey?: (collection: Collection<CollectionNode>) => string | undefined;
 }
 
 export interface SingleSelectListState extends ListState {
@@ -46,24 +68,88 @@ export interface SingleSelectListState extends ListState {
 export function createSingleSelectListState(
 	props: CreateSingleSelectListStateProps,
 ): SingleSelectListState {
-	const [selectedKey, setSelectedKey] = createControllableSignal<string>({
+	const [rawSelectedKey, setSelectedKey] = createControllableSignal<string>({
 		value: () => access(props.selectedKey),
 		defaultValue: () => access(props.defaultSelectedKey),
 		onChange: (value) => props.onSelectionChange?.(value),
 	});
+
+	const collection = createListCollection(props);
+
+	// The effective selected key. With a `fallbackKey`, a missing or unknown
+	// key resolves to the fallback here, so every reader sees it in the same
+	// flush instead of after an effect corrects the selection.
+	let lastRawKey: string | undefined;
+	const selectedKey = createMemo<string | undefined>((prev) => {
+		const key = rawSelectedKey();
+		if (!props.fallbackKey) {
+			return key;
+		}
+
+		const items = collection();
+		const rawChanged = key !== lastRawKey;
+		lastRawKey = key;
+
+		// While the selected key does not change, keep the current key as long
+		// as its item is there, so a fallback holds like a selection would
+		// (e.g. a removed tab coming back does not take the selection back).
+		if (!rawChanged && prev != null && items.getItem(prev)) {
+			return prev;
+		}
+
+		if (key != null && items.getItem(key)) {
+			return key;
+		}
+
+		return props.fallbackKey(items);
+	});
+
+	if (props.fallbackKey) {
+		// Report the fallback to `onSelectionChange`. The selection itself is
+		// not written back: `selectedKey` already resolves to the fallback, and
+		// writing it would make this effect a relay of its own input.
+		createEffect(selectedKey, (key) => {
+			// The callback prop is read untracked on purpose: it is called,
+			// not tracked.
+			if (key != null && key !== untrack(rawSelectedKey)) {
+				untrack(() => props.onSelectionChange?.(key));
+			}
+		});
+	}
 
 	const selectedKeys = createMemo(() => {
 		const selection = selectedKey();
 		return selection != null ? [selection] : [];
 	});
 
-	const defaultCreateListStateProps = omit(props, "onSelectionChange");
+	const defaultCreateListStateProps = omit(
+		props,
+		"onSelectionChange",
+		"focusFollowsSelection",
+		"fallbackKey",
+	);
+
+	let isFocused: () => boolean = () => false;
+	let lastSelectedKey: string | undefined;
+
+	// Derives the focused key from the selected key in the focused key's own
+	// computation: it takes the selected key when nothing is focused yet, or
+	// when the selection changed while the list does not have focus.
+	const resolveFocusedKey = (key: string | undefined) => {
+		const selection = selectedKey();
+		const changed = selection !== lastSelectedKey;
+		lastSelectedKey = selection;
+		return key == null || (changed && !untrack(isFocused)) ? selection : key;
+	};
 
 	const createListStateProps = merge(defaultCreateListStateProps, {
 		selectionMode: "single",
 		disallowEmptySelection: true,
 		allowDuplicateSelectionEvents: true,
 		selectedKeys,
+		resolveFocusedKey: props.focusFollowsSelection
+			? resolveFocusedKey
+			: undefined,
 		onSelectionChange: (keys: Set<string>) => {
 			const key = (keys as Set<string>).values().next().value;
 			if (key === undefined) {
@@ -72,7 +158,7 @@ export function createSingleSelectListState(
 
 			// Always fire onSelectionChange, even if the key is the same
 			// as the current key (createControllableSignal does not).
-			if (key === selectedKey()) {
+			if (key === rawSelectedKey()) {
 				props.onSelectionChange?.(key);
 			}
 
@@ -80,8 +166,12 @@ export function createSingleSelectListState(
 		},
 	} as Partial<CreateListStateProps>);
 
-	const { collection, selectionManager } =
-		createListState(createListStateProps);
+	const { selectionManager } = createListState(
+		createListStateProps,
+		collection,
+	);
+
+	isFocused = () => selectionManager().isFocused();
 
 	const selectedItem = createMemo(() => {
 		const selection = selectedKey();

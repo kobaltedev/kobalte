@@ -9,14 +9,7 @@
 
 import type { Orientation } from "@kobalte/utils";
 import type { ValidComponent } from "@solidjs/web";
-import {
-	createEffect,
-	createSignal,
-	createUniqueId,
-	merge,
-	omit,
-	untrack,
-} from "solid-js";
+import { createSignal, createUniqueId, merge, omit } from "solid-js";
 
 import { createSingleSelectListState } from "../list/index.ts";
 import {
@@ -25,7 +18,11 @@ import {
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
 import { createDomCollection } from "../primitives/create-dom-collection/index.ts";
-import type { CollectionItemWithRef } from "../primitives/index.ts";
+import type {
+	Collection,
+	CollectionItemWithRef,
+	CollectionNode,
+} from "../primitives/index.ts";
 import { TabsContext, type TabsContextValue } from "./tabs-context.tsx";
 import type { TabsActivationMode } from "./types.ts";
 
@@ -104,6 +101,12 @@ export function TabsRoot<T extends ValidComponent = "div">(
 		defaultSelectedKey: () => mergedProps.defaultValue,
 		onSelectionChange: (key) => mergedProps.onChange?.(String(key)),
 		dataSource: items,
+		// A tab is always selected: with no value, or one whose tab is gone,
+		// the first enabled tab is.
+		fallbackKey: getFirstEnabledKey,
+		// The focused key starts on the selected tab and follows it while the
+		// tablist does not have focus.
+		focusFollowsSelection: true,
 	});
 
 	// The trigger element of the selected tab, derived from the registered
@@ -114,65 +117,6 @@ export function TabsRoot<T extends ValidComponent = "div">(
 			const selectedKey = listState.selectedKey();
 			const item = items().find((item) => item.key === selectedKey);
 			return (item?.ref() as HTMLElement | undefined) ?? prev;
-		},
-	);
-
-	let lastSelectedKey = untrack(() => listState.selectedKey());
-
-	createEffect(
-		() => ({
-			selectionManager: listState.selectionManager(),
-			collection: listState.collection(),
-			currentSelectedKey: listState.selectedKey(),
-		}),
-		({ selectionManager, collection, currentSelectedKey }) => {
-			let selectedKey = currentSelectedKey;
-
-			// Ensure a tab is always selected (in case no selected key was specified or if selected item was deleted from collection)
-			if (
-				untrack(() => selectionManager.isEmpty()) ||
-				selectedKey == null ||
-				!collection.getItem(selectedKey)
-			) {
-				selectedKey = collection.getFirstKey();
-
-				let selectedItem =
-					selectedKey != null ? collection.getItem(selectedKey) : undefined;
-
-				// loop over tabs until we find one that isn't disabled and select that
-				while (
-					selectedItem?.disabled &&
-					selectedItem.key !== collection.getLastKey()
-				) {
-					selectedKey = collection.getKeyAfter(selectedItem.key);
-					selectedItem =
-						selectedKey != null ? collection.getItem(selectedKey) : undefined;
-				}
-
-				// if this check is true, then every item is disabled, it makes more sense to default to the first key than the last
-				if (selectedItem?.disabled && selectedKey === collection.getLastKey()) {
-					selectedKey = collection.getFirstKey();
-				}
-
-				// directly set selection because replace/toggle selection won't consider disabled keys
-				if (selectedKey != null) {
-					untrack(() =>
-						selectionManager.setSelectedKeys([selectedKey] as Iterable<string>),
-					);
-				}
-			}
-
-			// If there isn't a focused key yet or the tabs doesn't have focus and the selected key changes,
-			// change focused key to the selected key if it exists.
-			if (
-				untrack(() => selectionManager.focusedKey()) == null ||
-				(!untrack(() => selectionManager.isFocused()) &&
-					selectedKey !== lastSelectedKey)
-			) {
-				untrack(() => selectionManager.setFocusedKey(selectedKey));
-			}
-
-			lastSelectedKey = selectedKey;
 		},
 	);
 
@@ -215,4 +159,28 @@ export function TabsRoot<T extends ValidComponent = "div">(
 			</TabsContext>
 		</DomCollectionProvider>
 	);
+}
+
+/**
+ * The key of the first enabled item, or the first key when every item is
+ * disabled.
+ */
+function getFirstEnabledKey(
+	collection: Collection<CollectionNode>,
+): string | undefined {
+	let key = collection.getFirstKey();
+	let item = key != null ? collection.getItem(key) : undefined;
+
+	// loop over tabs until we find one that isn't disabled and select that
+	while (item?.disabled && item.key !== collection.getLastKey()) {
+		key = collection.getKeyAfter(item.key);
+		item = key != null ? collection.getItem(key) : undefined;
+	}
+
+	// if this check is true, then every item is disabled, it makes more sense to default to the first key than the last
+	if (item?.disabled && key === collection.getLastKey()) {
+		key = collection.getFirstKey();
+	}
+
+	return key;
 }
