@@ -845,9 +845,8 @@ describe("Tabs reactivity diagnostics", () => {
 			const tabs = within(getByRole("tablist")).getAllByRole("tab");
 			expect(selectedTab()).toBe(tabs[0]);
 
-			// Mount still relays the initial focused key through the root's
-			// selection effect, which is out of scope here.
-			diagnostics.clear();
+			// Mount logs nothing either (#812).
+			expect(diagnostics.messages()).toEqual([]);
 
 			tabs[0].focus();
 			flush();
@@ -856,6 +855,248 @@ describe("Tabs reactivity diagnostics", () => {
 
 			expect(tabs[1]).toHaveAttribute("aria-selected", "true");
 			expect(selectedTab()).toBe(tabs[1]);
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+		}
+	});
+
+	it("mounts with a default value without relaying the focused key (#812)", () => {
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			const { getByRole } = render(() => (
+				<Tabs.Root defaultValue="two">
+					<Tabs.List>
+						<Tabs.Trigger value="one">One</Tabs.Trigger>
+						<Tabs.Trigger value="two">Two</Tabs.Trigger>
+						<Tabs.Trigger value="three">Three</Tabs.Trigger>
+					</Tabs.List>
+					<Tabs.Content value="one">Body 1</Tabs.Content>
+					<Tabs.Content value="two">Body 2</Tabs.Content>
+					<Tabs.Content value="three">Body 3</Tabs.Content>
+				</Tabs.Root>
+			));
+			flush();
+
+			const tabs = within(getByRole("tablist")).getAllByRole("tab");
+			expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual([
+				"false",
+				"true",
+				"false",
+			]);
+			expect(tabs.map((tab) => tab.getAttribute("tabindex"))).toEqual([
+				"-1",
+				"0",
+				"-1",
+			]);
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+		}
+	});
+
+	it("moves the focused key with a controlled value changed while unfocused, without relaying it (#812)", () => {
+		const [value, setValue] = createSignal("one");
+
+		const { getByRole } = render(() => (
+			<Tabs.Root value={value()} onChange={setValue}>
+				<Tabs.List>
+					<Tabs.Trigger value="one">One</Tabs.Trigger>
+					<Tabs.Trigger value="two">Two</Tabs.Trigger>
+				</Tabs.List>
+				<Tabs.Content value="one">Body 1</Tabs.Content>
+				<Tabs.Content value="two">Body 2</Tabs.Content>
+			</Tabs.Root>
+		));
+		flush();
+
+		const tabs = within(getByRole("tablist")).getAllByRole("tab");
+		expect(tabs.map((tab) => tab.getAttribute("tabindex"))).toEqual([
+			"0",
+			"-1",
+		]);
+
+		// Enabled after mount: the engine reports a tear once per pair of
+		// nodes, so a capture opened before mount would hide this one behind
+		// the mount report.
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			setValue("two");
+			flush();
+
+			expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual([
+				"false",
+				"true",
+			]);
+			expect(tabs.map((tab) => tab.getAttribute("tabindex"))).toEqual([
+				"-1",
+				"0",
+			]);
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+		}
+	});
+
+	it("keeps the focused key while the tablist has focus and the value changes", () => {
+		const [value, setValue] = createSignal("one");
+
+		const { getByRole } = render(() => (
+			<Tabs.Root value={value()} onChange={setValue}>
+				<Tabs.List>
+					<Tabs.Trigger value="one">One</Tabs.Trigger>
+					<Tabs.Trigger value="two">Two</Tabs.Trigger>
+				</Tabs.List>
+			</Tabs.Root>
+		));
+		flush();
+
+		const tabs = within(getByRole("tablist")).getAllByRole("tab");
+		tabs[0].focus();
+		flush();
+
+		setValue("two");
+		flush();
+
+		expect(tabs[1]).toHaveAttribute("aria-selected", "true");
+		expect(tabs.map((tab) => tab.getAttribute("tabindex"))).toEqual([
+			"0",
+			"-1",
+		]);
+	});
+
+	it("selects the first enabled tab with no value and reports it once", () => {
+		const onChange = vi.fn();
+
+		const { getByRole } = render(() => (
+			<Tabs.Root onChange={onChange}>
+				<Tabs.List>
+					<Tabs.Trigger value="one" disabled>
+						One
+					</Tabs.Trigger>
+					<Tabs.Trigger value="two">Two</Tabs.Trigger>
+					<Tabs.Trigger value="three">Three</Tabs.Trigger>
+				</Tabs.List>
+				<Tabs.Content value="two">Body 2</Tabs.Content>
+			</Tabs.Root>
+		));
+		flush();
+
+		const tabs = within(getByRole("tablist")).getAllByRole("tab");
+		expect(tabs[1]).toHaveAttribute("aria-selected", "true");
+		expect(tabs[1]).toHaveAttribute("tabindex", "0");
+		expect(tabs[2]).toHaveAttribute("tabindex", "-1");
+		expect(getByRole("tabpanel")).toHaveTextContent("Body 2");
+		expect(onChange).toHaveBeenCalledTimes(1);
+		expect(onChange).toHaveBeenCalledWith("two");
+	});
+
+	it("keeps the auto-selected tab when a tab is added before it", () => {
+		const [values, setValues] = createSignal(["two", "three"]);
+
+		const { getByRole } = render(() => (
+			<Tabs.Root>
+				<Tabs.List>
+					<For each={values()}>
+						{(value) => <Tabs.Trigger value={value}>{value}</Tabs.Trigger>}
+					</For>
+				</Tabs.List>
+			</Tabs.Root>
+		));
+		flush();
+
+		expect(getByRole("tab", { name: "two" })).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
+
+		setValues(["one", "two", "three"]);
+		flush();
+
+		expect(getByRole("tab", { name: "one" })).toHaveAttribute(
+			"aria-selected",
+			"false",
+		);
+		expect(getByRole("tab", { name: "two" })).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
+	});
+
+	it("selects the first enabled tab when the selected tab is removed", () => {
+		const onChange = vi.fn();
+		const [values, setValues] = createSignal(["one", "two", "three"]);
+
+		const { getByRole } = render(() => (
+			<Tabs.Root defaultValue="three" onChange={onChange}>
+				<Tabs.List>
+					<For each={values()}>
+						{(value) => <Tabs.Trigger value={value}>{value}</Tabs.Trigger>}
+					</For>
+				</Tabs.List>
+			</Tabs.Root>
+		));
+		flush();
+
+		expect(getByRole("tab", { name: "three" })).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
+		expect(onChange).not.toHaveBeenCalled();
+
+		setValues(["one", "two"]);
+		flush();
+
+		expect(getByRole("tab", { name: "one" })).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
+		expect(getByRole("tab", { name: "one" })).toHaveAttribute("tabindex", "0");
+		expect(onChange).toHaveBeenCalledTimes(1);
+		expect(onChange).toHaveBeenCalledWith("one");
+
+		// The removed tab coming back does not take the selection back.
+		setValues(["one", "two", "three"]);
+		flush();
+
+		expect(getByRole("tab", { name: "one" })).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
+		expect(getByRole("tab", { name: "three" })).toHaveAttribute(
+			"aria-selected",
+			"false",
+		);
+		expect(onChange).toHaveBeenCalledTimes(1);
+	});
+
+	it("mounts with no value without writing its own selection source", () => {
+		const onChange = vi.fn();
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			const { getByRole } = render(() => (
+				<Tabs.Root onChange={onChange}>
+					<Tabs.List>
+						<Tabs.Trigger value="one" disabled>
+							One
+						</Tabs.Trigger>
+						<Tabs.Trigger value="two">Two</Tabs.Trigger>
+					</Tabs.List>
+					<Tabs.Content value="one">Body 1</Tabs.Content>
+					<Tabs.Content value="two">Body 2</Tabs.Content>
+				</Tabs.Root>
+			));
+			flush();
+
+			const tabs = within(getByRole("tablist")).getAllByRole("tab");
+			expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual([
+				"false",
+				"true",
+			]);
+			expect(tabs[1]).toHaveAttribute("tabindex", "0");
 			expect(diagnostics.messages()).toEqual([]);
 		} finally {
 			diagnostics.stop();
