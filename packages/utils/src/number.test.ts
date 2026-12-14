@@ -7,6 +7,9 @@ import { clamp, roundToStepPrecision, snapValueToStep } from "./number.ts";
 // cannot represent exactly.
 const step = fc.constantFrom(1, 2, 5, 10, 0.1, 0.25, 0.5, 0.01, 0.05);
 
+// Steps that `toString` writes in exponent form, such as 1e-7.
+const tinyStep = fc.constantFrom(1e-7, 2.5e-7, 5e-8, 1e-9);
+
 // A range whose bounds sit on the step grid, as slider and number field props do.
 const steppedRange = step.chain((step) =>
 	fc
@@ -21,7 +24,11 @@ const steppedRange = step.chain((step) =>
 		}),
 );
 
-const value = fc.double({ min: -1e5, max: 1e5, noNaN: true });
+// -0 is mapped to 0: the functions do not promise a sign for zero, and
+// `toBe` tells the two apart.
+const value = fc
+	.double({ min: -1e5, max: 1e5, noNaN: true })
+	.map((value) => (value === 0 ? 0 : value));
 
 // A range and a value, mostly inside the range so that snapping, not
 // clamping, decides the result.
@@ -116,7 +123,8 @@ describe("snapValueToStep", () => {
 		fc.assert(
 			fc.property(rangeAndValue, ([{ min, max, step }, value]) => {
 				const once = snapValueToStep(value, min, max, step);
-				expect(snapValueToStep(once, min, max, step)).toBe(once);
+				// Compared with ===, so that -0 and 0 count as the same value.
+				expect(snapValueToStep(once, min, max, step) === once).toBe(true);
 			}),
 		);
 	});
@@ -132,6 +140,18 @@ describe("snapValueToStep", () => {
 	});
 });
 
+describe("snapValueToStep with only a max", () => {
+	it("stays at or below max, on the grid that starts at 0", () => {
+		fc.assert(
+			fc.property(steppedRange, value, ({ max, step }, value) => {
+				const result = snapValueToStep(value, undefined, max, step);
+				expect(result).toBeLessThanOrEqual(max);
+				expect(isOnGrid(result, 0, step)).toBe(true);
+			}),
+		);
+	});
+});
+
 describe("roundToStepPrecision", () => {
 	it("is idempotent", () => {
 		fc.assert(
@@ -139,6 +159,22 @@ describe("roundToStepPrecision", () => {
 				const once = roundToStepPrecision(value, step);
 				expect(roundToStepPrecision(once, step)).toBe(once);
 			}),
+		);
+	});
+});
+
+describe("getPrecision", () => {
+	it("counts enough decimals that rounding keeps every grid point", () => {
+		fc.assert(
+			fc.property(
+				fc.oneof(step, tinyStep),
+				fc.integer({ min: -1000, max: 1000 }),
+				(step, count) => {
+					const gridPoint = count * step;
+					const rounded = roundToStepPrecision(gridPoint, step);
+					expect(Math.abs(rounded - gridPoint)).toBeLessThan(step / 1000);
+				},
+			),
 		);
 	});
 });
