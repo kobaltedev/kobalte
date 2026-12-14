@@ -64,8 +64,19 @@ describe("parseTime", () => {
 	});
 
 	it("returns undefined or a time in range for any string", () => {
+		// Random strings almost never match the pattern, so most inputs are
+		// built from 1 to 3 digit groups joined by colons, with optional spaces.
+		const digits = fc.stringMatching(/^\d{1,3}$/);
+		const timeShaped = fc
+			.tuple(
+				fc.constantFrom("", " "),
+				fc.array(digits, { minLength: 1, maxLength: 4 }),
+				fc.constantFrom("", " "),
+			)
+			.map(([before, parts, after]) => before + parts.join(":") + after);
+
 		fc.assert(
-			fc.property(fc.string(), (value) => {
+			fc.property(fc.oneof(timeShaped, fc.string()), (value) => {
 				const result = parseTime(value);
 				if (result === undefined) return;
 				expect(toSeconds(result)).toBeGreaterThanOrEqual(0);

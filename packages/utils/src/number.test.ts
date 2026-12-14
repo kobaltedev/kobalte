@@ -24,6 +24,25 @@ const steppedRange = step.chain((step) =>
 		}),
 );
 
+// A range whose min ignores the step grid, such as min 0.125 with step 0.5.
+// Snapping then has to keep min's decimals, which steppedRange never tests.
+const offGridMin = fc.constantFrom(0.125, 0.3, 1.37, -0.125, 0.001);
+const offGridRange = fc
+	.record({
+		min: offGridMin,
+		step,
+		count: fc.integer({ min: 0, max: 1000 }),
+	})
+	// max is rounded so it is written the way a prop would be: 36.651, not
+	// the 36.650999999999996 that the sum gives.
+	.map(({ min, step, count }) => ({
+		min,
+		max: Number((min + count * step).toFixed(6)),
+		step,
+	}));
+
+const range = fc.oneof(steppedRange, offGridRange);
+
 // -0 is mapped to 0: the functions do not promise a sign for zero, and
 // `toBe` tells the two apart.
 const value = fc
@@ -32,7 +51,7 @@ const value = fc
 
 // A range and a value, mostly inside the range so that snapping, not
 // clamping, decides the result.
-const rangeAndValue = steppedRange.chain((range) =>
+const rangeAndValue = range.chain((range) =>
 	fc.tuple(
 		fc.constant(range),
 		fc.oneof(
