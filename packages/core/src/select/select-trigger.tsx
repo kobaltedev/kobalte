@@ -263,7 +263,9 @@ export function SelectTrigger<T extends ValidComponent = "button">(
 		(id) => context.registerTriggerId(id),
 	);
 
-	createEffect(
+	// Register the derivation once so the listbox label tracks the field props
+	// in the same flush, instead of relaying the value with an effect.
+	context.registerListboxAriaLabelledBy(
 		() =>
 			[
 				fieldProps.ariaLabelledBy(),
@@ -273,9 +275,6 @@ export function SelectTrigger<T extends ValidComponent = "button">(
 			]
 				.filter(Boolean)
 				.join(" ") || undefined,
-		(value) => {
-			context.setListboxAriaLabelledBy(value);
-		},
 	);
 
 	return (

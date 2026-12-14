@@ -20,6 +20,7 @@ import {
 	createUniqueId,
 	merge,
 	omit,
+	type Setter,
 	untrack,
 } from "solid-js";
 import {
@@ -382,9 +383,22 @@ export function SelectBase<
 		HTMLUListElement | undefined
 	>(undefined, { ownedWrite: true });
 
-	const [listboxAriaLabelledBy, setListboxAriaLabelledBy] = createSignal<
-		string | undefined
-	>(undefined, { ownedWrite: true });
+	// Holds a getter, not a value, so the trigger can register a derivation once
+	// instead of copying its value here with an effect. The getter is boxed
+	// because the setter treats a bare function as an updater.
+	const [listboxAriaLabelledByGetter, setListboxAriaLabelledByGetter] =
+		createSignal<{ get: Accessor<string | undefined> } | undefined>(undefined, {
+			ownedWrite: true,
+		});
+	const listboxAriaLabelledBy = () => listboxAriaLabelledByGetter()?.get();
+	const registerListboxAriaLabelledBy = (get: Accessor<string | undefined>) =>
+		setListboxAriaLabelledByGetter({ get });
+	const setListboxAriaLabelledBy = ((next) => {
+		const value =
+			typeof next === "function" ? next(untrack(listboxAriaLabelledBy)) : next;
+		registerListboxAriaLabelledBy(() => value);
+		return value;
+	}) as Setter<string | undefined>;
 	const [focusStrategy, setFocusStrategy] = createSignal<
 		FocusStrategy | boolean
 	>(true);
@@ -609,6 +623,7 @@ export function SelectBase<
 		listboxId,
 		listboxAriaLabelledBy,
 		setListboxAriaLabelledBy,
+		registerListboxAriaLabelledBy,
 		setTriggerRef,
 		setContentRef,
 		setListboxRef,

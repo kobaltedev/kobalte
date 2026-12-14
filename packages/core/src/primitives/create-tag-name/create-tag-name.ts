@@ -6,13 +6,7 @@
  * https://github.com/ariakit/ariakit/blob/8a13899ff807bbf39f3d89d2d5964042ba4d5287/packages/ariakit-react-utils/src/hooks.ts
  */
 
-import {
-	type Accessor,
-	type Component,
-	createEffect,
-	createSignal,
-	untrack,
-} from "solid-js";
+import { type Accessor, type Component, createMemo } from "solid-js";
 
 /**
  * Returns the tag name by parsing an element ref.
@@ -27,21 +21,11 @@ export function createTagName(
 	ref: Accessor<HTMLElement | undefined>,
 	fallback?: Accessor<string | Component | undefined>,
 ) {
-	// The seed is a deliberate snapshot of the fallback. The effect below
-	// tracks the fallback from then on, and the ref wins over it.
-	const [tagName, setTagName] = createSignal(
-		untrack(() => stringOrUndefined(fallback?.())),
-		{ ownedWrite: true },
-	);
-
-	createEffect(
+	// Derived, not relayed through an effect: the ref wins over the fallback,
+	// and readers see a new ref or fallback in the same flush.
+	return createMemo(
 		() => ref()?.tagName.toLowerCase() || stringOrUndefined(fallback?.()),
-		(value) => {
-			setTagName(value);
-		},
 	);
-
-	return tagName;
 }
 
 function stringOrUndefined(value: any) {

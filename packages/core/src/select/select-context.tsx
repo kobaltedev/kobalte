@@ -36,6 +36,11 @@ export interface SelectContextValue {
 	listState: Accessor<ListState>;
 	keyboardDelegate: Accessor<KeyboardDelegate>;
 	setListboxAriaLabelledBy: Setter<string | undefined>;
+	/**
+	 * Registers a getter for the listbox `aria-labelledby`, so it is read in the
+	 * same flush as the values it is derived from.
+	 */
+	registerListboxAriaLabelledBy: (get: Accessor<string | undefined>) => void;
 	setTriggerRef: (el: HTMLElement) => void;
 	setContentRef: (el: HTMLElement) => void;
 	setListboxRef: (el: HTMLElement) => void;

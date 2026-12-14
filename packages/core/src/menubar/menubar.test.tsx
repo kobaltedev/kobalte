@@ -1,4 +1,8 @@
-import { createPointerEvent, installPointerEvent } from "@kobalte/tests";
+import {
+	captureReactivityDiagnostics,
+	createPointerEvent,
+	installPointerEvent,
+} from "@kobalte/tests";
 import { fireEvent, render, within } from "@solidjs/testing-library";
 
 import * as Menubar from ".";
@@ -427,5 +431,94 @@ describe("Menubar", () => {
 		} finally {
 			warn.mockRestore();
 		}
+	});
+
+	describe("reactivity", () => {
+		it("opens and switches menus without relaying the open state through effects", async () => {
+			const { getByText } = render(commonUI);
+			await flush();
+
+			const diagnostics = captureReactivityDiagnostics();
+
+			try {
+				await pointerClick(getByText("Test 1"));
+
+				expect(getByText("Test 1")).toHaveAttribute("aria-expanded", "true");
+				expect(diagnostics.messages()).toEqual([]);
+
+				await pointerClick(getByText("Test 2"));
+
+				expect(getByText("Test 1")).toHaveAttribute("aria-expanded", "false");
+				expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "true");
+				expect(diagnostics.messages()).toEqual([]);
+
+				fireEvent.keyDown(getByText("Test 2"), { key: "ArrowRight" });
+				await flush();
+
+				expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "false");
+				expect(getByText("Test 3")).toHaveAttribute("aria-expanded", "true");
+				expect(diagnostics.messages()).toEqual([]);
+			} finally {
+				diagnostics.stop();
+			}
+		});
+
+		it("reports menubar-driven open changes once through onOpenChange", async () => {
+			const onOpenChange1 = vi.fn();
+			const onOpenChange2 = vi.fn();
+
+			const { getByText } = render(() => (
+				<Menubar.Root>
+					<Menubar.Menu value="one" onOpenChange={onOpenChange1}>
+						<Menubar.Trigger>One</Menubar.Trigger>
+						<Menubar.Portal>
+							<Menubar.Content>
+								<Menubar.Item>Item 1</Menubar.Item>
+							</Menubar.Content>
+						</Menubar.Portal>
+					</Menubar.Menu>
+					<Menubar.Menu value="two" onOpenChange={onOpenChange2}>
+						<Menubar.Trigger>Two</Menubar.Trigger>
+						<Menubar.Portal>
+							<Menubar.Content>
+								<Menubar.Item>Item 2</Menubar.Item>
+							</Menubar.Content>
+						</Menubar.Portal>
+					</Menubar.Menu>
+				</Menubar.Root>
+			));
+			await flush();
+
+			await pointerClick(getByText("One"));
+
+			expect(onOpenChange1.mock.calls).toEqual([[true]]);
+			expect(onOpenChange2).not.toHaveBeenCalled();
+
+			// Hovering another trigger while a menu is open switches menus.
+			fireEvent.mouseOver(getByText("Two"));
+			await flush();
+
+			expect(onOpenChange1.mock.calls).toEqual([[true], [false]]);
+			expect(onOpenChange2.mock.calls).toEqual([[true]]);
+			expect(within(document.body).getByText("Item 2")).toBeVisible();
+		});
+
+		// Guards the open state staying writable by user interaction: the menubar
+		// is not expanded (autoFocusMenu off), so only the key press opens it.
+		it("opens a focused trigger's menu with ArrowUp while the menubar is not expanded", async () => {
+			const { getByText } = render(commonUI);
+			await flush();
+
+			fireEvent.focus(getByText("Test 1"));
+			await flush();
+
+			expect(getByText("Test 1")).toHaveAttribute("aria-expanded", "false");
+
+			fireEvent.keyDown(getByText("Test 1"), { key: "ArrowUp" });
+			await flush();
+
+			expect(getByText("Test 1")).toHaveAttribute("aria-expanded", "true");
+			expect(within(document.body).getByText("Item 1")).toBeVisible();
+		});
 	});
 });

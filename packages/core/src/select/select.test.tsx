@@ -4859,3 +4859,46 @@ describe("Select trigger with nested interactive content", () => {
 		expect(trigger).toHaveAttribute("aria-expanded", "true");
 	});
 });
+
+describe("Select listbox aria-labelledby reactivity", () => {
+	it("follows a trigger aria-label change without relaying it through an effect", () => {
+		const [label, setLabel] = createSignal<string | undefined>("Fruit");
+
+		const { getByRole } = render(() => (
+			<Select.Root
+				options={["Apple", "Banana"]}
+				itemComponent={(props) => (
+					<Select.Item item={props.item}>{props.item.rawValue}</Select.Item>
+				)}
+			>
+				<Select.Trigger aria-label={label()}>
+					<Select.Value<string>>
+						{(state) => state.selectedOption()}
+					</Select.Value>
+				</Select.Trigger>
+			</Select.Root>
+		));
+		flush();
+
+		const trigger = getByRole("button");
+		const triggerId = trigger.id;
+		expect(trigger.getAttribute("aria-labelledby")?.split(" ")).toContain(
+			triggerId,
+		);
+
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			setLabel(undefined);
+			flush();
+
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+		}
+
+		expect(
+			trigger.getAttribute("aria-labelledby")?.split(" ") ?? [],
+		).not.toContain(triggerId);
+	});
+});

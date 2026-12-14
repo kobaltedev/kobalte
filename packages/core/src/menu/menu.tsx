@@ -109,9 +109,24 @@ export function Menu(props: MenuProps) {
 		{ ownedWrite: true },
 	);
 
+	// A top-level menu inside a Menubar or NavigationMenu follows the menubar
+	// value: it opens when the menubar selects it with `autoFocusMenu` on, and
+	// closes when the menubar selects another menu or none.
+	const inMenubar =
+		parentMenuContext === undefined && optionalMenubarContext !== undefined;
+	const isMenubarSelected = () =>
+		optionalMenubarContext!.value() === rootContext.value();
+
+	// Derived from the menubar state so readers see it in the same flush as the
+	// menubar value, instead of an effect calling `open("first")`. `open()`
+	// still writes it.
 	const [focusStrategy, setFocusStrategy] = createSignal<
 		FocusStrategy | boolean
-	>(true);
+	>((prev?: FocusStrategy | boolean) =>
+		inMenubar && isMenubarSelected() && optionalMenubarContext!.autoFocusMenu()
+			? "first"
+			: (prev ?? true),
+	);
 	const [currentPlacement, setCurrentPlacement] = createSignal<Placement>(
 		untrack(() => others.placement!),
 	);
@@ -246,46 +261,19 @@ export function Menu(props: MenuProps) {
 		},
 	);
 
+	// Focusing the trigger of the menu the menubar selects is the only side
+	// effect here; the open state and focus strategy are derived above.
 	createEffect(
 		() => {
-			if (
-				parentMenuContext !== undefined ||
-				optionalMenubarContext === undefined
-			)
-				return undefined;
+			if (!inMenubar) return undefined;
 			return {
-				menubarValue: optionalMenubarContext.value(),
-				rootValue: rootContext.value()!,
+				selected: isMenubarSelected(),
 				trigger: triggerRef(),
-				autoFocus: optionalMenubarContext.autoFocusMenu(),
+				autoFocus: optionalMenubarContext!.autoFocusMenu(),
 			};
 		},
 		(state) => {
-			if (!state) return;
-			if (state.menubarValue === state.rootValue) {
-				state.trigger?.focus();
-				if (state.autoFocus) open("first");
-			} else {
-				close();
-			}
-		},
-	);
-
-	createEffect(
-		() => {
-			if (
-				parentMenuContext !== undefined ||
-				optionalMenubarContext === undefined
-			)
-				return undefined;
-			return {
-				isOpen: disclosureState.isOpen(),
-				rootValue: rootContext.value()!,
-			};
-		},
-		(state) => {
-			if (!state) return;
-			if (state.isOpen) optionalMenubarContext!.setValue(state.rootValue);
+			if (state?.selected) state.trigger?.focus();
 		},
 	);
 

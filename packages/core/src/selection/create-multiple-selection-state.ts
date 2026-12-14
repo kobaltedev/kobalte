@@ -13,7 +13,6 @@ import {
 	createMemo,
 	createSignal,
 	merge,
-	untrack,
 } from "solid-js";
 
 import { createControllableSelectionSignal } from "./create-controllable-selection-signal.ts";
@@ -90,9 +89,11 @@ export function createMultipleSelectionState(
 	});
 
 	const [selectionBehavior, setSelectionBehavior] =
+		// Derived from the prop, so a prop change reaches readers in the same
+		// flush. Interaction (e.g. long press) can still override it until the
+		// prop changes again.
 		createSignal<SelectionBehavior>(
-			// The initial value only; the effect below syncs later changes.
-			untrack(() => access(mergedProps.selectionBehavior)!),
+			() => access(mergedProps.selectionBehavior) ?? "toggle",
 		);
 
 	const selectionMode = () => access(mergedProps.selectionMode)!;
@@ -122,14 +123,6 @@ export function createMultipleSelectionState(
 		},
 		(shouldReset) => {
 			if (shouldReset) setSelectionBehavior("replace");
-		},
-	);
-
-	// If the selectionBehavior prop changes, update the state as well.
-	createEffect(
-		() => access(mergedProps.selectionBehavior) ?? "toggle",
-		(behavior) => {
-			setSelectionBehavior(behavior);
 		},
 	);
 
