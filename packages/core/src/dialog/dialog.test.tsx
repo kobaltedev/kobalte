@@ -6,7 +6,10 @@
  * https://github.com/adobe/react-spectrum/blob/810579b671791f1593108f62cdc1893de3a220e3/packages/@react-spectrum/dialog/test/Dialog.test.js
  */
 
-import { installAnimationsMock } from "@kobalte/tests";
+import {
+	captureReactivityDiagnostics,
+	installAnimationsMock,
+} from "@kobalte/tests";
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { Portal } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
@@ -294,6 +297,93 @@ describe("Dialog", () => {
 			expect(queryByRole("dialog")).not.toBeInTheDocument();
 			expect(queryByTestId("overlay")).not.toBeInTheDocument();
 		});
+	});
+
+	describe("#755 - portalled modal dialog registers its dismissable layer", () => {
+		// The bug: DismissableLayer registered itself with the layer stack in a
+		// one-shot onSettled guarded by `if (ref())`. For content inside
+		// Dialog.Portal the ref had not landed at settle time, so the layer was
+		// never registered: Escape and outside pointer-downs were ignored and the
+		// body never got `pointer-events: none`.
+		const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+
+		const renderControlledDialog = (initialOpen: boolean) => {
+			const [open, setOpen] = createSignal(initialOpen);
+
+			render(() => (
+				<Dialog.Root open={open()} onOpenChange={setOpen}>
+					<Dialog.Trigger data-testid="trigger">open</Dialog.Trigger>
+					<Dialog.Portal>
+						<Dialog.Overlay data-testid="overlay" />
+						<Dialog.Content data-testid="content">
+							<Dialog.Title>title</Dialog.Title>
+						</Dialog.Content>
+					</Dialog.Portal>
+				</Dialog.Root>
+			));
+
+			return { open };
+		};
+
+		const pressEscape = () => {
+			fireEvent.keyDown(document.activeElement ?? document.body, {
+				key: "Escape",
+				code: "Escape",
+			});
+		};
+
+		const clickOutside = () => {
+			fireEvent.pointerDown(document.body);
+			fireEvent.pointerUp(document.body);
+			fireEvent.click(document.body);
+		};
+
+		it.each([
+			["opened from the trigger", false],
+			["open on the first render", true],
+		])(
+			"closes on Escape and outside pointer-down when %s",
+			async (_, initialOpen) => {
+				const diagnostics = captureReactivityDiagnostics();
+
+				try {
+					const { open } = renderControlledDialog(initialOpen);
+
+					if (!initialOpen) {
+						fireEvent.click(screen.getByTestId("trigger"));
+					}
+					await wait();
+
+					expect(open()).toBe(true);
+					expect(screen.getByTestId("content")).toBeInTheDocument();
+					expect(document.body.style.pointerEvents).toBe("none");
+
+					pressEscape();
+					await wait();
+
+					expect(open()).toBe(false);
+					expect(screen.queryByTestId("content")).not.toBeInTheDocument();
+					expect(document.body.style.pointerEvents).toBe("");
+
+					fireEvent.click(screen.getByTestId("trigger"));
+					await wait();
+
+					expect(open()).toBe(true);
+					expect(document.body.style.pointerEvents).toBe("none");
+
+					clickOutside();
+					await wait();
+
+					expect(open()).toBe(false);
+					expect(screen.queryByTestId("content")).not.toBeInTheDocument();
+					expect(document.body.style.pointerEvents).toBe("");
+
+					expect(diagnostics.messages()).toEqual([]);
+				} finally {
+					diagnostics.stop();
+				}
+			},
+		);
 	});
 
 	describe("#768 - modal dialog without trigger restores focus correctly", () => {
