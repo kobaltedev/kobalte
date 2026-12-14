@@ -4833,4 +4833,29 @@ describe("Select trigger with nested interactive content", () => {
 		flush();
 		expect(trigger).toHaveAttribute("aria-expanded", "true");
 	});
+
+	it("still opens the listbox for keys from non-interactive content nested in the trigger", () => {
+		const { getByTestId } = render(() => (
+			<Select.Root<string>
+				options={["Apple", "Banana"]}
+				itemComponent={(props) => (
+					<Select.Item item={props.item}>{props.item.rawValue}</Select.Item>
+				)}
+			>
+				<Select.Trigger aria-label="Fruits" data-testid="trigger">
+					<span data-testid="icon" tabindex={-1}>
+						v
+					</span>
+				</Select.Trigger>
+			</Select.Root>
+		));
+		flush();
+
+		const trigger = getByTestId("trigger");
+		const icon = getByTestId("icon");
+
+		expect(fireEvent.keyDown(icon, { key: "ArrowDown" })).toBe(false);
+		flush();
+		expect(trigger).toHaveAttribute("aria-expanded", "true");
+	});
 });

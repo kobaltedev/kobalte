@@ -58,6 +58,30 @@ export type SelectTriggerProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
 > = SelectTriggerOptions & Partial<SelectTriggerCommonProps<ElementOf<T>>>;
 
+const NESTED_INTERACTIVE_SELECTOR =
+	"button, input, select, textarea, a[href], [role='button'], [role='link'], [contenteditable]:not([contenteditable='false'])";
+
+/**
+ * Whether a keyboard event comes from a native interactive element nested in
+ * the trigger (not the trigger itself), whose own key handling must win.
+ */
+function isFromNestedInteractive(
+	e: KeyboardEvent & { currentTarget: Element },
+) {
+	const target = e.target;
+	if (!(target instanceof Element) || target === e.currentTarget) {
+		return false;
+	}
+
+	const interactive = target.closest(NESTED_INTERACTIVE_SELECTOR);
+
+	return (
+		interactive != null &&
+		interactive !== e.currentTarget &&
+		e.currentTarget.contains(interactive)
+	);
+}
+
 export function SelectTrigger<T extends ValidComponent = "button">(
 	props: PolymorphicProps<T, SelectTriggerProps<T>>,
 ) {
@@ -148,9 +172,9 @@ export function SelectTrigger<T extends ValidComponent = "button">(
 			return;
 		}
 
-		// Keys from focusable content nested in the trigger (e.g. a chip's remove
+		// Keys from interactive content nested in the trigger (e.g. a chip's remove
 		// button) keep their native behaviour and must not open the listbox.
-		if (e.target !== e.currentTarget) {
+		if (isFromNestedInteractive(e)) {
 			return;
 		}
 
