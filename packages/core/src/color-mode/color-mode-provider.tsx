@@ -6,7 +6,7 @@
  * https://github.com/chakra-ui/chakra-ui/blob/main/packages/color-mode/src/color-mode-provider.tsx
  */
 
-import { createEffect, createSignal, onCleanup } from "solid-js";
+import { createEffect, createSignal, onCleanup, untrack } from "solid-js";
 
 import { ColorModeContext } from "./color-mode-context.tsx";
 import { localStorageManager } from "./storage-manager.ts";
@@ -14,6 +14,7 @@ import type {
 	ColorMode,
 	ColorModeContextType,
 	ColorModeProviderProps,
+	ColorModeStorageManager,
 	ConfigColorMode,
 } from "./types.ts";
 import {
@@ -34,17 +35,31 @@ export function ColorModeProvider(props: ColorModeProviderProps) {
 	const colorModeManager = () => props.storageManager ?? localStorageManager;
 	let colorModeListenerCleanupFn: (() => unknown) | undefined;
 
+	// A one-time initial read: the effect below follows later manager changes.
 	const [colorMode, rawSetColorMode] = createSignal(
-		getInitialColorMode(colorModeManager()),
+		getInitialColorMode(untrack(colorModeManager)),
 	);
 
-	const applyColorMode = (value: ColorMode) => {
+	const applyColorModeWith = (
+		value: ColorMode,
+		disableTransition: boolean | undefined,
+	) => {
 		rawSetColorMode(value);
 
-		setColorModeDataset(value, props.disableTransitionOnChange);
+		setColorModeDataset(value, disableTransition);
 	};
 
-	const setColorMode = (value: ConfigColorMode) => {
+	// Called from the system color scheme listener, outside any effect.
+	const applyColorMode = (value: ColorMode) =>
+		applyColorModeWith(value, props.disableTransitionOnChange);
+
+	// The manager and the transition flag are passed in, so the effect below
+	// can read the manager in its compute half and the flag untracked.
+	const setColorModeWith = (
+		value: ConfigColorMode,
+		manager: ColorModeStorageManager,
+		disableTransition: boolean | undefined,
+	) => {
 		if (colorModeListenerCleanupFn) {
 			colorModeListenerCleanupFn();
 			colorModeListenerCleanupFn = undefined;
@@ -56,18 +71,39 @@ export function ColorModeProvider(props: ColorModeProviderProps) {
 			colorModeListenerCleanupFn = addColorModeListener(applyColorMode);
 		}
 
-		applyColorMode(isSystem ? getSystemColorMode() : value);
-		colorModeManager().set(value);
+		applyColorModeWith(
+			isSystem ? getSystemColorMode() : value,
+			disableTransition,
+		);
+		manager.set(value);
 	};
+
+	// The public setter, called from event handlers.
+	const setColorMode = (value: ConfigColorMode) =>
+		setColorModeWith(
+			value,
+			colorModeManager(),
+			props.disableTransitionOnChange,
+		);
 
 	const toggleColorMode = () => {
 		setColorMode(colorMode() === "dark" ? "light" : "dark");
 	};
 
 	createEffect(
-		() => colorModeManager().get() ?? fallbackColorMode(),
-		(mode) => {
-			setColorMode(mode);
+		() => {
+			const manager = colorModeManager();
+			return { mode: manager.get() ?? fallbackColorMode(), manager };
+		},
+		({ mode, manager }) => {
+			// The transition flag is read untracked: a change to it alone must not
+			// re-apply the stored mode, which can be stale (a static SSR cookie)
+			// and would revert a user toggle.
+			setColorModeWith(
+				mode,
+				manager,
+				untrack(() => props.disableTransitionOnChange),
+			);
 		},
 	);
 

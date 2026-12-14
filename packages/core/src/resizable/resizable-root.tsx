@@ -273,7 +273,9 @@ export function ResizableRoot<T extends ValidComponent = "div">(
 				createEffect(
 					() => memo(),
 					(size) => {
-						panelData.onResize?.(size);
+						// A handler, read when called: `onResize` is a getter over the
+						// panel's props.
+						untrack(() => panelData.onResize)?.(size);
 					},
 				);
 

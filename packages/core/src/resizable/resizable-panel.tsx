@@ -180,17 +180,33 @@ export function ResizablePanel<T extends ValidComponent = "div">(
 		() => ref(),
 		(el): (() => void) | undefined => {
 			if (!el) return;
+			// The constraints and `onResize` are getters over the props, so the
+			// root reads the current values when it resizes instead of a
+			// snapshot taken at registration. The id and initial size are only
+			// used once.
 			const instance = untrack(() =>
 				context.registerPanel({
 					id: p.panelId,
 					element: el,
 					initialSize: p.initialSize,
-					minSize: p.minSize,
-					maxSize: p.maxSize,
-					collapsible: p.collapsible,
-					collapsedSize: p.collapsedSize,
-					collapseThreshold: p.collapseThreshold,
-					onResize: p.onResize,
+					get minSize() {
+						return p.minSize;
+					},
+					get maxSize() {
+						return p.maxSize;
+					},
+					get collapsible() {
+						return p.collapsible;
+					},
+					get collapsedSize() {
+						return p.collapsedSize;
+					},
+					get collapseThreshold() {
+						return p.collapseThreshold;
+					},
+					get onResize() {
+						return p.onResize;
+					},
 				}),
 			);
 			setPanelInstance(instance);
