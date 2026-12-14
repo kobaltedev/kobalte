@@ -109,19 +109,31 @@ export function createSingleSelectListState(
 		lastRawKey = key;
 		lastSelectionCount = count;
 
-		// While the selected key does not change and nothing is selected, keep
-		// the current key as long as its item is there, so a fallback holds
-		// like a selection would (e.g. a removed tab coming back does not take
-		// the selection back).
+		const keyExists = key != null && items.getItem(key) != null;
+
+		// A controlled key wins as soon as its item exists (e.g. a tab that
+		// loads after mount or comes back): the fallback was only reported,
+		// never accepted, so the parent still asks for this key.
+		if (keyExists && (rawChanged || access(props.selectedKey) !== undefined)) {
+			return key;
+		}
+
+		// While the uncontrolled key does not change and nothing is selected,
+		// keep the current key as long as its item is there, so a fallback
+		// holds like a selection would (e.g. a removed tab coming back does not
+		// take the selection back).
 		if (!rawChanged && prev != null && items.getItem(prev)) {
 			return prev;
 		}
 
-		if (key != null && items.getItem(key)) {
+		if (keyExists) {
 			return key;
 		}
 
-		return props.fallbackKey(items);
+		// With no fallback (an empty collection, e.g. on the server where items
+		// register from effects, or with no registered items at all), keep the
+		// raw key so the matching content still renders.
+		return props.fallbackKey(items) ?? key;
 	});
 
 	if (props.fallbackKey) {

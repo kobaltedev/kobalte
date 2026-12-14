@@ -1319,6 +1319,97 @@ describe("Tabs reactivity diagnostics", () => {
 	});
 });
 
+describe("Tabs controlled value and empty collection", () => {
+	function tabState(getAllByRole: (role: string) => HTMLElement[]) {
+		return getAllByRole("tab")
+			.map(
+				(tab) =>
+					`${tab.textContent}:${tab.getAttribute("aria-selected")}:${tab.getAttribute("tabindex")}`,
+			)
+			.join(" ");
+	}
+
+	it("selects the controlled value again when its tab comes back", () => {
+		const onChange = vi.fn();
+		const [values, setValues] = createSignal(["one", "two", "three"]);
+
+		const { getAllByRole } = render(() => (
+			<Tabs.Root value="three" onChange={onChange}>
+				<Tabs.List>
+					<For each={values()}>
+						{(value) => <Tabs.Trigger value={value}>{value}</Tabs.Trigger>}
+					</For>
+				</Tabs.List>
+			</Tabs.Root>
+		));
+		flush();
+
+		setValues(["one", "two"]);
+		flush();
+		expect(onChange.mock.calls).toEqual([["one"]]);
+
+		setValues(["one", "two", "three"]);
+		flush();
+
+		expect(tabState(getAllByRole)).toBe(
+			"one:false:-1 two:false:-1 three:true:0",
+		);
+		expect(onChange.mock.calls).toEqual([["one"]]);
+	});
+
+	it("selects the controlled value when its tab loads after mount", () => {
+		const onChange = vi.fn();
+		const [values, setValues] = createSignal(["one"]);
+
+		const { getAllByRole } = render(() => (
+			<Tabs.Root value="two" onChange={onChange}>
+				<Tabs.List>
+					<For each={values()}>
+						{(value) => <Tabs.Trigger value={value}>{value}</Tabs.Trigger>}
+					</For>
+				</Tabs.List>
+			</Tabs.Root>
+		));
+		flush();
+
+		setValues(["one", "two"]);
+		flush();
+
+		expect(tabState(getAllByRole)).toBe("one:false:-1 two:true:0");
+		expect(onChange.mock.calls).toEqual([["one"]]);
+	});
+
+	it("shows the panel for the default value without triggers", () => {
+		const { container } = render(() => (
+			<Tabs.Root defaultValue="two">
+				<Tabs.Content value="one">B1</Tabs.Content>
+				<Tabs.Content value="two">B2</Tabs.Content>
+			</Tabs.Root>
+		));
+		flush();
+
+		expect(container).toHaveTextContent("B2");
+		expect(container).not.toHaveTextContent("B1");
+	});
+
+	it("shows the panel for a controlled value without triggers", () => {
+		const [value, setValue] = createSignal("two");
+
+		const { container } = render(() => (
+			<Tabs.Root value={value()} onChange={setValue}>
+				<Tabs.Content value="one">B1</Tabs.Content>
+				<Tabs.Content value="two">B2</Tabs.Content>
+			</Tabs.Root>
+		));
+		flush();
+		expect(container).toHaveTextContent("B2");
+
+		setValue("one");
+		flush();
+		expect(container).toHaveTextContent("B1");
+	});
+});
+
 function ownWriteDiagnostics(messages: string[]) {
 	return messages.filter((message) => message.includes("its own write"));
 }
