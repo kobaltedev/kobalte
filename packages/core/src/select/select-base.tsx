@@ -10,7 +10,7 @@ import type { ValidationState } from "@kobalte/utils";
 import { createFormResetListener } from "@solid-primitives/form";
 import { createPresence } from "@solid-primitives/presence";
 import { access } from "@solid-primitives/utils";
-import type { JSX, ValidComponent } from "@solidjs/web";
+import { isServer, type JSX, type ValidComponent } from "@solidjs/web";
 import {
 	type Accessor,
 	type Component,
@@ -20,6 +20,7 @@ import {
 	createUniqueId,
 	merge,
 	omit,
+	type Setter,
 	untrack,
 } from "solid-js";
 import {
@@ -382,9 +383,36 @@ export function SelectBase<
 		HTMLUListElement | undefined
 	>(undefined, { ownedWrite: true });
 
-	const [listboxAriaLabelledBy, setListboxAriaLabelledBy] = createSignal<
-		string | undefined
-	>(undefined, { ownedWrite: true });
+	// Holds a getter, not a value, so the trigger can register a derivation once
+	// instead of copying its value here with an effect. The getter is boxed
+	// because the setter treats a bare function as an updater.
+	const [listboxAriaLabelledByGetter, setListboxAriaLabelledByGetter] =
+		createSignal<{ get: Accessor<string | undefined> } | undefined>(undefined, {
+			ownedWrite: true,
+		});
+	// On the server a setter call is a SERVER_WRITE, so the getter goes into a
+	// plain slot there instead. The signal is still created on both platforms
+	// so hydration ids stay aligned.
+	let serverListboxAriaLabelledByGetter:
+		| Accessor<string | undefined>
+		| undefined;
+	const listboxAriaLabelledBy = () =>
+		isServer
+			? serverListboxAriaLabelledByGetter?.()
+			: listboxAriaLabelledByGetter()?.get();
+	const registerListboxAriaLabelledBy = (get: Accessor<string | undefined>) => {
+		if (isServer) {
+			serverListboxAriaLabelledByGetter = get;
+			return;
+		}
+		setListboxAriaLabelledByGetter({ get });
+	};
+	const setListboxAriaLabelledBy = ((next) => {
+		const value =
+			typeof next === "function" ? next(untrack(listboxAriaLabelledBy)) : next;
+		registerListboxAriaLabelledBy(() => value);
+		return value;
+	}) as Setter<string | undefined>;
 	const [focusStrategy, setFocusStrategy] = createSignal<
 		FocusStrategy | boolean
 	>(true);
@@ -609,6 +637,7 @@ export function SelectBase<
 		listboxId,
 		listboxAriaLabelledBy,
 		setListboxAriaLabelledBy,
+		registerListboxAriaLabelledBy,
 		setTriggerRef,
 		setContentRef,
 		setListboxRef,

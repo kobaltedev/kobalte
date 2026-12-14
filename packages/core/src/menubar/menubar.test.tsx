@@ -1,5 +1,10 @@
-import { createPointerEvent, installPointerEvent } from "@kobalte/tests";
+import {
+	captureReactivityDiagnostics,
+	createPointerEvent,
+	installPointerEvent,
+} from "@kobalte/tests";
 import { fireEvent, render, within } from "@solidjs/testing-library";
+import { createSignal } from "solid-js";
 
 import * as Menubar from ".";
 
@@ -427,5 +432,272 @@ describe("Menubar", () => {
 		} finally {
 			warn.mockRestore();
 		}
+	});
+
+	describe("reactivity", () => {
+		it("opens and switches menus without relaying the open state through effects", async () => {
+			const { getByText } = render(commonUI);
+			await flush();
+
+			const diagnostics = captureReactivityDiagnostics();
+
+			try {
+				await pointerClick(getByText("Test 1"));
+
+				expect(getByText("Test 1")).toHaveAttribute("aria-expanded", "true");
+				expect(diagnostics.messages()).toEqual([]);
+
+				await pointerClick(getByText("Test 2"));
+
+				expect(getByText("Test 1")).toHaveAttribute("aria-expanded", "false");
+				expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "true");
+				expect(diagnostics.messages()).toEqual([]);
+
+				fireEvent.keyDown(getByText("Test 2"), { key: "ArrowRight" });
+				await flush();
+
+				expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "false");
+				expect(getByText("Test 3")).toHaveAttribute("aria-expanded", "true");
+				expect(diagnostics.messages()).toEqual([]);
+			} finally {
+				diagnostics.stop();
+			}
+		});
+
+		it("reports menubar-driven open changes once through onOpenChange", async () => {
+			const onOpenChange1 = vi.fn();
+			const onOpenChange2 = vi.fn();
+
+			const { getByText } = render(() => (
+				<Menubar.Root>
+					<Menubar.Menu value="one" onOpenChange={onOpenChange1}>
+						<Menubar.Trigger>One</Menubar.Trigger>
+						<Menubar.Portal>
+							<Menubar.Content>
+								<Menubar.Item>Item 1</Menubar.Item>
+							</Menubar.Content>
+						</Menubar.Portal>
+					</Menubar.Menu>
+					<Menubar.Menu value="two" onOpenChange={onOpenChange2}>
+						<Menubar.Trigger>Two</Menubar.Trigger>
+						<Menubar.Portal>
+							<Menubar.Content>
+								<Menubar.Item>Item 2</Menubar.Item>
+							</Menubar.Content>
+						</Menubar.Portal>
+					</Menubar.Menu>
+				</Menubar.Root>
+			));
+			await flush();
+
+			await pointerClick(getByText("One"));
+
+			expect(onOpenChange1.mock.calls).toEqual([[true]]);
+			expect(onOpenChange2).not.toHaveBeenCalled();
+
+			// Hovering another trigger while a menu is open switches menus.
+			fireEvent.mouseOver(getByText("Two"));
+			await flush();
+
+			expect(onOpenChange1.mock.calls).toEqual([[true], [false]]);
+			expect(onOpenChange2.mock.calls).toEqual([[true]]);
+			expect(within(document.body).getByText("Item 2")).toBeVisible();
+		});
+
+		// Menu "one" is controlled. Its content ignores outside focus and
+		// interaction, so only the menubar can close it.
+		const controlledUI = (
+			open: () => boolean,
+			onOpenChange: (open: boolean) => void,
+		) => (
+			<Menubar.Root>
+				<Menubar.Menu value="one" open={open()} onOpenChange={onOpenChange}>
+					<Menubar.Trigger>One</Menubar.Trigger>
+					<Menubar.Portal>
+						<Menubar.Content
+							onFocusOutside={(e) => e.preventDefault()}
+							onInteractOutside={(e) => e.preventDefault()}
+						>
+							<Menubar.Item>Item 1</Menubar.Item>
+						</Menubar.Content>
+					</Menubar.Portal>
+				</Menubar.Menu>
+				<Menubar.Menu value="two">
+					<Menubar.Trigger>Two</Menubar.Trigger>
+					<Menubar.Portal>
+						<Menubar.Content>
+							<Menubar.Item>Item 2</Menubar.Item>
+						</Menubar.Content>
+					</Menubar.Portal>
+				</Menubar.Menu>
+			</Menubar.Root>
+		);
+
+		it("keeps a menu with a controlled open of true at mount open", async () => {
+			const [open, setOpen] = createSignal(true);
+			const calls: boolean[] = [];
+
+			const { getByText } = render(() =>
+				controlledUI(open, (isOpen) => {
+					calls.push(isOpen);
+					setOpen(isOpen);
+				}),
+			);
+			await flush();
+
+			expect(calls).toEqual([]);
+			expect(open()).toBe(true);
+			expect(getByText("One")).toHaveAttribute("aria-expanded", "true");
+		});
+
+		it("reports a controlled-open menu closed when the menubar moves to another menu", async () => {
+			const [open, setOpen] = createSignal(false);
+			const calls: boolean[] = [];
+
+			const { getByText } = render(() =>
+				controlledUI(open, (isOpen) => {
+					calls.push(isOpen);
+					setOpen(isOpen);
+				}),
+			);
+			await flush();
+
+			setOpen(true);
+			await flush();
+
+			expect(getByText("One")).toHaveAttribute("aria-expanded", "true");
+			expect(calls).toEqual([]);
+
+			fireEvent.keyDown(getByText("One"), { key: "ArrowRight" });
+			await flush();
+
+			expect(calls).toEqual([false]);
+			expect(open()).toBe(false);
+			expect(getByText("One")).toHaveAttribute("aria-expanded", "false");
+		});
+
+		it("keeps a controlled menu closed after an item is selected", async () => {
+			const [open, setOpen] = createSignal(false);
+			const calls: boolean[] = [];
+
+			const { getByText } = render(() =>
+				controlledUI(open, (isOpen) => {
+					calls.push(isOpen);
+					setOpen(isOpen);
+				}),
+			);
+			await flush();
+
+			await pointerClick(getByText("One"));
+			expect(calls).toEqual([true]);
+			expect(open()).toBe(true);
+
+			await pointerClick(within(document.body).getByText("Item 1"));
+			await flush();
+			await flush();
+
+			expect(calls).toEqual([true, false]);
+			expect(open()).toBe(false);
+			expect(getByText("One")).toHaveAttribute("aria-expanded", "false");
+		});
+
+		it("reports opening a controlled menu once when the parent declines it", async () => {
+			const calls: boolean[] = [];
+
+			const { getByText } = render(() =>
+				controlledUI(
+					() => false,
+					(isOpen) => calls.push(isOpen),
+				),
+			);
+			await flush();
+
+			await pointerClick(getByText("One"));
+			await flush();
+
+			expect(calls).toEqual([true]);
+			expect(getByText("One")).toHaveAttribute("aria-expanded", "false");
+		});
+
+		it("reports a controlled menu closed when the menubar moves on after an earlier Escape", async () => {
+			const [open, setOpen] = createSignal(false);
+			const calls: boolean[] = [];
+
+			const { getByText } = render(() =>
+				controlledUI(open, (isOpen) => {
+					calls.push(isOpen);
+					setOpen(isOpen);
+				}),
+			);
+			await flush();
+
+			setOpen(true);
+			await flush();
+
+			fireEvent.keyDown(within(document.body).getByRole("menu"), {
+				key: "Escape",
+			});
+			await flush();
+
+			expect(calls).toEqual([false]);
+			expect(open()).toBe(false);
+
+			setOpen(true);
+			await flush();
+
+			expect(getByText("One")).toHaveAttribute("aria-expanded", "true");
+
+			fireEvent.keyDown(getByText("One"), { key: "ArrowRight" });
+			await flush();
+
+			expect(calls).toEqual([false, false]);
+			expect(open()).toBe(false);
+			expect(getByText("One")).toHaveAttribute("aria-expanded", "false");
+		});
+
+		it("keeps an uncontrolled menu closed when the menubar value is pinned", async () => {
+			const onOpenChange = vi.fn();
+			const onValueChange = vi.fn();
+
+			const { getByText } = render(() => (
+				<Menubar.Root value={null} onValueChange={onValueChange}>
+					<Menubar.Menu value="one" onOpenChange={onOpenChange}>
+						<Menubar.Trigger>One</Menubar.Trigger>
+						<Menubar.Portal>
+							<Menubar.Content>
+								<Menubar.Item>Item 1</Menubar.Item>
+							</Menubar.Content>
+						</Menubar.Portal>
+					</Menubar.Menu>
+				</Menubar.Root>
+			));
+			await flush();
+
+			await pointerClick(getByText("One"));
+			await flush();
+
+			expect(onValueChange.mock.calls).toEqual([["one"]]);
+			expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
+			expect(getByText("One")).toHaveAttribute("aria-expanded", "false");
+			expect(within(document.body).queryByRole("menu")).toBeNull();
+		});
+
+		// Guards the open state staying writable by user interaction: the menubar
+		// is not expanded (autoFocusMenu off), so only the key press opens it.
+		it("opens a focused trigger's menu with ArrowUp while the menubar is not expanded", async () => {
+			const { getByText } = render(commonUI);
+			await flush();
+
+			fireEvent.focus(getByText("Test 1"));
+			await flush();
+
+			expect(getByText("Test 1")).toHaveAttribute("aria-expanded", "false");
+
+			fireEvent.keyDown(getByText("Test 1"), { key: "ArrowUp" });
+			await flush();
+
+			expect(getByText("Test 1")).toHaveAttribute("aria-expanded", "true");
+			expect(within(document.body).getByText("Item 1")).toBeVisible();
+		});
 	});
 });

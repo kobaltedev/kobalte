@@ -109,8 +109,10 @@ export function MenubarRoot<T extends ValidComponent = "div">(
 		},
 	);
 
+	// The last non-null menubar value, derived so the roving tabindex sees it in
+	// the same flush as `value`. MenuTrigger still seeds it on mount.
 	const [lastValue, setLastValue] = createSignal<string | undefined>(
-		undefined,
+		(prev?: string) => value() ?? prev,
 		{ ownedWrite: true },
 	);
 
@@ -244,13 +246,6 @@ export function MenubarRoot<T extends ValidComponent = "div">(
 			if (focusOnAlt) window.addEventListener("keydown", keydownHandler);
 			else window.removeEventListener("keydown", keydownHandler);
 			return () => window.removeEventListener("keydown", keydownHandler);
-		},
-	);
-
-	createEffect(
-		() => value(),
-		(val) => {
-			if (val != null) setLastValue(val!);
 		},
 	);
 

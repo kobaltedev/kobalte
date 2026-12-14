@@ -1118,3 +1118,61 @@ describe("Listbox virtualized", () => {
 		}
 	});
 });
+
+describe("Listbox selectionBehavior reactivity", () => {
+	it("follows a selectionBehavior prop change without relaying it through an effect", () => {
+		const [behavior, setBehavior] = createSignal<"toggle" | "replace">(
+			"toggle",
+		);
+
+		const { getAllByRole } = render(() => (
+			<Listbox.Root
+				options={DATA_SOURCE}
+				optionValue="key"
+				optionTextValue="textValue"
+				optionDisabled="disabled"
+				selectionMode="multiple"
+				selectionBehavior={behavior()}
+				renderItem={(item) => (
+					<Listbox.Item item={item}>{item.rawValue.label}</Listbox.Item>
+				)}
+			/>
+		));
+		flush();
+
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			setBehavior("replace");
+			flush();
+
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+		}
+
+		// "replace": selecting an item replaces the previous selection.
+		const [one, two] = getAllByRole("option");
+		fireEvent(
+			one!,
+			createPointerEvent("pointerdown", { pointerId: 1, pointerType: "mouse" }),
+		);
+		fireEvent(
+			one!,
+			createPointerEvent("pointerup", { pointerId: 1, pointerType: "mouse" }),
+		);
+		flush();
+		fireEvent(
+			two!,
+			createPointerEvent("pointerdown", { pointerId: 1, pointerType: "mouse" }),
+		);
+		fireEvent(
+			two!,
+			createPointerEvent("pointerup", { pointerId: 1, pointerType: "mouse" }),
+		);
+		flush();
+
+		expect(one).toHaveAttribute("aria-selected", "false");
+		expect(two).toHaveAttribute("aria-selected", "true");
+	});
+});

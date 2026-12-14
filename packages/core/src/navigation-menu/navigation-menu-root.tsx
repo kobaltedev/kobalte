@@ -157,15 +157,8 @@ export function NavigationMenuRoot<T extends ValidComponent = "ul">(
 
 	const [previousMenu, setPreviousMenu] = createSignal<string>();
 
-	const [show, setShow] = createSignal(false);
-	const [expanded, setExpanded] = createSignal(false);
-
-	createEffect(
+	const expanded = createMemo(
 		() => !!(value() && !value()!.includes("link-trigger-") && autoFocusMenu()),
-		(isVisible) => {
-			setExpanded(isVisible);
-			setShow(isVisible);
-		},
 	);
 
 	const dataset: Accessor<NavigationMenuDataSet> = createMemo(() => ({
@@ -174,7 +167,7 @@ export function NavigationMenuRoot<T extends ValidComponent = "ul">(
 	}));
 
 	const { isMounted: viewportPresent } = createPresence(
-		() => mergedProps.forceMount || show() || expanded() || undefined,
+		() => mergedProps.forceMount || expanded() || undefined,
 		{ transitionDuration: 0, animations: true, element: viewportRef },
 	);
 
