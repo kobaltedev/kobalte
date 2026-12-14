@@ -4787,3 +4787,75 @@ describe("Select label reactivity diagnostics", () => {
 		}
 	});
 });
+
+describe("Select trigger with nested interactive content", () => {
+	it("lets keys pressed on a button nested in the trigger keep their native behaviour", () => {
+		const { getByTestId, getByLabelText } = render(() => (
+			<Select.Root<string>
+				multiple
+				options={["Apple", "Banana"]}
+				defaultValue={["Apple", "Banana"]}
+				itemComponent={(props) => (
+					<Select.Item item={props.item}>{props.item.rawValue}</Select.Item>
+				)}
+			>
+				<Select.Trigger aria-label="Fruits" as="div" data-testid="trigger">
+					<Select.Value<string>>
+						{(state) => (
+							<button
+								type="button"
+								aria-label="remove Apple"
+								onPointerDown={(e) => e.stopPropagation()}
+								onClick={() => state.remove("Apple")}
+							>
+								x
+							</button>
+						)}
+					</Select.Value>
+				</Select.Trigger>
+			</Select.Root>
+		));
+		flush();
+
+		const trigger = getByTestId("trigger");
+		expect(trigger).toHaveAttribute("role", "button");
+		const remove = getByLabelText("remove Apple");
+
+		for (const key of ["Enter", " ", "ArrowDown", "ArrowUp", "a"]) {
+			// fireEvent returns false when the trigger called preventDefault.
+			expect(fireEvent.keyDown(remove, { key })).toBe(true);
+			flush();
+			expect(trigger).toHaveAttribute("aria-expanded", "false");
+		}
+
+		// Keys on the trigger itself still open the listbox.
+		fireEvent.keyDown(trigger, { key: "Enter" });
+		flush();
+		expect(trigger).toHaveAttribute("aria-expanded", "true");
+	});
+
+	it("still opens the listbox for keys from non-interactive content nested in the trigger", () => {
+		const { getByTestId } = render(() => (
+			<Select.Root<string>
+				options={["Apple", "Banana"]}
+				itemComponent={(props) => (
+					<Select.Item item={props.item}>{props.item.rawValue}</Select.Item>
+				)}
+			>
+				<Select.Trigger aria-label="Fruits" data-testid="trigger">
+					<span data-testid="icon" tabindex={-1}>
+						v
+					</span>
+				</Select.Trigger>
+			</Select.Root>
+		));
+		flush();
+
+		const trigger = getByTestId("trigger");
+		const icon = getByTestId("icon");
+
+		expect(fireEvent.keyDown(icon, { key: "ArrowDown" })).toBe(false);
+		flush();
+		expect(trigger).toHaveAttribute("aria-expanded", "true");
+	});
+});

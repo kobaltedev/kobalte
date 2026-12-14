@@ -310,3 +310,34 @@ describe("ColorSlider (characterization)", () => {
 		expect(getByTestId("root")).toHaveAttribute("data-readonly");
 	});
 });
+
+describe("ColorSlider hidden form input (#811)", () => {
+	it("exposes only the thumb as a slider and hides the nested input", () => {
+		const { getAllByRole, getByTestId } = render(() => (
+			<Slider channel="hue" defaultValue={parseColor("hsl(0, 100%, 50%)")} />
+		));
+		flush();
+
+		const sliders = getAllByRole("slider");
+		expect(sliders).toHaveLength(1);
+		expect(sliders[0]).toBe(getByTestId("thumb"));
+
+		const input = getByTestId("input") as HTMLInputElement;
+		expect(input.hidden).toBe(true);
+		expect(input).toHaveAttribute("aria-hidden", "true");
+		expect(input).toHaveAttribute("tabindex", "-1");
+		expect(input).not.toHaveAttribute("aria-valuetext");
+	});
+
+	it("moves focus to the thumb when the label is clicked", () => {
+		const { getByTestId, getByText } = render(() => (
+			<Slider channel="hue" defaultValue={parseColor("hsl(0, 100%, 50%)")} />
+		));
+		flush();
+
+		fireEvent.click(getByText("Channel"));
+		flush();
+
+		expect(document.activeElement).toBe(getByTestId("thumb"));
+	});
+});

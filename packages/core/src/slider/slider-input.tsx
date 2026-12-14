@@ -15,7 +15,9 @@ export interface SliderInputProps extends ComponentProps<"input"> {
 }
 
 /**
- * The native html input that is visually hidden in the slider thumb.
+ * The native html input used to submit the thumb value with a form.
+ * It is hidden from everyone (`hidden` + `aria-hidden`) and removed from the
+ * focus order, so it doesn't duplicate the `role="slider"` thumb it is nested in.
  */
 export function SliderInput(props: SliderInputProps) {
 	const formControlContext = useFormControlContext();
@@ -29,11 +31,17 @@ export function SliderInput(props: SliderInputProps) {
 		props,
 	);
 
-	const formControlFieldProps = omit(mergedProps, "style", "onChange");
+	const formControlFieldProps = omit(
+		mergedProps,
+		"style",
+		"onChange",
+		"onClick",
+	);
 	const others = omit(
 		mergedProps,
 		"style",
 		"onChange",
+		"onClick",
 		...FORM_CONTROL_FIELD_PROP_NAMES,
 	);
 
@@ -61,15 +69,43 @@ export function SliderInput(props: SliderInputProps) {
 		target.value = String(context.state.values()[thumb.index()]) ?? "";
 	};
 
-	const valueText = () =>
-		thumb.index() === -1 ? "" : context.state.getThumbValueLabel(thumb.index());
+	// A click on a `<label for>` pointing at this input (e.g. the form control
+	// label) is forwarded here by the browser. The input is `display: none` and
+	// can't take focus, so move focus to the thumb, the actual slider.
+	// Browsers don't forward the click when the input is disabled.
+	// A wrapping `<label>` also forwards clicks made on the slider itself, and on
+	// a multi-thumb slider every input shares the same id, so a forwarded click
+	// always lands on the first thumb's input. Leave focus alone when a thumb of
+	// this slider already has it, or pressing the second thumb would move focus
+	// to the first one.
+	const onClick: JSX.EventHandlerUnion<HTMLInputElement, MouseEvent> = (e) => {
+		callHandler(
+			e as MouseEvent & { currentTarget: HTMLInputElement; target: Element },
+			mergedProps.onClick as
+				| JSX.EventHandlerUnion<HTMLInputElement, MouseEvent>
+				| undefined,
+		);
+
+		if (e.defaultPrevented) return;
+
+		const activeElement = document.activeElement;
+		const thumbs = context.thumbs();
+
+		if (activeElement && thumbs.some((t) => t.ref()?.contains(activeElement))) {
+			return;
+		}
+
+		(thumbs[thumb.index()]?.ref() as HTMLElement | undefined)?.focus();
+	};
 
 	return (
 		<input
 			type="range"
 			id={fieldProps.id()}
 			name={formControlContext.name()}
-			tabindex={context.state.isDisabled() ? undefined : -1}
+			hidden
+			aria-hidden="true"
+			tabindex={-1}
 			min={context.state.getThumbMinValue(thumb.index())}
 			max={context.state.getThumbMaxValue(thumb.index())}
 			step={context.state.step()}
@@ -78,17 +114,8 @@ export function SliderInput(props: SliderInputProps) {
 			disabled={formControlContext.isDisabled()}
 			readonly={formControlContext.isReadOnly()}
 			style={combineStyle({ ...visuallyHiddenStyles }, mergedProps.style)}
-			aria-orientation={context.state.orientation()}
-			aria-valuetext={valueText()}
-			aria-label={fieldProps.ariaLabel()}
-			aria-labelledby={fieldProps.ariaLabelledBy()}
-			aria-describedby={fieldProps.ariaDescribedBy()}
-			aria-invalid={
-				formControlContext.validationState() === "invalid" ? "true" : undefined
-			}
-			aria-disabled={formControlContext.isDisabled() ? "true" : undefined}
-			aria-readonly={formControlContext.isReadOnly() ? "true" : undefined}
 			onChange={onChange}
+			onClick={onClick}
 			{...context.dataset()}
 			{...others}
 		/>

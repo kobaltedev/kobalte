@@ -13,6 +13,11 @@ export interface ColorWheelInputProps extends ComponentProps<"input"> {
 	style?: JSX.CSSProperties | string;
 }
 
+/**
+ * The native html input used to submit the hue with a form.
+ * It is hidden from everyone (`hidden` + `aria-hidden`) and removed from the
+ * focus order, so it doesn't duplicate the `role="slider"` thumb it is nested in.
+ */
 export function ColorWheelInput(props: ColorWheelInputProps) {
 	const formControlContext = useFormControlContext();
 	const context = useColorWheelContext();
@@ -24,11 +29,17 @@ export function ColorWheelInput(props: ColorWheelInputProps) {
 		props,
 	);
 
-	const formControlFieldProps = omit(mergedProps, "style", "onChange");
+	const formControlFieldProps = omit(
+		mergedProps,
+		"style",
+		"onChange",
+		"onClick",
+	);
 	const others = omit(
 		mergedProps,
 		"style",
 		"onChange",
+		"onClick",
 		...FORM_CONTROL_FIELD_PROP_NAMES,
 	);
 
@@ -56,12 +67,31 @@ export function ColorWheelInput(props: ColorWheelInputProps) {
 		target.value = String(context.state.hue()) ?? "";
 	};
 
+	// A click on a `<label for>` pointing at this input (e.g. the form control
+	// label) is forwarded here by the browser. The input is `display: none` and
+	// can't take focus, so move focus to the thumb, the actual slider.
+	// Browsers don't forward the click when the input is disabled.
+	const onClick: JSX.EventHandlerUnion<HTMLInputElement, MouseEvent> = (e) => {
+		callHandler(
+			e as MouseEvent & { currentTarget: HTMLInputElement; target: Element },
+			mergedProps.onClick as
+				| JSX.EventHandlerUnion<HTMLInputElement, MouseEvent>
+				| undefined,
+		);
+
+		if (e.defaultPrevented) return;
+
+		context.thumbRef()?.focus();
+	};
+
 	return (
 		<input
 			type="range"
 			id={fieldProps.id()}
 			name={formControlContext.name()}
-			tabindex={context.state.isDisabled() ? undefined : -1}
+			hidden
+			aria-hidden="true"
+			tabindex={-1}
 			min={context.state.minValue()}
 			max={context.state.maxValue()}
 			step={context.state.step()}
@@ -70,16 +100,8 @@ export function ColorWheelInput(props: ColorWheelInputProps) {
 			disabled={formControlContext.isDisabled()}
 			readonly={formControlContext.isReadOnly()}
 			style={combineStyle({ ...visuallyHiddenStyles }, mergedProps.style)}
-			aria-valuetext={context.getThumbValueLabel()}
-			aria-label={fieldProps.ariaLabel()}
-			aria-labelledby={fieldProps.ariaLabelledBy()}
-			aria-describedby={fieldProps.ariaDescribedBy()}
-			aria-invalid={
-				formControlContext.validationState() === "invalid" ? "true" : undefined
-			}
-			aria-disabled={formControlContext.isDisabled() ? "true" : undefined}
-			aria-readonly={formControlContext.isReadOnly() ? "true" : undefined}
 			onChange={onChange}
+			onClick={onClick}
 			{...formControlContext.dataset()}
 			{...others}
 		/>

@@ -37,6 +37,9 @@ export interface ColorWheelThumbRenderProps extends ColorWheelThumbCommonProps {
 	"aria-valuemin": number;
 	"aria-valuenow": number | undefined;
 	"aria-valuemax": number;
+	"aria-readonly": "true" | undefined;
+	"aria-disabled": "true" | undefined;
+	"aria-invalid": "true" | undefined;
 }
 
 export type ColorWheelThumbProps<
@@ -164,6 +167,11 @@ export function ColorWheelThumb<T extends ValidComponent = "span">(
 			aria-valuemin={context.state.minValue()}
 			aria-valuenow={context.state.hue()}
 			aria-valuemax={context.state.maxValue()}
+			aria-readonly={formControlContext.isReadOnly() ? "true" : undefined}
+			aria-disabled={formControlContext.isDisabled() ? "true" : undefined}
+			aria-invalid={
+				formControlContext.validationState() === "invalid" ? "true" : undefined
+			}
 			aria-label={fieldProps.ariaLabel()}
 			aria-labelledby={fieldProps.ariaLabelledBy()}
 			aria-describedby={fieldProps.ariaDescribedBy()}
