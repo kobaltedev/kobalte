@@ -205,6 +205,30 @@ describe("Slider readOnly", () => {
 		expect(onChangeEnd).not.toHaveBeenCalled();
 	});
 
+	it("keeps the decimals of a fractional minValue when stepping", () => {
+		const onChange = vi.fn();
+		const { getByTestId } = render(() => (
+			<TestSlider
+				minValue={0.125}
+				maxValue={10}
+				step={0.5}
+				defaultValue={[0.125]}
+				onChange={onChange}
+			/>
+		));
+		flush();
+		const thumb = getByTestId("thumb");
+		thumb.focus();
+		flush();
+		fireEvent.keyDown(thumb, { key: "ArrowRight" });
+		flush();
+		expect(onChange).toHaveBeenLastCalledWith([0.625]);
+		fireEvent.keyDown(thumb, { key: "ArrowRight" });
+		flush();
+		expect(onChange).toHaveBeenLastCalledWith([1.125]);
+		expect(thumb).toHaveAttribute("aria-valuenow", "1.125");
+	});
+
 	it("reports a pending keyboard change on blur when readOnly turns on before blur", () => {
 		const [readOnly, setReadOnly] = createSignal(false);
 		const onChange = vi.fn();

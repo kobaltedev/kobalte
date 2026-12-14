@@ -18,7 +18,10 @@ export function clamp(
 }
 
 export function roundToStepPrecision(value: number, step: number): number {
-	const precision = getPrecision(step);
+	return roundToPrecision(value, getPrecision(step));
+}
+
+function roundToPrecision(value: number, precision: number): number {
 	if (precision > 0) {
 		const pow = 10 ** precision;
 		value = Math.round(value * pow) / pow;
@@ -49,12 +52,18 @@ export function snapValueToStep(
 ): number {
 	min = Number(min);
 	max = Number(max);
+	// Steps count from min, so a valid value carries min's decimals as well as
+	// step's (min 0.125 and step 0.5 give 0.625).
+	const precision = Math.max(
+		getPrecision(step),
+		Number.isNaN(min) ? 0 : getPrecision(min),
+	);
 	const remainder = (value - (Number.isNaN(min) ? 0 : min)) % step;
-	let snappedValue = roundToStepPrecision(
+	let snappedValue = roundToPrecision(
 		Math.abs(remainder) * 2 >= step
 			? value + Math.sign(remainder) * (step - Math.abs(remainder))
 			: value - remainder,
-		step,
+		precision,
 	);
 
 	if (!Number.isNaN(min)) {
@@ -68,8 +77,8 @@ export function snapValueToStep(
 		snappedValue = Math.floor(roundToStepPrecision(max / step, step)) * step;
 	}
 
-	// correct floating point behavior by rounding to step precision
-	snappedValue = roundToStepPrecision(snappedValue, step);
+	// correct floating point behavior by rounding to the precision of the step grid
+	snappedValue = roundToPrecision(snappedValue, precision);
 
 	return snappedValue;
 }
