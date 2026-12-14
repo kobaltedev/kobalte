@@ -1,4 +1,6 @@
+import { captureReactivityDiagnostics } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
+import { createSignal, flush } from "solid-js";
 import { vi } from "vitest";
 
 import * as Calendar from ".";
@@ -193,5 +195,72 @@ describe("Calendar", () => {
 		));
 
 		expect(getByRole("grid")).toHaveAttribute("aria-disabled", "true");
+	});
+
+	describe("visible range follows the focused date (no effect relays)", () => {
+		const heading = (container: HTMLElement) =>
+			container.querySelector("h2")?.textContent;
+
+		it("moves to the next month in the same flush as a keyboard move", () => {
+			const diagnostics = captureReactivityDiagnostics();
+
+			try {
+				const { container } = render(() => (
+					<CalendarExample
+						selectionMode="single"
+						defaultFocusedValue={new Date(2024, 0, 31)}
+					/>
+				));
+				flush();
+
+				const cell = getCell(container, "2024-01-31");
+				cell.focus();
+				flush();
+				fireEvent.keyDown(cell, { key: "ArrowRight" });
+				flush();
+
+				expect(heading(container)).toBe("February 2024");
+				expect(document.activeElement).toBe(getCell(container, "2024-02-01"));
+				expect(diagnostics.messages()).toEqual([]);
+			} finally {
+				diagnostics.stop();
+			}
+		});
+
+		it("follows a controlled focusedValue and a new minValue", () => {
+			const diagnostics = captureReactivityDiagnostics();
+
+			try {
+				const [focused, setFocused] = createSignal(new Date(2024, 0, 15));
+				const [min, setMin] = createSignal(new Date(2024, 0, 1));
+
+				const { container } = render(() => (
+					<CalendarExample
+						selectionMode="single"
+						focusedValue={focused()}
+						onFocusChange={setFocused}
+						minValue={min()}
+					/>
+				));
+				flush();
+				expect(heading(container)).toBe("January 2024");
+
+				setFocused(new Date(2024, 4, 3));
+				flush();
+				expect(heading(container)).toBe("May 2024");
+
+				setFocused(new Date(2024, 0, 15));
+				flush();
+				expect(heading(container)).toBe("January 2024");
+
+				setMin(new Date(2024, 2, 3));
+				flush();
+				expect(heading(container)).toBe("March 2024");
+
+				expect(diagnostics.messages()).toEqual([]);
+			} finally {
+				diagnostics.stop();
+			}
+		});
 	});
 });
