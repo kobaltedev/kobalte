@@ -305,8 +305,6 @@ describe("Dialog", () => {
 		// Dialog.Portal the ref had not landed at settle time, so the layer was
 		// never registered: Escape and outside pointer-downs were ignored and the
 		// body never got `pointer-events: none`.
-		const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
-
 		const renderControlledDialog = (initialOpen: boolean) => {
 			const [open, setOpen] = createSignal(initialOpen);
 
@@ -352,31 +350,44 @@ describe("Dialog", () => {
 					if (!initialOpen) {
 						fireEvent.click(screen.getByTestId("trigger"));
 					}
-					await wait();
 
-					expect(open()).toBe(true);
+					await waitFor(() => expect(open()).toBe(true));
 					expect(screen.getByTestId("content")).toBeInTheDocument();
-					expect(document.body.style.pointerEvents).toBe("none");
+					// The layer is registered once the body is blocked.
+					await waitFor(() =>
+						expect(document.body.style.pointerEvents).toBe("none"),
+					);
 
 					pressEscape();
-					await wait();
 
-					expect(open()).toBe(false);
-					expect(screen.queryByTestId("content")).not.toBeInTheDocument();
-					expect(document.body.style.pointerEvents).toBe("");
+					await waitFor(() => expect(open()).toBe(false));
+					await waitFor(() =>
+						expect(screen.queryByTestId("content")).not.toBeInTheDocument(),
+					);
+					await waitFor(() =>
+						expect(document.body.style.pointerEvents).toBe(""),
+					);
 
 					fireEvent.click(screen.getByTestId("trigger"));
-					await wait();
 
-					expect(open()).toBe(true);
-					expect(document.body.style.pointerEvents).toBe("none");
+					await waitFor(() => expect(open()).toBe(true));
+					await waitFor(() =>
+						expect(document.body.style.pointerEvents).toBe("none"),
+					);
 
-					clickOutside();
-					await wait();
-
-					expect(open()).toBe(false);
-					expect(screen.queryByTestId("content")).not.toBeInTheDocument();
-					expect(document.body.style.pointerEvents).toBe("");
+					// interactOutside attaches its document listeners on a timer after
+					// the layer mounts (so the opening click can't dismiss it), so
+					// retry the outside click until one lands.
+					await waitFor(() => {
+						clickOutside();
+						expect(open()).toBe(false);
+					});
+					await waitFor(() =>
+						expect(screen.queryByTestId("content")).not.toBeInTheDocument(),
+					);
+					await waitFor(() =>
+						expect(document.body.style.pointerEvents).toBe(""),
+					);
 
 					expect(diagnostics.messages()).toEqual([]);
 				} finally {
