@@ -254,6 +254,59 @@ describe("DropdownMenu", () => {
 		});
 	});
 
+	describe("item rendered as a link (#859)", () => {
+		const renderLinkMenu = (onSelect: () => void, onClick: () => void) => {
+			render(() => (
+				<DropdownMenu.Root defaultOpen>
+					<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+					<DropdownMenu.Portal>
+						<DropdownMenu.Content>
+							<DropdownMenu.Item
+								as="a"
+								href="#settings"
+								onSelect={onSelect}
+								onClick={onClick}
+							>
+								Settings
+							</DropdownMenu.Item>
+						</DropdownMenu.Content>
+					</DropdownMenu.Portal>
+				</DropdownMenu.Root>
+			));
+		};
+
+		it("activates the link when Space selects the item", async () => {
+			const onSelect = vi.fn();
+			const onClick = vi.fn();
+			renderLinkMenu(onSelect, onClick);
+			await flush();
+
+			const item = screen.getByText("Settings");
+			fireEvent.keyDown(item, { key: " " });
+			fireEvent.keyUp(item, { key: " " });
+			await flush();
+
+			expect(onSelect).toHaveBeenCalledTimes(1);
+			expect(onClick).toHaveBeenCalledTimes(1);
+		});
+
+		it("leaves Enter to the link's own activation", async () => {
+			const onSelect = vi.fn();
+			const onClick = vi.fn();
+			renderLinkMenu(onSelect, onClick);
+			await flush();
+
+			const item = screen.getByText("Settings");
+			fireEvent.keyDown(item, { key: "Enter" });
+			// The click a browser sends for Enter on a link.
+			fireEvent.click(item, { detail: 0 });
+			await flush();
+
+			expect(onSelect).toHaveBeenCalledTimes(1);
+			expect(onClick).toHaveBeenCalledTimes(1);
+		});
+	});
+
 	describe("focus after the focus trap's initial focus (#822)", () => {
 		/**
 		 * Advance one frame at a time, settling microtasks in between as a browser

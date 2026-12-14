@@ -305,6 +305,15 @@ export function MenuItemBase<T extends ValidComponent = "div">(
 				onSelect();
 				// An item rendered as a button also fires a `click` for these keys.
 				markSelectedBeforeClick(500);
+
+				// A link activates on Enter but not on Space, so follow it here.
+				if (
+					e.key === " " &&
+					e.currentTarget instanceof HTMLAnchorElement &&
+					e.currentTarget.hasAttribute("href")
+				) {
+					e.currentTarget.click();
+				}
 				break;
 		}
 	};
