@@ -13,6 +13,11 @@ export interface ColorWheelInputProps extends ComponentProps<"input"> {
 	style?: JSX.CSSProperties | string;
 }
 
+/**
+ * The native html input used to submit the hue with a form.
+ * It is hidden from everyone (`hidden` + `aria-hidden`) and removed from the
+ * focus order, so it doesn't duplicate the `role="slider"` thumb it is nested in.
+ */
 export function ColorWheelInput(props: ColorWheelInputProps) {
 	const formControlContext = useFormControlContext();
 	const context = useColorWheelContext();
@@ -61,7 +66,9 @@ export function ColorWheelInput(props: ColorWheelInputProps) {
 			type="range"
 			id={fieldProps.id()}
 			name={formControlContext.name()}
-			tabindex={context.state.isDisabled() ? undefined : -1}
+			hidden
+			aria-hidden="true"
+			tabindex={-1}
 			min={context.state.minValue()}
 			max={context.state.maxValue()}
 			step={context.state.step()}
@@ -70,15 +77,6 @@ export function ColorWheelInput(props: ColorWheelInputProps) {
 			disabled={formControlContext.isDisabled()}
 			readonly={formControlContext.isReadOnly()}
 			style={combineStyle({ ...visuallyHiddenStyles }, mergedProps.style)}
-			aria-valuetext={context.getThumbValueLabel()}
-			aria-label={fieldProps.ariaLabel()}
-			aria-labelledby={fieldProps.ariaLabelledBy()}
-			aria-describedby={fieldProps.ariaDescribedBy()}
-			aria-invalid={
-				formControlContext.validationState() === "invalid" ? "true" : undefined
-			}
-			aria-disabled={formControlContext.isDisabled() ? "true" : undefined}
-			aria-readonly={formControlContext.isReadOnly() ? "true" : undefined}
 			onChange={onChange}
 			{...formControlContext.dataset()}
 			{...others}

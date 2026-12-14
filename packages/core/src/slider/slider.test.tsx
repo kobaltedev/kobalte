@@ -361,10 +361,7 @@ describe("Slider reactivity diagnostics", () => {
 				"aria-valuetext",
 				"50",
 			);
-			expect(document.querySelector("input")).toHaveAttribute(
-				"aria-valuetext",
-				"50",
-			);
+			expect(document.querySelector("input")).toHaveValue("50");
 			expect(diagnostics.messages()).toEqual([]);
 		} finally {
 			diagnostics.stop();
@@ -404,5 +401,83 @@ describe("Slider strict reads", () => {
 		} finally {
 			warn.mockRestore();
 		}
+	});
+});
+
+describe("Slider hidden form input (#811)", () => {
+	function FormSlider(props: { disabled?: boolean }) {
+		return (
+			<form data-testid="form">
+				<Slider.Root defaultValue={[50]} name="wand" disabled={props.disabled}>
+					<Slider.Label>Wand length</Slider.Label>
+					<Slider.Track>
+						<Slider.Fill />
+						<Slider.Thumb data-testid="thumb">
+							<Slider.Input />
+						</Slider.Thumb>
+					</Slider.Track>
+				</Slider.Root>
+			</form>
+		);
+	}
+
+	it("exposes only the thumb as a slider to assistive technology", () => {
+		const { getAllByRole, getByTestId } = render(() => <FormSlider />);
+		flush();
+
+		const sliders = getAllByRole("slider");
+		expect(sliders).toHaveLength(1);
+		expect(sliders[0]).toBe(getByTestId("thumb"));
+	});
+
+	it("hides the nested input from everyone and keeps it out of the focus order", () => {
+		const { container } = render(() => <FormSlider />);
+		flush();
+
+		const input = container.querySelector("input")!;
+		expect(input.hidden).toBe(true);
+		expect(input).toHaveAttribute("aria-hidden", "true");
+		expect(input).toHaveAttribute("tabindex", "-1");
+		expect(input).not.toHaveAttribute("aria-labelledby");
+		expect(input).not.toHaveAttribute("aria-valuetext");
+	});
+
+	it("keeps the input out of the focus order when disabled and moves the state to the thumb", () => {
+		const { container, getByTestId } = render(() => <FormSlider disabled />);
+		flush();
+
+		expect(container.querySelector("input")).toHaveAttribute("tabindex", "-1");
+		expect(getByTestId("thumb")).toHaveAttribute("aria-disabled", "true");
+	});
+
+	it("exposes the invalid state on the thumb", () => {
+		const { getByTestId } = render(() => (
+			<Slider.Root defaultValue={[50]} validationState="invalid">
+				<Slider.Track>
+					<Slider.Thumb data-testid="thumb">
+						<Slider.Input />
+					</Slider.Thumb>
+				</Slider.Track>
+			</Slider.Root>
+		));
+		flush();
+
+		expect(getByTestId("thumb")).toHaveAttribute("aria-invalid", "true");
+	});
+
+	it("still submits the value with the form and syncs native changes", () => {
+		const { container, getByTestId } = render(() => <FormSlider />);
+		flush();
+
+		const form = getByTestId("form") as HTMLFormElement;
+		expect([...new FormData(form).entries()]).toEqual([["wand", "50"]]);
+
+		fireEvent.change(container.querySelector("input")!, {
+			target: { value: "70" },
+		});
+		flush();
+
+		expect(getByTestId("thumb")).toHaveAttribute("aria-valuenow", "70");
+		expect([...new FormData(form).entries()]).toEqual([["wand", "70"]]);
 	});
 });

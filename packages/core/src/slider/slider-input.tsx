@@ -15,7 +15,9 @@ export interface SliderInputProps extends ComponentProps<"input"> {
 }
 
 /**
- * The native html input that is visually hidden in the slider thumb.
+ * The native html input used to submit the thumb value with a form.
+ * It is hidden from everyone (`hidden` + `aria-hidden`) and removed from the
+ * focus order, so it doesn't duplicate the `role="slider"` thumb it is nested in.
  */
 export function SliderInput(props: SliderInputProps) {
 	const formControlContext = useFormControlContext();
@@ -61,15 +63,14 @@ export function SliderInput(props: SliderInputProps) {
 		target.value = String(context.state.values()[thumb.index()]) ?? "";
 	};
 
-	const valueText = () =>
-		thumb.index() === -1 ? "" : context.state.getThumbValueLabel(thumb.index());
-
 	return (
 		<input
 			type="range"
 			id={fieldProps.id()}
 			name={formControlContext.name()}
-			tabindex={context.state.isDisabled() ? undefined : -1}
+			hidden
+			aria-hidden="true"
+			tabindex={-1}
 			min={context.state.getThumbMinValue(thumb.index())}
 			max={context.state.getThumbMaxValue(thumb.index())}
 			step={context.state.step()}
@@ -78,16 +79,6 @@ export function SliderInput(props: SliderInputProps) {
 			disabled={formControlContext.isDisabled()}
 			readonly={formControlContext.isReadOnly()}
 			style={combineStyle({ ...visuallyHiddenStyles }, mergedProps.style)}
-			aria-orientation={context.state.orientation()}
-			aria-valuetext={valueText()}
-			aria-label={fieldProps.ariaLabel()}
-			aria-labelledby={fieldProps.ariaLabelledBy()}
-			aria-describedby={fieldProps.ariaDescribedBy()}
-			aria-invalid={
-				formControlContext.validationState() === "invalid" ? "true" : undefined
-			}
-			aria-disabled={formControlContext.isDisabled() ? "true" : undefined}
-			aria-readonly={formControlContext.isReadOnly() ? "true" : undefined}
 			onChange={onChange}
 			{...context.dataset()}
 			{...others}

@@ -308,7 +308,7 @@ describe("ColorWheel (characterization)", () => {
 		flush();
 
 		expect(getByTestId("root")).toHaveAttribute("data-readonly");
-		expect(getByTestId("input")).toHaveAttribute("aria-readonly", "true");
+		expect(getByTestId("thumb")).toHaveAttribute("aria-readonly", "true");
 	});
 	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -341,5 +341,49 @@ describe("ColorWheel (characterization)", () => {
 		} finally {
 			warn.mockRestore();
 		}
+	});
+});
+
+describe("ColorWheel hidden form input", () => {
+	beforeAll(() => {
+		vi.stubGlobal(
+			"ResizeObserver",
+			class {
+				observe() {}
+				unobserve() {}
+				disconnect() {}
+			},
+		);
+	});
+
+	afterAll(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it("exposes only the thumb as a slider and hides the nested input", () => {
+		const { getAllByRole, getByTestId } = render(() => (
+			<form data-testid="form">
+				<Wheel
+					name="hue"
+					defaultValue={parseColor("hsl(0, 100%, 50%)")}
+					disabled={false}
+				/>
+			</form>
+		));
+		flush();
+
+		const sliders = getAllByRole("slider");
+		expect(sliders).toHaveLength(1);
+		expect(sliders[0]).toBe(getByTestId("thumb"));
+
+		const input = getByTestId("input") as HTMLInputElement;
+		expect(input.hidden).toBe(true);
+		expect(input).toHaveAttribute("aria-hidden", "true");
+		expect(input).toHaveAttribute("tabindex", "-1");
+		expect(input).not.toHaveAttribute("aria-labelledby");
+		expect(input).not.toHaveAttribute("aria-valuetext");
+
+		const form = getByTestId("form") as HTMLFormElement;
+		expect([...new FormData(form).entries()]).toEqual([["hue", "0"]]);
 	});
 });

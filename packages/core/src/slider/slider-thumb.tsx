@@ -69,6 +69,8 @@ export interface SliderThumbRenderProps
 	"aria-valuemax": number;
 	"aria-orientation": Orientation;
 	"aria-readonly": "true" | undefined;
+	"aria-disabled": "true" | undefined;
+	"aria-invalid": "true" | undefined;
 }
 
 export type SliderThumbProps<
@@ -254,6 +256,12 @@ export function SliderThumb<T extends ValidComponent = "span">(
 				aria-valuemax={context.maxValue()}
 				aria-orientation={context.state.orientation()}
 				aria-readonly={formControlContext.isReadOnly() ? "true" : undefined}
+				aria-disabled={formControlContext.isDisabled() ? "true" : undefined}
+				aria-invalid={
+					formControlContext.validationState() === "invalid"
+						? "true"
+						: undefined
+				}
 				aria-label={fieldProps.ariaLabel()}
 				aria-labelledby={fieldProps.ariaLabelledBy()}
 				aria-describedby={fieldProps.ariaDescribedBy()}
