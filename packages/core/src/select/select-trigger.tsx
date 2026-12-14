@@ -148,6 +148,12 @@ export function SelectTrigger<T extends ValidComponent = "button">(
 			return;
 		}
 
+		// Keys from focusable content nested in the trigger (e.g. a chip's remove
+		// button) keep their native behaviour and must not open the listbox.
+		if (e.target !== e.currentTarget) {
+			return;
+		}
+
 		callHandler(e, typeSelectHandlers.onKeyDown);
 
 		switch (e.key) {
