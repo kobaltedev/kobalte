@@ -54,7 +54,7 @@ export function ColorModeProvider(props: ColorModeProviderProps) {
 		applyColorModeWith(value, props.disableTransitionOnChange);
 
 	// The manager and the transition flag are passed in, so the effect below
-	// can read them in its compute half instead of reading props in its apply.
+	// can read the manager in its compute half and the flag untracked.
 	const setColorModeWith = (
 		value: ConfigColorMode,
 		manager: ColorModeStorageManager,
@@ -93,14 +93,17 @@ export function ColorModeProvider(props: ColorModeProviderProps) {
 	createEffect(
 		() => {
 			const manager = colorModeManager();
-			return {
-				mode: manager.get() ?? fallbackColorMode(),
-				manager,
-				disableTransition: props.disableTransitionOnChange,
-			};
+			return { mode: manager.get() ?? fallbackColorMode(), manager };
 		},
-		({ mode, manager, disableTransition }) => {
-			setColorModeWith(mode, manager, disableTransition);
+		({ mode, manager }) => {
+			// The transition flag is read untracked: a change to it alone must not
+			// re-apply the stored mode, which can be stale (a static SSR cookie)
+			// and would revert a user toggle.
+			setColorModeWith(
+				mode,
+				manager,
+				untrack(() => props.disableTransitionOnChange),
+			);
 		},
 	);
 
