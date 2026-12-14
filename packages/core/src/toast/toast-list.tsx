@@ -53,7 +53,7 @@ export type ToastListProps<
  * The list containing all rendered toasts.
  * Must be inside a `Toast.Region`.
  */
-export function ToastList<T extends ValidComponent = "ol">(
+export function ToastList<T extends ValidComponent = "div">(
 	props: PolymorphicProps<T, ToastListProps<T>>,
 ) {
 	const [ref, setRef] = createSignal<HTMLElement | undefined>(undefined, {
@@ -171,7 +171,7 @@ export function ToastList<T extends ValidComponent = "ol">(
 
 	return (
 		<Polymorphic<ToastListRenderProps>
-			as="ol"
+			as="div"
 			ref={[setRef, untrack(() => (props as ToastListProps).ref)]}
 			tabindex={-1}
 			onFocusIn={onFocusIn}
