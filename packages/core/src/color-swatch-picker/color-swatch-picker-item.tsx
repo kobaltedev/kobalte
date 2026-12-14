@@ -144,8 +144,12 @@ export function ColorSwatchPickerItem<T extends ValidComponent = "div">(
 	);
 
 	const isSelected = () => key() === rootContext.valueKey();
-	const isHighlighted = () =>
-		selectionManager().isFocused() && selectionManager().focusedKey() === key();
+	// Memoized so a focus move only notifies the items whose highlight changed.
+	const isHighlighted = createMemo(
+		() =>
+			selectionManager().isFocused() &&
+			selectionManager().focusedKey() === key(),
+	);
 
 	const ariaLabel = () => {
 		const colorName =

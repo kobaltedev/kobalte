@@ -6,7 +6,10 @@
  * https://github.com/adobe/react-spectrum/blob/22cb32d329e66c60f55d4fc4025d1d44bb015d71/packages/@react-spectrum/listbox/test/Listbox.test.js
  */
 
-import { createPointerEvent } from "@kobalte/tests";
+import {
+	captureReactivityDiagnostics,
+	createPointerEvent,
+} from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
 import { flush } from "solid-js";
 import { vi } from "vitest";
@@ -88,6 +91,59 @@ describe("Listbox", () => {
 		await Promise.resolve();
 
 		expect(document.activeElement).toBe(options[0]);
+	});
+
+	it("only recomputes the dataset of options whose highlight changes", async () => {
+		// Between losing and regaining the highlight, an option sees one focus
+		// move per other option but one, and the diagnostic needs 4 equivalent
+		// outputs in a row, so the list needs at least 6 options.
+		const dataSource = ["One", "Two", "Three", "Four", "Five", "Six"].map(
+			(label) => ({ key: label, label, textValue: label, disabled: false }),
+		);
+
+		const { getByRole, getAllByRole } = render(() => (
+			<Listbox.Root
+				options={dataSource}
+				shouldFocusWrap
+				renderItem={(item) => (
+					<Listbox.Item item={item}>{item.rawValue.label}</Listbox.Item>
+				)}
+			/>
+		));
+
+		const listbox = getByRole("listbox");
+		const options = getAllByRole("option");
+
+		fireEvent.focusIn(listbox);
+		await Promise.resolve();
+
+		expect(document.activeElement).toBe(options[0]);
+
+		const diagnostics = captureReactivityDiagnostics({
+			codes: ["UNSTABLE_MEMO_OUTPUT"],
+		});
+
+		try {
+			// Wrap around the whole list twice.
+			for (let step = 1; step <= options.length * 2; step++) {
+				fireEvent.keyDown(listbox, { key: "ArrowDown" });
+				await Promise.resolve();
+
+				const highlighted = options[step % options.length];
+
+				expect(document.activeElement).toBe(highlighted);
+
+				for (const option of options) {
+					expect(option.getAttribute("data-highlighted")).toBe(
+						option === highlighted ? "" : null,
+					);
+				}
+			}
+
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+		}
 	});
 
 	it("wraps focus from first to last/last to first option if up/down arrow is pressed if shouldFocusWrap is true", async () => {
