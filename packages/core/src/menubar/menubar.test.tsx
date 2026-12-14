@@ -619,6 +619,69 @@ describe("Menubar", () => {
 			expect(getByText("One")).toHaveAttribute("aria-expanded", "false");
 		});
 
+		it("reports a controlled menu closed when the menubar moves on after an earlier Escape", async () => {
+			const [open, setOpen] = createSignal(false);
+			const calls: boolean[] = [];
+
+			const { getByText } = render(() =>
+				controlledUI(open, (isOpen) => {
+					calls.push(isOpen);
+					setOpen(isOpen);
+				}),
+			);
+			await flush();
+
+			setOpen(true);
+			await flush();
+
+			fireEvent.keyDown(within(document.body).getByRole("menu"), {
+				key: "Escape",
+			});
+			await flush();
+
+			expect(calls).toEqual([false]);
+			expect(open()).toBe(false);
+
+			setOpen(true);
+			await flush();
+
+			expect(getByText("One")).toHaveAttribute("aria-expanded", "true");
+
+			fireEvent.keyDown(getByText("One"), { key: "ArrowRight" });
+			await flush();
+
+			expect(calls).toEqual([false, false]);
+			expect(open()).toBe(false);
+			expect(getByText("One")).toHaveAttribute("aria-expanded", "false");
+		});
+
+		it("keeps an uncontrolled menu closed when the menubar value is pinned", async () => {
+			const onOpenChange = vi.fn();
+			const onValueChange = vi.fn();
+
+			const { getByText } = render(() => (
+				<Menubar.Root value={null} onValueChange={onValueChange}>
+					<Menubar.Menu value="one" onOpenChange={onOpenChange}>
+						<Menubar.Trigger>One</Menubar.Trigger>
+						<Menubar.Portal>
+							<Menubar.Content>
+								<Menubar.Item>Item 1</Menubar.Item>
+							</Menubar.Content>
+						</Menubar.Portal>
+					</Menubar.Menu>
+				</Menubar.Root>
+			));
+			await flush();
+
+			await pointerClick(getByText("One"));
+			await flush();
+
+			expect(onValueChange.mock.calls).toEqual([["one"]]);
+			expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
+			expect(getByText("One")).toHaveAttribute("aria-expanded", "false");
+			expect(within(document.body).queryByRole("menu")).toBeNull();
+		});
+
 		// Guards the open state staying writable by user interaction: the menubar
 		// is not expanded (autoFocusMenu off), so only the key press opens it.
 		it("opens a focused trigger's menu with ArrowUp while the menubar is not expanded", async () => {

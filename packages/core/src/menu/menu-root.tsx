@@ -5,6 +5,7 @@ import {
 	createUniqueId,
 	merge,
 	omit,
+	onFlush,
 	type ParentProps,
 	untrack,
 } from "solid-js";
@@ -110,10 +111,17 @@ export function MenuRoot(props: MenuRootProps) {
 		{ ownedWrite: true },
 	);
 
+	// The menubar-driven open state, but only while the menubar selects this
+	// menu. A user open writes `true` and asks the menubar to select the menu;
+	// if a controlled menubar value declines, the menu must stay closed.
+	const menubarSelectsThis = () =>
+		inMenubar && optionalMenubarContext!.value() === mergedProps.value;
+	const isMenubarOpen = () => menubarOpen() && menubarSelectsThis();
+
 	// The open state last reported through `onOpenChange`, so a menubar-driven
 	// change to an uncontrolled menu is reported once and a user-driven one is
 	// not reported twice.
-	let reportedOpen = untrack(menubarOpen);
+	let reportedOpen = untrack(isMenubarOpen);
 
 	// For a controlled menu: the open state a user action just reported, so
 	// the menubar change it caused (selecting this menu) is not reported again.
@@ -130,7 +138,7 @@ export function MenuRoot(props: MenuRootProps) {
 	const disclosureState = createDisclosureState({
 		open: () =>
 			inMenubar && mergedProps.open === undefined
-				? menubarOpen()
+				? isMenubarOpen()
 				: mergedProps.open,
 		defaultOpen: () => mergedProps.defaultOpen,
 		onOpenChange: (isOpen) => {
@@ -138,6 +146,12 @@ export function MenuRoot(props: MenuRootProps) {
 				setMenubarOpen(isOpen);
 				reportedOpen = isOpen;
 				userReportedOpen = isOpen;
+				// The flag only covers the flush this action causes. If that flush
+				// does not re-run the report effect, a later menubar change must
+				// not be skipped because of it.
+				onFlush(() => {
+					userReportedOpen = undefined;
+				});
 				// Opening a menu selects it in the menubar, in the same event.
 				if (isOpen) optionalMenubarContext!.setValue(mergedProps.value!);
 			}
@@ -151,7 +165,7 @@ export function MenuRoot(props: MenuRootProps) {
 		let mounted = false;
 		let lastWantsOpen: boolean | undefined;
 		createEffect(
-			() => ({ isOpen: menubarOpen(), wantsOpen: menubarWantsOpen() }),
+			() => ({ isOpen: isMenubarOpen(), wantsOpen: menubarWantsOpen() }),
 			({ isOpen, wantsOpen }) => {
 				const controlledOpen = untrack(() => mergedProps.open);
 				const isMount = !mounted;
