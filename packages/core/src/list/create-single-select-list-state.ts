@@ -11,6 +11,7 @@ import {
 	type Accessor,
 	createEffect,
 	createMemo,
+	createSignal,
 	merge,
 	omit,
 	untrack,
@@ -68,7 +69,7 @@ export interface SingleSelectListState extends ListState {
 export function createSingleSelectListState(
 	props: CreateSingleSelectListStateProps,
 ): SingleSelectListState {
-	const [rawSelectedKey, setSelectedKey] = createControllableSignal<string>({
+	const [rawSelectedKey, setRawSelectedKey] = createControllableSignal<string>({
 		value: () => access(props.selectedKey),
 		defaultValue: () => access(props.defaultSelectedKey),
 		onChange: (value) => props.onSelectionChange?.(value),
@@ -76,10 +77,24 @@ export function createSingleSelectListState(
 
 	const collection = createListCollection(props);
 
+	// Bumped on every explicit selection. The fallback is never written to the
+	// raw key, so selecting the key the raw signal still holds (e.g. a
+	// `defaultValue` tab that was removed and came back) does not change the
+	// raw key. The bump tells `selectedKey` the selection was made anyway.
+	const [selectionCount, setSelectionCount] = createSignal(0);
+
+	const setSelectedKey = (key: string) => {
+		if (props.fallbackKey) {
+			setSelectionCount((count) => count + 1);
+		}
+		setRawSelectedKey(key);
+	};
+
 	// The effective selected key. With a `fallbackKey`, a missing or unknown
 	// key resolves to the fallback here, so every reader sees it in the same
 	// flush instead of after an effect corrects the selection.
 	let lastRawKey: string | undefined;
+	let lastSelectionCount = 0;
 	const selectedKey = createMemo<string | undefined>((prev) => {
 		const key = rawSelectedKey();
 		if (!props.fallbackKey) {
@@ -87,12 +102,15 @@ export function createSingleSelectListState(
 		}
 
 		const items = collection();
-		const rawChanged = key !== lastRawKey;
+		const count = selectionCount();
+		const rawChanged = key !== lastRawKey || count !== lastSelectionCount;
 		lastRawKey = key;
+		lastSelectionCount = count;
 
-		// While the selected key does not change, keep the current key as long
-		// as its item is there, so a fallback holds like a selection would
-		// (e.g. a removed tab coming back does not take the selection back).
+		// While the selected key does not change and nothing is selected, keep
+		// the current key as long as its item is there, so a fallback holds
+		// like a selection would (e.g. a removed tab coming back does not take
+		// the selection back).
 		if (!rawChanged && prev != null && items.getItem(prev)) {
 			return prev;
 		}
@@ -107,14 +125,19 @@ export function createSingleSelectListState(
 	if (props.fallbackKey) {
 		// Report the fallback to `onSelectionChange`. The selection itself is
 		// not written back: `selectedKey` already resolves to the fallback, and
-		// writing it would make this effect a relay of its own input.
-		createEffect(selectedKey, (key) => {
-			// The callback prop is read untracked on purpose: it is called,
-			// not tracked.
-			if (key != null && key !== untrack(rawSelectedKey)) {
-				untrack(() => props.onSelectionChange?.(key));
-			}
-		});
+		// writing it would make this effect a relay of its own input. The raw
+		// key is tracked too, so a controlled value that changes to an unknown
+		// key is reported even when its fallback is the key already selected.
+		createEffect(
+			() => ({ key: selectedKey(), raw: rawSelectedKey() }),
+			({ key, raw }) => {
+				// The callback prop is read untracked on purpose: it is called,
+				// not tracked.
+				if (key != null && key !== raw) {
+					untrack(() => props.onSelectionChange?.(key));
+				}
+			},
+		);
 	}
 
 	const selectedKeys = createMemo(() => {

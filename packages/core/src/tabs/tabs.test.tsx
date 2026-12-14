@@ -861,6 +861,56 @@ describe("Tabs reactivity diagnostics", () => {
 		}
 	});
 
+	it("only reruns the triggers whose highlight changes on a focus move", () => {
+		const values = ["one", "two", "three", "four", "five", "six"];
+
+		const { getByRole } = render(() => (
+			<Tabs.Root activationMode="manual" defaultValue="one">
+				<Tabs.List>
+					{values.map((value) => (
+						<Tabs.Trigger value={value}>{value}</Tabs.Trigger>
+					))}
+				</Tabs.List>
+			</Tabs.Root>
+		));
+		flush();
+
+		const tabs = within(getByRole("tablist")).getAllByRole("tab");
+
+		tabs[0].focus();
+		flush();
+
+		expect(document.activeElement).toBe(tabs[0]);
+
+		// The effect applying each trigger's props to its button.
+		const reruns = captureReruns({ nodeName: /\.spread$/ });
+
+		try {
+			// Wrap around the whole list twice.
+			for (let step = 1; step <= tabs.length * 2; step++) {
+				reruns.clear();
+
+				fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
+				flush();
+
+				const highlighted = tabs[step % tabs.length];
+
+				expect(document.activeElement).toBe(highlighted);
+
+				for (const tab of tabs) {
+					expect(tab.getAttribute("data-highlighted")).toBe(
+						tab === highlighted ? "" : null,
+					);
+				}
+
+				// Only the trigger losing and the trigger gaining the highlight.
+				expect(reruns.nodes()).toHaveLength(2);
+			}
+		} finally {
+			reruns.stop();
+		}
+	});
+
 	it("mounts with a default value without relaying the focused key (#812)", () => {
 		const diagnostics = captureReactivityDiagnostics();
 
@@ -1103,53 +1153,122 @@ describe("Tabs reactivity diagnostics", () => {
 		}
 	});
 
-	it("only reruns the triggers whose highlight changes on a focus move", () => {
-		const values = ["one", "two", "three", "four", "five", "six"];
+	it("selects a re-added tab that was the held default value when it is clicked", () => {
+		const onChange = vi.fn();
+		const [values, setValues] = createSignal(["one", "two", "three"]);
 
 		const { getByRole } = render(() => (
-			<Tabs.Root activationMode="manual" defaultValue="one">
+			<Tabs.Root defaultValue="three" onChange={onChange}>
 				<Tabs.List>
-					{values.map((value) => (
-						<Tabs.Trigger value={value}>{value}</Tabs.Trigger>
-					))}
+					<For each={values()}>
+						{(value) => <Tabs.Trigger value={value}>{value}</Tabs.Trigger>}
+					</For>
 				</Tabs.List>
 			</Tabs.Root>
 		));
 		flush();
 
-		const tabs = within(getByRole("tablist")).getAllByRole("tab");
-
-		tabs[0].focus();
+		setValues(["one", "two"]);
+		flush();
+		setValues(["one", "two", "three"]);
 		flush();
 
-		expect(document.activeElement).toBe(tabs[0]);
+		const three = getByRole("tab", { name: "three" });
+		fireEvent.pointerDown(three, { pointerType: "mouse" });
+		fireEvent.pointerUp(three, { pointerType: "mouse" });
+		fireEvent.click(three);
+		flush();
 
-		// The effect applying each trigger's props to its button.
-		const reruns = captureReruns({ nodeName: /\.spread$/ });
+		expect(three).toHaveAttribute("aria-selected", "true");
+		expect(getByRole("tab", { name: "one" })).toHaveAttribute(
+			"aria-selected",
+			"false",
+		);
+		expect(onChange.mock.calls).toEqual([["one"], ["three"]]);
+	});
 
-		try {
-			// Wrap around the whole list twice.
-			for (let step = 1; step <= tabs.length * 2; step++) {
-				reruns.clear();
+	it("selects a tab that loads after mount when it matches the unknown default value", () => {
+		const onChange = vi.fn();
+		const [values, setValues] = createSignal(["one", "two"]);
 
-				fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
-				flush();
+		const { getByRole } = render(() => (
+			<Tabs.Root defaultValue="three" onChange={onChange}>
+				<Tabs.List>
+					<For each={values()}>
+						{(value) => <Tabs.Trigger value={value}>{value}</Tabs.Trigger>}
+					</For>
+				</Tabs.List>
+			</Tabs.Root>
+		));
+		flush();
 
-				const highlighted = tabs[step % tabs.length];
+		expect(getByRole("tab", { name: "one" })).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
 
-				expect(document.activeElement).toBe(highlighted);
+		setValues(["one", "two", "three"]);
+		flush();
 
-				for (const tab of tabs) {
-					expect(tab.getAttribute("data-highlighted")).toBe(
-						tab === highlighted ? "" : null,
-					);
-				}
+		const three = getByRole("tab", { name: "three" });
+		fireEvent.pointerDown(three, { pointerType: "mouse" });
+		fireEvent.pointerUp(three, { pointerType: "mouse" });
+		fireEvent.click(three);
+		flush();
 
-				// Only the trigger losing and the trigger gaining the highlight.
-				expect(reruns.nodes()).toHaveLength(2);
-			}
-		} finally {
-			reruns.stop();
-		}
+		expect(three).toHaveAttribute("aria-selected", "true");
+		expect(onChange.mock.calls).toEqual([["one"], ["three"]]);
+	});
+
+	it("reports the fallback when a controlled value changes to an unknown key", () => {
+		const [value, setValue] = createSignal("one");
+		const onChange = vi.fn((key: string) => setValue(key));
+
+		const { getByRole } = render(() => (
+			<Tabs.Root value={value()} onChange={onChange}>
+				<Tabs.List>
+					<Tabs.Trigger value="one">One</Tabs.Trigger>
+					<Tabs.Trigger value="two">Two</Tabs.Trigger>
+				</Tabs.List>
+			</Tabs.Root>
+		));
+		flush();
+
+		setValue("bogus");
+		flush();
+
+		expect(onChange.mock.calls).toEqual([["one"]]);
+		expect(value()).toBe("one");
+		expect(getByRole("tab", { name: "One" })).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
+	});
+
+	it("reports the first enabled tab to a controlled parent whose value starts undefined", () => {
+		const [value, setValue] = createSignal<string | undefined>(undefined);
+		const onChange = vi.fn((key: string) => setValue(key));
+
+		const { getByRole } = render(() => (
+			<Tabs.Root value={value()} onChange={onChange}>
+				<Tabs.List>
+					<Tabs.Trigger value="one">One</Tabs.Trigger>
+					<Tabs.Trigger value="two">Two</Tabs.Trigger>
+				</Tabs.List>
+			</Tabs.Root>
+		));
+		flush();
+
+		// Known remaining diagnostic: the parent writes the reported fallback
+		// into its value, which feeds the selected key memo again, so mount
+		// logs one EFFECT_RELAY_TEAR. That relay is inherent to reporting an
+		// auto-selection to a controlling parent, so it is not asserted here.
+		expect(onChange.mock.calls).toEqual([["one"]]);
+		expect(value()).toBe("one");
+		expect(getByRole("tab", { name: "One" })).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
+		expect(getByRole("tab", { name: "One" })).toHaveAttribute("tabindex", "0");
 	});
 });
