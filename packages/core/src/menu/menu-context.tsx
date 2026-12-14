@@ -37,6 +37,7 @@ export interface MenuContextValue {
 	setPointerGraceTimeoutId: (id: number) => void;
 	setPointerGraceIntent: (intent: GraceIntent | null) => void;
 	registerNestedMenu: (element: HTMLElement) => () => void;
+	setNestedLayers: (layers: Element[]) => void;
 	registerItemToParentDomCollection:
 		| ((item: CollectionItemWithRef) => () => void)
 		| undefined;

@@ -1,9 +1,14 @@
-import { installAnimationsMock } from "@kobalte/tests";
+import {
+	captureReactivityDiagnostics,
+	installAnimationsMock,
+} from "@kobalte/tests";
 import { fireEvent, render, screen } from "@solidjs/testing-library";
 import { createSignal, type DiagnosticEvent, OBSERVE } from "solid-js";
 import { attribution } from "solid-js/attribution";
 import { vi } from "vitest";
 
+import * as Popover from "../popover/index.tsx";
+import * as Select from "../select/index.tsx";
 import * as DropdownMenu from ".";
 
 /** Settle pending mounts, then the deferred autofocus timers, then their effects. */
@@ -576,5 +581,97 @@ describe("DropdownMenu exit animation", () => {
 		await wait();
 
 		expect(queryByTestId("content")).not.toBeInTheDocument();
+	});
+});
+
+describe("DropdownMenu - portalled child overlay (#766)", () => {
+	const wait = (ms = 50) => new Promise((r) => setTimeout(r, ms));
+
+	// A modal menu hides everything outside its content. Overlays portalled out
+	// of the menu register with its DismissableLayer and must stay visible.
+	function expectVisible(el: Element) {
+		expect(el.closest('[aria-hidden="true"]')).toBeNull();
+		expect(el.closest("[inert]")).toBeNull();
+	}
+
+	it("does not hide a portalled Popover opened inside a modal menu", async () => {
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			render(() => (
+				<>
+					<button type="button">outside</button>
+					<DropdownMenu.Root open>
+						<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+						<DropdownMenu.Portal>
+							<DropdownMenu.Content>
+								<DropdownMenu.Item>Lumos</DropdownMenu.Item>
+								<Popover.Root open>
+									<Popover.Trigger>details</Popover.Trigger>
+									<Popover.Portal>
+										<Popover.Content data-testid="popover">
+											Popover body
+										</Popover.Content>
+									</Popover.Portal>
+								</Popover.Root>
+							</DropdownMenu.Content>
+						</DropdownMenu.Portal>
+					</DropdownMenu.Root>
+				</>
+			));
+
+			// Let the inert sweep run before asserting.
+			await wait();
+
+			expectVisible(screen.getByTestId("popover"));
+			expectVisible(screen.getByRole("menu"));
+			expect(
+				screen
+					.getByRole("button", { name: "outside", hidden: true })
+					.closest('[aria-hidden="true"]'),
+			).not.toBeNull();
+			expect(document.body).not.toHaveAttribute("aria-hidden");
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+		}
+	});
+
+	it("does not hide a portalled Select listbox opened inside a modal menu", async () => {
+		render(() => (
+			<DropdownMenu.Root open>
+				<DropdownMenu.Trigger>Spells</DropdownMenu.Trigger>
+				<DropdownMenu.Portal>
+					<DropdownMenu.Content>
+						<DropdownMenu.Item>Lumos</DropdownMenu.Item>
+						<Select.Root
+							open
+							options={["One", "Two"]}
+							itemComponent={(props) => (
+								<Select.Item item={props.item}>
+									{props.item.rawValue}
+								</Select.Item>
+							)}
+						>
+							<Select.Trigger>
+								<Select.Value<string>>
+									{(state) => state.selectedOption()}
+								</Select.Value>
+							</Select.Trigger>
+							<Select.Portal>
+								<Select.Content>
+									<Select.Listbox />
+								</Select.Content>
+							</Select.Portal>
+						</Select.Root>
+					</DropdownMenu.Content>
+				</DropdownMenu.Portal>
+			</DropdownMenu.Root>
+		));
+
+		await wait();
+
+		expectVisible(screen.getByRole("listbox"));
+		expectVisible(screen.getByRole("menu"));
 	});
 });
