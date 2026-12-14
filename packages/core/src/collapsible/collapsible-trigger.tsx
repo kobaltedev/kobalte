@@ -50,6 +50,10 @@ export function CollapsibleTrigger<T extends ValidComponent = "div">(
 		context.toggle();
 	};
 
+	// Content registers its id in an effect, which doesn't run on the server or before
+	// the first render, so fall back to the id it generates by default.
+	const contentId = () => context.contentId() ?? context.generateId("content");
+
 	return (
 		<Button.Root<
 			Component<
@@ -57,7 +61,7 @@ export function CollapsibleTrigger<T extends ValidComponent = "div">(
 			>
 		>
 			aria-expanded={context.isOpen() ? "true" : "false"}
-			aria-controls={context.isOpen() ? context.contentId() : undefined}
+			aria-controls={context.isOpen() ? contentId() : undefined}
 			disabled={context.disabled()}
 			onClick={onClick}
 			{...context.dataset()}

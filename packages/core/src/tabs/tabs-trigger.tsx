@@ -107,7 +107,11 @@ export function TabsTrigger<T extends ValidComponent = "button">(
 
 	const isDisabled = () => mergedProps.disabled || context.isDisabled();
 
-	const contentId = () => context.contentIdsMap().get(mergedProps.value);
+	// Contents register their id in an effect, which doesn't run on the server or before
+	// the first render, so fall back to the id a content generates by default.
+	const contentId = () =>
+		context.contentIdsMap().get(mergedProps.value) ??
+		context.generateContentId(mergedProps.value);
 
 	createDomCollectionItem<CollectionItemWithRef>({
 		getItem: () => ({
