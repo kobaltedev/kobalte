@@ -69,6 +69,144 @@ const rectangleAndPoint = rectangle.chain((rect) => {
 	return fc.tuple(fc.constant(rect), fc.oneof(point, onEdge));
 });
 
+// Reference for any simple polygon: a point on an edge is inside, otherwise
+// the winding number decides. This is a different algorithm from the
+// crossing count in polygon.ts, and integer coordinates keep it exact.
+function isOnSegment(p: Point, a: Point, b: Point) {
+	return (
+		cross(a, b, p) === 0 &&
+		p[0] >= Math.min(a[0], b[0]) &&
+		p[0] <= Math.max(a[0], b[0]) &&
+		p[1] >= Math.min(a[1], b[1]) &&
+		p[1] <= Math.max(a[1], b[1])
+	);
+}
+
+function isPointInSimplePolygon(p: Point, polygon: Polygon) {
+	let winding = 0;
+	for (let i = 0; i < polygon.length; i++) {
+		const a = polygon[i] as Point;
+		const b = polygon[(i + 1) % polygon.length] as Point;
+		if (isOnSegment(p, a, b)) return true;
+		if (a[1] <= p[1]) {
+			if (b[1] > p[1] && cross(a, b, p) > 0) winding++;
+		} else if (b[1] <= p[1] && cross(a, b, p) < 0) {
+			winding--;
+		}
+	}
+	return winding !== 0;
+}
+
+function segmentsIntersect(a: Point, b: Point, c: Point, d: Point) {
+	const d1 = cross(c, d, a);
+	const d2 = cross(c, d, b);
+	const d3 = cross(a, b, c);
+	const d4 = cross(a, b, d);
+	if (
+		((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) &&
+		((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))
+	) {
+		return true;
+	}
+	return (
+		(d1 === 0 && isOnSegment(a, c, d)) ||
+		(d2 === 0 && isOnSegment(b, c, d)) ||
+		(d3 === 0 && isOnSegment(c, a, b)) ||
+		(d4 === 0 && isOnSegment(d, a, b))
+	);
+}
+
+function isSimple(polygon: Polygon) {
+	const n = polygon.length;
+	for (let i = 0; i < n; i++) {
+		for (let j = i + 1; j < n; j++) {
+			// Neighbouring edges share a vertex, which is not a crossing.
+			if (j === i + 1 || (i === 0 && j === n - 1)) continue;
+			if (
+				segmentsIntersect(
+					polygon[i] as Point,
+					polygon[(i + 1) % n] as Point,
+					polygon[j] as Point,
+					polygon[(j + 1) % n] as Point,
+				)
+			) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+// Star-shaped polygons, often concave: vertices sorted by angle around the
+// origin at random distances. Ones that rounding made self-intersecting, or
+// that have a zero-length or folded-back edge, are dropped.
+const simplePolygon = fc
+	.uniqueArray(fc.integer({ min: 0, max: 359 }), { minLength: 3, maxLength: 8 })
+	.chain((angles) =>
+		fc.tuple(
+			...[...angles]
+				.sort((a, b) => a - b)
+				.map((angle) =>
+					fc.integer({ min: 2, max: 40 }).map((radius): Point => {
+						const radians = (angle * Math.PI) / 180;
+						return [
+							Math.round(radius * Math.cos(radians)),
+							Math.round(radius * Math.sin(radians)),
+						];
+					}),
+				),
+		),
+	)
+	.filter((polygon) => {
+		for (let i = 0; i < polygon.length; i++) {
+			const a = polygon[i] as Point;
+			const b = polygon[(i + 1) % polygon.length] as Point;
+			const c = polygon[(i + 2) % polygon.length] as Point;
+			if (a[0] === b[0] && a[1] === b[1]) return false;
+			if (cross(a, b, c) === 0 && isOnSegment(c, a, b)) return false;
+			if (cross(b, c, a) === 0 && isOnSegment(a, b, c)) return false;
+		}
+		return isSimple(polygon);
+	}) as fc.Arbitrary<Polygon>;
+
+// A simple polygon and a point, often a vertex or on the line through one,
+// where the crossing count has to handle a ray through a vertex.
+const simplePolygonAndPoint = simplePolygon.chain((polygon) =>
+	fc.tuple(
+		fc.constant(polygon),
+		fc.oneof(
+			fc.tuple(coordinate, coordinate) as fc.Arbitrary<Point>,
+			fc.constantFrom(...polygon),
+			fc
+				.tuple(fc.constantFrom(...polygon), coordinate)
+				.map(([[, y], x]): Point => [x, y]),
+		),
+	),
+);
+
+// The grace area a submenu builds: the pointer, then the corners of the
+// content on the side it opens to. Its top and bottom edges are horizontal,
+// and the pointer often sits on the same line as a corner.
+const graceArea = fc
+	.tuple(rectangle, coordinate, fc.integer({ min: 1, max: 30 }))
+	.map(
+		([rect, y, gap]): Polygon => [
+			[rect.left - gap, y],
+			[rect.left, rect.top],
+			[rect.right, rect.top],
+			[rect.right, rect.bottom],
+			[rect.left, rect.bottom],
+		],
+	);
+
+const graceAreaAndPoint = graceArea.chain((polygon) => {
+	const ys = fc.constantFrom(...polygon.map(([, y]) => y));
+	return fc.tuple(
+		fc.constant(polygon),
+		fc.oneof(point, fc.tuple(coordinate, ys) as fc.Arbitrary<Point>),
+	);
+});
+
 describe("isPointInPolygon", () => {
 	it("matches the bounds check for axis-aligned rectangles, edges included", () => {
 		fc.assert(
@@ -93,6 +231,26 @@ describe("isPointInPolygon", () => {
 		);
 	});
 
+	it("matches the winding number for simple polygons, concave ones included", () => {
+		fc.assert(
+			fc.property(simplePolygonAndPoint, ([polygon, p]) => {
+				expect(isPointInPolygon(p, polygon)).toBe(
+					isPointInSimplePolygon(p, polygon),
+				);
+			}),
+		);
+	});
+
+	it("matches the winding number for submenu grace areas", () => {
+		fc.assert(
+			fc.property(graceAreaAndPoint, ([polygon, p]) => {
+				expect(isPointInPolygon(p, polygon)).toBe(
+					isPointInSimplePolygon(p, polygon),
+				);
+			}),
+		);
+	});
+
 	it("does not depend on the winding direction or the first vertex", () => {
 		fc.assert(
 			fc.property(triangle, point, fc.nat(), (polygon, p, offset) => {
@@ -110,5 +268,28 @@ describe("isPointInPolygon", () => {
 				expect(isPointInPolygon(polygon[index] as Point, polygon)).toBe(true);
 			}),
 		);
+	});
+});
+
+describe("isPointInPolygon examples", () => {
+	it("does not count a point right of the area on the line of its top edge", () => {
+		const area: Polygon = [
+			[-2, -1],
+			[-1, 0],
+			[0, 0],
+			[0, 1],
+			[-1, 1],
+		];
+		expect(isPointInPolygon([100, 0], area)).toBe(false);
+	});
+
+	it("finds a point inside a concave polygon on the line of a horizontal edge", () => {
+		const polygon: Polygon = [
+			[27, 9],
+			[-1, 5],
+			[-3, 5],
+			[16, -27],
+		];
+		expect(isPointInPolygon([0, 5], polygon)).toBe(true);
 	});
 });
