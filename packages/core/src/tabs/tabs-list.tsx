@@ -10,6 +10,7 @@ import { composeEventHandlers, type Orientation } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { createSignal, omit, type Ref, untrack } from "solid-js";
 
+import { getElementDirection } from "../i18n/get-element-direction.ts";
 import { useLocale } from "../i18n/index.tsx";
 import {
 	type ElementOf,
@@ -61,7 +62,11 @@ export function TabsList<T extends ValidComponent = "div">(
 		"onFocusOut",
 	);
 
-	const { direction } = useLocale();
+	const { direction: localeDirection } = useLocale();
+
+	// Arrow keys follow the visual layout, so a `dir` attribute on the tab list
+	// or an ancestor wins over the locale's direction (#754).
+	const direction = () => getElementDirection(ref(), localeDirection());
 
 	const delegate = new TabsKeyboardDelegate(
 		() => context.listState().collection(),

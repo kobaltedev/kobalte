@@ -11,6 +11,7 @@ import { combineStyle } from "@solid-primitives/props";
 import { createResizeObserver } from "@solid-primitives/resize-observer";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { createEffect, createSignal, omit, onSettled, untrack } from "solid-js";
+import { getElementDirection } from "../i18n/get-element-direction.ts";
 import { useLocale } from "../i18n/index.tsx";
 import {
 	type ElementOf,
@@ -70,7 +71,7 @@ export function TabsIndicator<T extends ValidComponent = "div">(
 		// In RTL, calculate the transform from the right edge of the tab list
 		// so that resizing the window doesn't break the TabIndicator position due to offsetLeft changes
 		const offset =
-			direction() === "rtl"
+			getElementDirection(selectedTab, direction()) === "rtl"
 				? -1 *
 					((selectedTab.offsetParent as HTMLElement)?.offsetWidth -
 						selectedTab.offsetWidth -
