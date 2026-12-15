@@ -109,14 +109,14 @@ describe("Toast", () => {
 		}
 	});
 
-	it("renders correctly", async () => {
-		const { getByRole, getByTestId } = render(() => (
+	it("renders divs with live status semantics by default", async () => {
+		const { getByRole, getByTestId, queryByRole } = render(() => (
 			<>
 				<button type="button" data-testid="trigger" onClick={() => showToast()}>
 					Show
 				</button>
 				<Toast.Region>
-					<Toast.List />
+					<Toast.List data-testid="list" />
 				</Toast.Region>
 			</>
 		));
@@ -124,9 +124,38 @@ describe("Toast", () => {
 		fireEvent.click(getByTestId("trigger"));
 		await Promise.resolve();
 
+		const list = getByTestId("list");
 		const toast = getByRole("status");
 
-		expect(toast).toBeInTheDocument();
+		expect(list.tagName).toBe("DIV");
+		expect(queryByRole("list")).toBeNull();
+		expect(list).toContainElement(toast);
+		expect(toast.tagName).toBe("DIV");
+		expect(toast).toHaveAttribute("aria-live", "assertive");
+		expect(toast).toHaveAttribute("aria-atomic", "true");
+		expect(toast).toHaveAttribute("aria-labelledby", getByTestId("title").id);
+		expect(toast).toHaveAttribute(
+			"aria-describedby",
+			getByTestId("description").id,
+		);
+	});
+
+	it("supports overriding the list and toast elements with as", async () => {
+		const { getByRole, getByTestId } = render(() => (
+			<Toast.Region>
+				<Toast.List as="section" data-testid="list" />
+			</Toast.Region>
+		));
+
+		toaster.show((props) => (
+			<Toast.Root as="span" toastId={props.toastId}>
+				Message
+			</Toast.Root>
+		));
+		await Promise.resolve();
+
+		expect(getByTestId("list").tagName).toBe("SECTION");
+		expect(getByRole("status").tagName).toBe("SPAN");
 	});
 
 	it("should have 'aria-live' set to 'assertive' when priority is 'high'", async () => {

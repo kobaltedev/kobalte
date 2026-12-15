@@ -48,7 +48,7 @@ const TOAST_SWIPE_MOVE_EVENT = "toast.swipeMove";
 const TOAST_SWIPE_CANCEL_EVENT = "toast.swipeCancel";
 const TOAST_SWIPE_END_EVENT = "toast.swipeEnd";
 
-export type SwipeEvent = { currentTarget: EventTarget & HTMLLIElement } & Omit<
+export type SwipeEvent = { currentTarget: EventTarget & HTMLElement } & Omit<
 	CustomEvent<{ originalEvent: PointerEvent; delta: { x: number; y: number } }>,
 	"currentTarget"
 >;
@@ -126,7 +126,7 @@ export type ToastRootProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
 > = ToastRootOptions & Partial<ToastRootCommonProps<ElementOf<T>>>;
 
-export function ToastRoot<T extends ValidComponent = "li">(
+export function ToastRoot<T extends ValidComponent = "div">(
 	props: PolymorphicProps<T, ToastRootProps<T>>,
 ) {
 	const rootContext = useToastRegionContext();
@@ -443,7 +443,7 @@ export function ToastRoot<T extends ValidComponent = "li">(
 		<Show when={present()}>
 			<ToastContext value={context}>
 				<Polymorphic<ToastRootRenderProps>
-					as="li"
+					as="div"
 					ref={[setRef, untrack(() => mergedProps.ref)]}
 					role="status"
 					tabindex={0}
