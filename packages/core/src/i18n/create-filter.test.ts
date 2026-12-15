@@ -24,9 +24,23 @@ const sensitivity = fc.constantFrom<Intl.CollatorOptions["sensitivity"]>(
 	"variant",
 );
 
-// Letters with and without accents and case, so the collator options matter.
+// Letters with and without accents and case, so the collator options matter,
+// and accents in both composed and decomposed form.
 const text = fc.string({
-	unit: fc.constantFrom("a", "A", "b", "e", "é", "E", "o", "ö", " ", "-"),
+	unit: fc.constantFrom(
+		"a",
+		"A",
+		"b",
+		"e",
+		"é",
+		// The same letter, decomposed (NFD), as macOS file names write it.
+		"e\u0301",
+		"E",
+		"o",
+		"ö",
+		" ",
+		"-",
+	),
 	maxLength: 8,
 });
 
@@ -89,5 +103,14 @@ describe("createFilter", () => {
 				});
 			}),
 		);
+	});
+});
+
+describe("createFilter examples", () => {
+	it("finds a composed letter from its decomposed form", () => {
+		withFilter({ sensitivity: "base" }, (filter) => {
+			expect(filter.contains("café", "cafe\u0301")).toBe(true);
+			expect(filter.contains("é", "e\u0301")).toBe(true);
+		});
 	});
 });
