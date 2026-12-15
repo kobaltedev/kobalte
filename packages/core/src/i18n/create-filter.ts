@@ -72,7 +72,9 @@ export function createFilter(options?: Intl.CollatorOptions): Filter {
 		const normalizedSubstr = substr.normalize("NFC");
 
 		let scan = 0;
-		const sliceLen = substr.length;
+		// The length after normalization: a decomposed "e\u0301" is two code
+		// units, the composed "é" one.
+		const sliceLen = normalizedSubstr.length;
 
 		for (; scan + sliceLen <= normalizedStr.length; scan++) {
 			const slice = normalizedStr.slice(scan, scan + sliceLen);

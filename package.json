@@ -52,6 +52,7 @@
 		"@types/node": "26.6.12",
 		"@vitest/ui": "5.1.2",
 		"commitizen": "4.3.2",
+		"fast-check": "4.11.0",
 		"inquirer": "14.3.1",
 		"jsdom": "31.2.0",
 		"prettier": "4.0.0-alpha.10",
