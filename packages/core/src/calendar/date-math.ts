@@ -301,8 +301,10 @@ export function addYears(date: Date, amount: number): Date {
 
 export function addDuration(date: Date, duration: DateDuration): Date {
 	let result = date;
-	if (duration.years) result = addYears(result, duration.years);
-	if (duration.months) result = addMonths(result, duration.months);
+	// Years and months are one step, so the day is clamped once: Feb 29 plus
+	// one year and one month is Mar 29, not Mar 28.
+	const months = (duration.years ?? 0) * 12 + (duration.months ?? 0);
+	if (months) result = addMonths(result, months);
 	if (duration.weeks) result = addWeeks(result, duration.weeks);
 	if (duration.days) result = addDays(result, duration.days);
 	if (duration.hours || duration.minutes || duration.seconds) {

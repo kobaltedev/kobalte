@@ -73,6 +73,9 @@ importers:
       '@commitlint/cz-commitlint':
         specifier: 21.3.0
         version: 21.3.0(commitizen@4.3.2(@types/node@26.6.12)(typescript@7.0.2))(inquirer@14.3.1(@types/node@26.6.12))(typescript@7.0.2)
+      '@internationalized/date':
+        specifier: 3.12.4
+        version: 3.12.4
       '@solidjs/signals':
         specifier: 2.0.5
         version: 2.0.5
@@ -1054,6 +1057,9 @@ packages:
     peerDependenciesMeta:
       '@types/node':
         optional: true
+
+  '@internationalized/date@3.12.4':
+    resolution: {integrity: sha512-M1dEn4c1U1HsSlaVR8upZtSqvXrTkHDfv18H01uCSJyjVLDxnBR38v/fMxecmlwXKR4i9HeZcmgQAPE6A+aGJQ==}
 
   '@internationalized/number@3.6.10':
     resolution: {integrity: sha512-3O/Lxb+GVotSWoHnDdAAMk1EZGvONa7hAKr+YCCMsSjpfbCg0Z7Yx1QrQueTCfJR+unaIBQ+yJqrN53WNPwyfA==}
@@ -6140,6 +6146,10 @@ snapshots:
   '@inquirer/type@4.3.1(@types/node@26.6.12)':
     optionalDependencies:
       '@types/node': 26.6.12
+
+  '@internationalized/date@3.12.4':
+    dependencies:
+      '@swc/helpers': 0.5.24
 
   '@internationalized/number@3.6.10':
     dependencies:
