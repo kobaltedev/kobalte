@@ -468,3 +468,33 @@ import { Portal } from "@solidjs/web";
 | <kbd>Space</kbd>                  | When focus is on a `Toast.CloseButton`, closes the toast. |
 | <kbd>Enter</kbd>                  | When focus is on a `Toast.CloseButton`, closes the toast. |
 | <kbd>Esc</kbd>                    | When focus is on a toast, closes the toast.               |
+
+### List semantics
+
+By default, `Toast.List` and `Toast` render `div` elements and each toast has `role="status"`. Rendering `Toast` as an `li` while it keeps `role="status"` is not valid ARIA: an `li` inside a list may only have the `listitem` role, and the list then has no list items.
+
+To render toasts as a list, set `as="ol"` on `Toast.List` and use one of these patterns.
+
+Wrap each toast in an `li`. Each toast keeps its own `role="status"`:
+
+```tsx
+<Toast.List as="ol" />;
+
+toaster.show(props => (
+	<li>
+		<Toast toastId={props.toastId}>...</Toast>
+	</li>
+));
+```
+
+Or render the toast as the `li` and remove its `status` role. The toast keeps its `aria-live` and `aria-atomic` attributes, so it is still announced:
+
+```tsx
+<Toast.List as="ol" />;
+
+toaster.show(props => (
+	<Toast as="li" role={undefined} toastId={props.toastId}>
+		...
+	</Toast>
+));
+```
