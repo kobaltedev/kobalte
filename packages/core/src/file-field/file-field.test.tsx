@@ -135,6 +135,76 @@ describe("FileField", () => {
 		}
 	});
 
+	it("counts files already in the field toward maxFiles", () => {
+		const createObjectURL = URL.createObjectURL;
+		const revokeObjectURL = URL.revokeObjectURL;
+		let nextUrl = 0;
+		URL.createObjectURL = () => `blob:file-${nextUrl++}`;
+		URL.revokeObjectURL = () => {};
+
+		try {
+			const onFileChange = vi.fn();
+			const { container, getAllByText } = render(() => (
+				<FileField.Root multiple maxFiles={2} onFileChange={onFileChange}>
+					<FileField.HiddenInput />
+					<FileField.ItemList>
+						{() => (
+							<FileField.Item>
+								<FileField.ItemName />
+								<FileField.ItemDeleteTrigger>
+									Delete
+								</FileField.ItemDeleteTrigger>
+							</FileField.Item>
+						)}
+					</FileField.ItemList>
+				</FileField.Root>
+			));
+
+			const a = new File(["a"], "a.txt", { type: "text/plain" });
+			const b = new File(["b"], "b.txt", { type: "text/plain" });
+			const c = new File(["c"], "c.txt", { type: "text/plain" });
+			const input = container.querySelector(
+				'input[type="file"]',
+			) as HTMLInputElement;
+			const select = (files: File[]) => {
+				Object.defineProperty(input, "files", {
+					value: files,
+					configurable: true,
+				});
+				fireEvent.change(input);
+				flush();
+			};
+
+			select([a]);
+			select([b, c]);
+
+			expect(getAllByText("Delete")).toHaveLength(1);
+			expect(onFileChange.mock.calls[1][0].acceptedFiles).toEqual([]);
+			expect(onFileChange.mock.calls[1][0].rejectedFiles).toEqual([
+				{ file: b, errors: ["TOO_MANY_FILES"] },
+				{ file: c, errors: ["TOO_MANY_FILES"] },
+			]);
+
+			select([b]);
+			select([c]);
+
+			expect(getAllByText("Delete")).toHaveLength(2);
+			expect(onFileChange.mock.calls[3][0].rejectedFiles).toEqual([
+				{ file: c, errors: ["TOO_MANY_FILES"] },
+			]);
+
+			fireEvent.click(getAllByText("Delete")[0]);
+			flush();
+			select([c]);
+
+			expect(getAllByText("Delete")).toHaveLength(2);
+			expect(onFileChange.mock.calls[5][0].acceptedFiles).toEqual([c]);
+		} finally {
+			URL.createObjectURL = createObjectURL;
+			URL.revokeObjectURL = revokeObjectURL;
+		}
+	});
+
 	describe("Dropzone", () => {
 		function renderAnatomy(
 			props: { allowDragAndDrop?: boolean; onFileChange?: () => void } = {},
