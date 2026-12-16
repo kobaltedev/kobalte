@@ -64,6 +64,7 @@
 		"@internationalized/number": "^3.6.10",
 		"@kobalte/utils": "workspace:*",
 		"@solid-primitives/a11y": "catalog:",
+		"@solid-primitives/clipboard": "catalog:",
 		"@solid-primitives/controlled-signal": "catalog:",
 		"@solid-primitives/event-listener": "catalog:",
 		"@solid-primitives/i18n": "catalog:",

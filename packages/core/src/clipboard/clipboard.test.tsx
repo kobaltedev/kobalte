@@ -186,6 +186,27 @@ describe("Clipboard", () => {
 		expect(trigger).not.toHaveAttribute("data-copied");
 	});
 
+	it.each([0, Number.POSITIVE_INFINITY])(
+		"keeps the copied state with timeout %s",
+		async (timeout) => {
+			mockClipboard(() => Promise.resolve());
+
+			const { getByTestId } = render(() => (
+				<ClipboardExample timeout={timeout} />
+			));
+
+			const trigger = getByTestId("trigger");
+
+			fireEvent.click(trigger);
+			await settle();
+
+			vi.advanceTimersByTime(60_000);
+			flush();
+
+			expect(trigger).toHaveAttribute("data-copied");
+		},
+	);
+
 	it("restarts the reset timer when copying again", async () => {
 		mockClipboard(() => Promise.resolve());
 

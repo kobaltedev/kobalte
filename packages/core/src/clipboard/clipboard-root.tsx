@@ -1,12 +1,11 @@
+import { createCopyToClipboard } from "@solid-primitives/clipboard";
 import { access } from "@solid-primitives/utils";
 import type { ValidComponent } from "@solidjs/web";
 import {
 	createEffect,
-	createSignal,
 	createUniqueId,
 	merge,
 	omit,
-	onCleanup,
 	type Ref,
 	untrack,
 } from "solid-js";
@@ -33,6 +32,7 @@ export interface ClipboardRootOptions {
 
 	/**
 	 * How long (in milliseconds) the copied state lasts before resetting.
+	 * `0` or `Infinity` keeps it until `value` changes or a copy fails.
 	 * @defaultValue 3000
 	 */
 	timeout?: number;
@@ -70,52 +70,6 @@ export type ClipboardRootProps<
 const DEFAULT_TIMEOUT = 3000;
 
 /**
- * Copies text with the legacy `document.execCommand("copy")` API, used when
- * the async Clipboard API is unavailable (e.g. insecure contexts).
- *
- * The temporary textarea is mounted inside `container` (the Clipboard root)
- * rather than `document.body`, so focusing it stays within any enclosing
- * dismissable layer (Popover, Dialog, Menu...) and does not dismiss it, and
- * is not blocked by a modal layer's `aria-hidden`/inert handling.
- */
-function legacyCopy(text: string, container: HTMLElement | undefined) {
-	const previousFocus = document.activeElement as HTMLElement | null;
-
-	const textarea = document.createElement("textarea");
-	textarea.value = text;
-	textarea.setAttribute("readonly", "");
-	textarea.style.position = "fixed";
-	textarea.style.top = "0";
-	textarea.style.left = "-9999px";
-	textarea.style.opacity = "0";
-
-	(container ?? document.body).appendChild(textarea);
-
-	try {
-		// Browsers focus the field on `select()`, but do it explicitly so
-		// `execCommand` behaves consistently (e.g. Safari).
-		textarea.focus({ preventScroll: true });
-		textarea.select();
-
-		if (!document.execCommand("copy")) {
-			throw new Error("[kobalte]: Copying to the clipboard failed.");
-		}
-	} finally {
-		textarea.remove();
-		previousFocus?.focus?.({ preventScroll: true });
-	}
-}
-
-async function writeToClipboard(text: string, container?: HTMLElement) {
-	if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-		await navigator.clipboard.writeText(text);
-		return;
-	}
-
-	legacyCopy(text, container);
-}
-
-/**
  * Copies a value to the user's clipboard and exposes a temporary "copied" state.
  */
 export function ClipboardRoot<T extends ValidComponent = "div">(
@@ -141,87 +95,53 @@ export function ClipboardRoot<T extends ValidComponent = "div">(
 		"translations",
 	);
 
-	const [copied, setCopied] = createSignal(false);
-
 	let rootRef: HTMLElement | undefined;
 
-	let resetTimer: ReturnType<typeof setTimeout> | undefined;
-	let disposed = false;
-
-	const clearResetTimer = () => {
-		if (resetTimer !== undefined) {
-			clearTimeout(resetTimer);
-			resetTimer = undefined;
-		}
-	};
-
-	onCleanup(() => {
-		disposed = true;
-		clearResetTimer();
+	const clipboard = createCopyToClipboard({
+		get resetAfter() {
+			return mergedProps.timeout ?? DEFAULT_TIMEOUT;
+		},
+		// Mount the execCommand fallback's textarea inside the root, so focusing
+		// it stays within any enclosing dismissable layer (Popover, Dialog,
+		// Menu...) and isn't blocked by a modal layer's inert handling.
+		container: () => rootRef,
+		onCopied: () => {
+			announce(
+				(mergedProps.translations ?? CLIPBOARD_INTL_TRANSLATIONS).copied,
+				"polite",
+			);
+		},
+		onError: (error) => mergedProps.onCopyError?.(error),
 	});
 
-	// Plain mirror of the last reported state: signal writes are not visible
-	// to reads until the next flush, so `copied()` cannot be used to dedupe
-	// two copies that finish in the same tick.
+	const copied = clipboard.copied;
+
+	// Report every change of the copied state, however it happened (copy,
+	// timeout, failure or value change). Deriving it from `copied()` also
+	// collapses two copies that finish in the same tick into one call. The
+	// effect can re-run without the state changing (e.g. idle -> error), so
+	// compare against the last reported state.
 	let lastStatus = false;
-
-	const updateCopied = (next: boolean) => {
-		if (lastStatus === next) {
-			return;
-		}
-
-		lastStatus = next;
-		setCopied(next);
-		mergedProps.onStatusChange?.(next);
-	};
-
-	const resetCopied = () => {
-		clearResetTimer();
-		updateCopied(false);
-	};
+	createEffect(
+		() => copied(),
+		(next) => {
+			if (next === lastStatus) {
+				return;
+			}
+			lastStatus = next;
+			mergedProps.onStatusChange?.(next);
+		},
+	);
 
 	// The copied state describes the copied value, so drop it when it changes.
 	createEffect(
 		() => mergedProps.value,
-		() => {
-			if (!disposed) {
-				resetCopied();
-			}
-		},
+		() => clipboard.reset(),
 		{ defer: true },
 	);
 
 	const copy = async () => {
-		try {
-			await writeToClipboard(mergedProps.value ?? "", rootRef);
-		} catch (error) {
-			if (!disposed) {
-				resetCopied();
-				mergedProps.onCopyError?.(error);
-			}
-			return;
-		}
-
-		if (disposed) {
-			return;
-		}
-
-		clearResetTimer();
-		updateCopied(true);
-
-		announce(
-			(mergedProps.translations ?? CLIPBOARD_INTL_TRANSLATIONS).copied,
-			"polite",
-		);
-
-		const timeout = mergedProps.timeout ?? DEFAULT_TIMEOUT;
-
-		if (Number.isFinite(timeout)) {
-			resetTimer = setTimeout(() => {
-				resetTimer = undefined;
-				updateCopied(false);
-			}, timeout);
-		}
+		await clipboard.copy(mergedProps.value ?? "");
 	};
 
 	const dataset = (): ClipboardDataSet => ({
