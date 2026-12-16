@@ -56,7 +56,7 @@ export interface CommandItemRenderProps extends CommandItemCommonProps {
 	"aria-selected": "true" | "false";
 	"aria-disabled": "true" | undefined;
 	"data-value": string | undefined;
-	"data-selected": "" | undefined;
+	"data-highlighted": "" | undefined;
 	"data-disabled": "" | undefined;
 	"data-kb-command-item": "";
 }
@@ -144,12 +144,18 @@ export function CommandItem<T extends ValidComponent = "div">(
 
 	const isVisible = () => forceMount() || score() > 0;
 
+	const isDisabled = () => mergedProps.disabled ?? false;
+
+	// A disabled item is never highlighted, even when the value points at it.
 	const isSelected = () => {
 		const value = itemValue();
-		return value !== undefined && value !== "" && context.value() === value;
+		return (
+			!isDisabled() &&
+			value !== undefined &&
+			value !== "" &&
+			context.value() === value
+		);
 	};
-
-	const isDisabled = () => mergedProps.disabled ?? false;
 
 	createEffect(
 		() => ({
@@ -158,6 +164,7 @@ export function CommandItem<T extends ValidComponent = "div">(
 			keywords: keywords(),
 			groupId: groupContext?.id(),
 			forceMount: forceMount(),
+			disabled: isDisabled(),
 		}),
 		(entry) => {
 			context.upsertItem(entry);
@@ -224,7 +231,7 @@ export function CommandItem<T extends ValidComponent = "div">(
 				aria-selected={isSelected() ? "true" : "false"}
 				aria-disabled={isDisabled() ? "true" : undefined}
 				data-value={itemValue()}
-				data-selected={isSelected() ? "" : undefined}
+				data-highlighted={isSelected() ? "" : undefined}
 				data-disabled={isDisabled() ? "" : undefined}
 				data-kb-command-item=""
 				onClick={onClick}

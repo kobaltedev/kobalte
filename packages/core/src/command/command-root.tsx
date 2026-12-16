@@ -30,6 +30,10 @@ import {
 } from "../polymorphic/index.tsx";
 import { createControllableSignal } from "../primitives/index.ts";
 import {
+	COMMAND_INTL_TRANSLATIONS,
+	type CommandIntlTranslations,
+} from "./command.intl.ts";
+import {
 	CommandContext,
 	type CommandContextValue,
 	type CommandItemEntry,
@@ -41,19 +45,27 @@ interface ScoredCommandItem {
 	value: string | undefined;
 	groupId: string | undefined;
 	forceMount: boolean;
+	disabled: boolean;
 	score: number;
 	visible: boolean;
 }
 
 export const COMMAND_ITEM_SELECTOR = "[data-kb-command-item]";
-const VALID_ITEM_SELECTOR = `${COMMAND_ITEM_SELECTOR}:not([aria-disabled="true"])`;
-const SELECTED_ITEM_SELECTOR = `${COMMAND_ITEM_SELECTOR}[aria-selected="true"]`;
 export const COMMAND_GROUP_SELECTOR = "[data-kb-command-group]";
+const VALID_ITEM_SELECTOR = `${COMMAND_ITEM_SELECTOR}:not([aria-disabled="true"])`;
+const SELECTED_ITEM_SELECTOR = `${VALID_ITEM_SELECTOR}[aria-selected="true"]`;
+const HIDDEN_GROUP_SELECTOR = `${COMMAND_GROUP_SELECTOR}[hidden]`;
 const GROUP_ITEMS_SELECTOR = "[data-kb-command-group-items]";
 
 export interface CommandRootOptions {
-	/** Accessible label for the command menu, rendered visually hidden and used to label the input. */
+	/**
+	 * Accessible label for the command menu, rendered visually hidden and used to label the input.
+	 * Without it, give `Command.Input` an `aria-label` or `aria-labelledby`.
+	 */
 	label?: string;
+
+	/** The localized strings of the component. */
+	translations?: CommandIntlTranslations;
 
 	/**
 	 * Whether items are filtered and sorted against the search query.
@@ -136,7 +148,10 @@ export function CommandRoot<T extends ValidComponent = "div">(
 ) {
 	const defaultId = `command-${createUniqueId()}`;
 
-	const mergedProps = merge({ id: defaultId }, props as CommandRootProps);
+	const mergedProps = merge(
+		{ id: defaultId, translations: COMMAND_INTL_TRANSLATIONS },
+		props as CommandRootProps,
+	);
 
 	const others = omit(
 		mergedProps,
@@ -145,6 +160,7 @@ export function CommandRoot<T extends ValidComponent = "div">(
 		"children",
 		"onKeyDown",
 		"label",
+		"translations",
 		"shouldFilter",
 		"filter",
 		"value",
@@ -230,6 +246,7 @@ export function CommandRoot<T extends ValidComponent = "div">(
 				value: entry.value,
 				groupId: entry.groupId,
 				forceMount: entry.forceMount,
+				disabled: entry.disabled,
 				score: itemScore,
 				visible: entry.forceMount || itemScore > 0,
 			};
@@ -245,7 +262,8 @@ export function CommandRoot<T extends ValidComponent = "div">(
 		const set = new Set<string>();
 
 		for (const entry of entries()) {
-			if (entry.groupId && entry.visible && !entry.forceMount) {
+			// A mounted forceMount item keeps its group visible, like cmdk.
+			if (entry.groupId && entry.visible) {
 				set.add(entry.groupId);
 			}
 		}
@@ -260,15 +278,24 @@ export function CommandRoot<T extends ValidComponent = "div">(
 			return undefined;
 		}
 
-		return entries().find((entry) => entry.visible && entry.value === current)
-			?.id;
+		return entries().find(
+			(entry) => entry.visible && !entry.disabled && entry.value === current,
+		)?.id;
 	});
 
+	/** Items inside a hidden group are not shown, so they cannot be highlighted. */
+	const isInHiddenGroup = (item: HTMLElement) =>
+		item.closest(HIDDEN_GROUP_SELECTOR) !== null;
+
 	const getValidItems = (list = listInnerRef()) =>
-		Array.from(list?.querySelectorAll<HTMLElement>(VALID_ITEM_SELECTOR) ?? []);
+		Array.from(
+			list?.querySelectorAll<HTMLElement>(VALID_ITEM_SELECTOR) ?? [],
+		).filter((item) => !isInHiddenGroup(item));
 
 	const getSelectedItem = (list = listInnerRef()) =>
-		list?.querySelector<HTMLElement>(SELECTED_ITEM_SELECTOR) ?? undefined;
+		Array.from(
+			list?.querySelectorAll<HTMLElement>(SELECTED_ITEM_SELECTOR) ?? [],
+		).find((item) => !isInHiddenGroup(item));
 
 	const selectItem = (item: HTMLElement | undefined, scroll = true) => {
 		if (!item) {
@@ -436,6 +463,25 @@ export function CommandRoot<T extends ValidComponent = "div">(
 
 	let hasSortedDom = false;
 
+	// Keep the source order current when the items are only reordered (same
+	// items, so the registry and the effect below do not change), e.g. before
+	// a controlled `search` starts filtering.
+	createEffect(listInnerRef, (list) => {
+		if (!list || typeof MutationObserver === "undefined") {
+			return;
+		}
+
+		const observer = new MutationObserver(() => {
+			if (!hasSortedDom && !untrack(isFiltering)) {
+				snapshotOrder(list);
+			}
+		});
+
+		observer.observe(list, { childList: true, subtree: true });
+
+		return () => observer.disconnect();
+	});
+
 	createEffect(
 		() => ({
 			list: listInnerRef(),
@@ -566,6 +612,19 @@ export function CommandRoot<T extends ValidComponent = "div">(
 			return;
 		}
 
+		// Only handle keys pressed in the input, the listbox or the root itself:
+		// a control nested in the command (a button in an item, a footer action)
+		// keeps its own Enter and arrow key behaviour.
+		const target = e.target as HTMLElement;
+
+		if (
+			target !== e.currentTarget &&
+			target.id !== context.inputId() &&
+			target.id !== context.listId()
+		) {
+			return;
+		}
+
 		const vimBindings = mergedProps.vimBindings ?? true;
 
 		switch (e.key) {
@@ -609,7 +668,18 @@ export function CommandRoot<T extends ValidComponent = "div">(
 
 	const context: CommandContextValue = {
 		search: () => search() ?? "",
-		setSearch: (next) => setSearchState(next),
+		setSearch: (next) => {
+			// Take the source order right before filtering starts, while every
+			// item still renders in source order: a reorder alone does not change
+			// the registry, so the effect may not have taken it.
+			const list = listInnerRef();
+
+			if (list && !hasSortedDom && !untrack(isFiltering)) {
+				snapshotOrder(list);
+			}
+
+			setSearchState(next);
+		},
 		value: () => value() ?? "",
 		setValue: (next) => setValueState(next),
 		isFiltering,
@@ -618,6 +688,7 @@ export function CommandRoot<T extends ValidComponent = "div">(
 		selectedItemId,
 		disablePointerSelection: () => mergedProps.disablePointerSelection ?? false,
 		label: () => mergedProps.label,
+		translations: () => mergedProps.translations ?? COMMAND_INTL_TRANSLATIONS,
 		score,
 		isGroupVisible: (groupId) => visibleGroups().has(groupId),
 		listId: () => listIdOverride() ?? generateId("list"),

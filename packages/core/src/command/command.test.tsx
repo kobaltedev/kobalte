@@ -970,11 +970,11 @@ describe("Command", () => {
 			const progress = screen.getByRole("progressbar", { hidden: true });
 
 			expect(progress).toHaveAttribute("aria-hidden", "true");
-			expect(progress).toHaveAttribute("aria-label", "Loading...");
+			expect(progress).toHaveAttribute("aria-label", "Fetching…");
 			expect(progress).toHaveAttribute("aria-valuenow", "40");
 			expect(progress).toHaveTextContent("Fetching…");
 			expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
-			expect(screen.getByRole("status")).toHaveTextContent("Loading...");
+			expect(screen.getByRole("status")).toHaveTextContent("Fetching…");
 		});
 
 		it("clears the announcement when Loading unmounts", () => {
@@ -1051,6 +1051,256 @@ describe("Command", () => {
 			await waitFor(() =>
 				expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
 			);
+		});
+	});
+
+	describe("accessible name", () => {
+		it("warns when the input has no accessible name", () => {
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+			render(() => (
+				<Command.Root>
+					<Command.Input placeholder="Search" />
+					<Command.List>
+						<Command.Item>Apple</Command.Item>
+					</Command.List>
+				</Command.Root>
+			));
+			flush();
+
+			expect(
+				warn.mock.calls.some((call) =>
+					String(call[0]).includes("accessible name"),
+				),
+			).toBe(true);
+		});
+
+		it("accepts an aria-label on the input instead of a label", () => {
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+			render(() => (
+				<Command.Root>
+					<Command.Input aria-label="Search commands" />
+					<Command.List>
+						<Command.Item>Apple</Command.Item>
+					</Command.List>
+				</Command.Root>
+			));
+			flush();
+
+			expect(screen.getByRole("combobox")).toHaveAccessibleName(
+				"Search commands",
+			);
+			expect(
+				warn.mock.calls.some((call) =>
+					String(call[0]).includes("accessible name"),
+				),
+			).toBe(false);
+		});
+
+		it("names the dialog when no label is given", () => {
+			render(() => (
+				<Command.Dialog open>
+					<Command.Input aria-label="Search" />
+					<Command.List>
+						<Command.Item>Apple</Command.Item>
+					</Command.List>
+				</Command.Dialog>
+			));
+			flush();
+
+			expect(screen.getByRole("dialog")).toHaveAttribute(
+				"aria-label",
+				"Command menu",
+			);
+		});
+	});
+
+	describe("translations", () => {
+		it("localizes the default labels", () => {
+			render(() => (
+				<Command.Dialog
+					open
+					translations={{
+						listboxLabel: "Suggestions FR",
+						loadingLabel: "Chargement",
+						dialogLabel: "Menu de commandes",
+					}}
+				>
+					<Command.Input aria-label="Rechercher" />
+					<Command.List>
+						<Command.Loading />
+						<Command.Item>Apple</Command.Item>
+					</Command.List>
+				</Command.Dialog>
+			));
+			flush();
+
+			expect(screen.getByRole("dialog")).toHaveAttribute(
+				"aria-label",
+				"Menu de commandes",
+			);
+			expect(screen.getByRole("listbox")).toHaveAttribute(
+				"aria-label",
+				"Suggestions FR",
+			);
+			expect(screen.getByRole("status")).toHaveTextContent("Chargement");
+		});
+	});
+
+	describe("review regressions", () => {
+		it("keeps a group visible while it holds a forceMount item", () => {
+			const onDocs = vi.fn();
+
+			render(() => (
+				<Command.Root label="Commands">
+					<Command.Input />
+					<Command.List>
+						<Command.Item>Apple</Command.Item>
+						<Command.Group heading="Help" data-testid="help">
+							<Command.Item forceMount onSelect={onDocs}>
+								Docs
+							</Command.Item>
+							<Command.Item>Shortcuts</Command.Item>
+						</Command.Group>
+					</Command.List>
+				</Command.Root>
+			));
+			flush();
+
+			const input = screen.getByRole("combobox");
+			type(input, "zzz");
+
+			expect(screen.getByTestId("help")).not.toHaveAttribute("hidden");
+			const docs = screen.getByRole("option", { name: "Docs" });
+			expect(docs).toBeVisible();
+			expect(input).toHaveAttribute("aria-activedescendant", docs.id);
+		});
+
+		it("lets Enter and arrows reach a focused control nested in the command", () => {
+			const onSelect = vi.fn();
+			const onClose = vi.fn();
+
+			render(() => (
+				<Command.Root label="Fruits">
+					<Command.Input />
+					<Command.List>
+						<Command.Item onSelect={onSelect}>Apple</Command.Item>
+						<Command.Item onSelect={onSelect}>Banana</Command.Item>
+					</Command.List>
+					<button type="button" onClick={onClose}>
+						Close
+					</button>
+				</Command.Root>
+			));
+			flush();
+
+			const button = screen.getByRole("button", { name: "Close" });
+
+			expect(fireEvent.keyDown(button, { key: "Enter" })).toBe(true);
+			expect(onSelect).not.toHaveBeenCalled();
+
+			expect(fireEvent.keyDown(button, { key: "ArrowDown" })).toBe(true);
+			flush();
+			expect(selectedValue()).toBe("Apple");
+
+			// the listbox itself still handles keys
+			press(screen.getByRole("listbox"), "ArrowDown");
+			expect(selectedValue()).toBe("Banana");
+		});
+
+		it("announces the text of Loading when it has no label", () => {
+			render(() => (
+				<Command.Root label="Frameworks">
+					<Command.List>
+						<Command.Loading>Searching…</Command.Loading>
+					</Command.List>
+				</Command.Root>
+			));
+			flush();
+
+			expect(screen.getByRole("status")).toHaveTextContent("Searching…");
+			expect(screen.getByRole("progressbar", { hidden: true })).toHaveAttribute(
+				"aria-label",
+				"Searching…",
+			);
+		});
+
+		it("marks the highlighted item with data-highlighted", () => {
+			render(() => <Basic />);
+			flush();
+
+			const apple = screen.getByRole("option", { name: "Apple" });
+			expect(apple).toHaveAttribute("data-highlighted");
+			expect(apple).not.toHaveAttribute("data-selected");
+			expect(
+				screen.getByRole("option", { name: "Banana" }),
+			).not.toHaveAttribute("data-highlighted");
+		});
+
+		it("restores the latest source order after the items are reordered", () => {
+			const [items, setItems] = createSignal(["A1", "B1"]);
+
+			render(() => (
+				<Command.Root label="Items">
+					<Command.Input />
+					<Command.List>
+						<For each={items()}>
+							{(item) => <Command.Item>{item}</Command.Item>}
+						</For>
+					</Command.List>
+				</Command.Root>
+			));
+			flush();
+
+			setItems(["B1", "A1"]);
+			flush();
+			expect(visibleValues()).toEqual(["B1", "A1"]);
+
+			const input = screen.getByRole("combobox");
+			type(input, "1");
+			type(input, "");
+
+			expect(visibleValues()).toEqual(["B1", "A1"]);
+		});
+
+		it("does not keep a controlled value on a disabled item highlighted", () => {
+			const onSelect = vi.fn();
+
+			render(() => (
+				<Basic value="Banana" disabled="Banana" onSelect={onSelect} />
+			));
+			flush();
+
+			expect(screen.getByRole("option", { name: "Banana" })).toHaveAttribute(
+				"aria-selected",
+				"false",
+			);
+
+			press(screen.getByRole("combobox"), "Enter");
+			expect(onSelect).not.toHaveBeenCalledWith("Banana");
+		});
+
+		it("moves the highlight off an item that becomes disabled", () => {
+			const [disabled, setDisabled] = createSignal<string>();
+
+			render(() => <Basic disabled={disabled()} />);
+			flush();
+
+			const input = screen.getByRole("combobox");
+			press(input, "ArrowDown");
+			expect(selectedValue()).toBe("Banana");
+
+			setDisabled("Banana");
+			flush();
+
+			expect(selectedValue()).toBe("Apple");
+
+			press(input, "ArrowDown");
+			expect(selectedValue()).toBe("Blueberry");
+
+			press(input, "ArrowUp");
+			expect(selectedValue()).toBe("Apple");
 		});
 	});
 

@@ -1,4 +1,5 @@
 import { type Accessor, createContext, useContext } from "solid-js";
+import type { CommandIntlTranslations } from "./command.intl.ts";
 
 /** What an `Command.Item` reports to the root so it can count, group and sort it. */
 export interface CommandItemEntry {
@@ -16,6 +17,9 @@ export interface CommandItemEntry {
 
 	/** Whether the item ignores filtering. */
 	forceMount: boolean;
+
+	/** Whether the item is disabled, so it cannot be highlighted. */
+	disabled: boolean;
 }
 
 export interface CommandContextValue {
@@ -48,6 +52,9 @@ export interface CommandContextValue {
 
 	/** The accessible label of the command menu. */
 	label: Accessor<string | undefined>;
+
+	/** The localized default labels. */
+	translations: Accessor<CommandIntlTranslations>;
 
 	/** Scores an item value against the current search (1 when not filtering). */
 	score: (value: string, keywords: string[]) => number;

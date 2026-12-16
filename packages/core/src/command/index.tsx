@@ -115,6 +115,10 @@ export const Command = Object.assign(Root, {
 });
 
 export {
+	COMMAND_INTL_TRANSLATIONS,
+	type CommandIntlTranslations,
+} from "./command.intl.ts";
+export {
 	type CommandContextValue,
 	type CommandItemEntry,
 	useCommandContext,

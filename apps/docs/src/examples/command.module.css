@@ -49,7 +49,7 @@
 	user-select: none;
 }
 
-.command__item[data-selected] {
+.command__item[data-highlighted] {
 	background: hsl(240 5% 94%);
 }
 

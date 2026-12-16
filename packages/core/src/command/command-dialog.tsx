@@ -2,6 +2,7 @@ import type { ValidComponent } from "@solidjs/web";
 import { omit } from "solid-js";
 import * as Dialog from "../dialog/index.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
+import { COMMAND_INTL_TRANSLATIONS } from "./command.intl.ts";
 import { CommandRoot, type CommandRootProps } from "./command-root.tsx";
 
 export interface CommandDialogOptions {
@@ -44,7 +45,8 @@ export type CommandDialogProps<
 
 /**
  * Renders the command menu inside a Kobalte `Dialog`: a portalled overlay and
- * content labelled by the command's `label`. Every other prop goes to `Command`.
+ * content labelled by the command's `label` (or the `dialogLabel` translation).
+ * Every other prop goes to `Command`.
  */
 export function CommandDialog<T extends ValidComponent = "div">(
 	props: PolymorphicProps<T, CommandDialogProps<T>>,
@@ -78,7 +80,13 @@ export function CommandDialog<T extends ValidComponent = "div">(
 				/>
 				<Dialog.Content
 					class={(props as CommandDialogProps).contentClass}
-					aria-label={(props as CommandDialogProps).label}
+					aria-label={
+						(props as CommandDialogProps).label ??
+						(
+							(props as CommandDialogProps).translations ??
+							COMMAND_INTL_TRANSLATIONS
+						).dialogLabel
+					}
 					data-kb-command-dialog=""
 				>
 					<CommandRoot {...(commandProps as CommandRootProps)} />

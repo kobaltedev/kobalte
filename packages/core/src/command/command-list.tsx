@@ -17,7 +17,7 @@ import { useCommandContext } from "./command-context.tsx";
 export interface CommandListOptions {
 	/**
 	 * Accessible label for the list of suggestions.
-	 * @defaultValue "Suggestions"
+	 * Defaults to the `listboxLabel` translation ("Suggestions").
 	 */
 	label?: string;
 }
@@ -114,7 +114,7 @@ export function CommandList<T extends ValidComponent = "div">(
 			id={mergedProps.id}
 			role="listbox"
 			tabindex={-1}
-			aria-label={mergedProps.label ?? "Suggestions"}
+			aria-label={mergedProps.label ?? context.translations().listboxLabel}
 			aria-activedescendant={context.selectedItemId()}
 			{...others}
 		>

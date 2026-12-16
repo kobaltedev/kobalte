@@ -1,5 +1,5 @@
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createEffect, omit } from "solid-js";
+import { createEffect, createSignal, omit } from "solid-js";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -12,8 +12,9 @@ export interface CommandLoadingOptions {
 	progress?: number;
 
 	/**
-	 * Accessible label of the progress bar.
-	 * @defaultValue "Loading..."
+	 * Text announced while loading, also the accessible label of the progress bar.
+	 * Defaults to the text content of the children, then to the
+	 * `loadingLabel` translation ("Loading...").
 	 */
 	label?: string;
 }
@@ -40,8 +41,8 @@ export type CommandLoadingProps<
 /**
  * Shown while items load asynchronously; render it conditionally.
  * It sits inside the listbox, where only options and groups belong, so it is
- * hidden from assistive technology and its label is announced through the
- * root's live region instead.
+ * hidden from assistive technology and its label (or text) is announced
+ * through the root's live region instead, like `Command.Empty`.
  */
 export function CommandLoading<T extends ValidComponent = "div">(
 	props: PolymorphicProps<T, CommandLoadingProps<T>>,
@@ -55,7 +56,22 @@ export function CommandLoading<T extends ValidComponent = "div">(
 
 	const context = useCommandContext();
 
-	const label = () => (props as CommandLoadingProps).label ?? "Loading...";
+	const [contentRef, setContentRef] = createSignal<HTMLElement>();
+	const [text, setText] = createSignal<string>();
+
+	// Like `Command.Empty`, announce the visible text when there is no label.
+	// Re-read on search changes, so a message that quotes the search stays current.
+	createEffect(
+		() => [contentRef(), context.search()] as const,
+		([el]) => {
+			setText(el?.textContent?.trim() || undefined);
+		},
+	);
+
+	const label = () =>
+		(props as CommandLoadingProps).label ??
+		text() ??
+		context.translations().loadingLabel;
 
 	createEffect(label, (label) => context.registerStatus("loading", label));
 
@@ -70,7 +86,12 @@ export function CommandLoading<T extends ValidComponent = "div">(
 			aria-hidden="true"
 			{...others}
 		>
-			<div aria-hidden="true">{(props as CommandLoadingProps).children}</div>
+			<div
+				ref={(el: HTMLElement) => setContentRef(() => el)}
+				aria-hidden="true"
+			>
+				{(props as CommandLoadingProps).children}
+			</div>
 		</Polymorphic>
 	);
 }

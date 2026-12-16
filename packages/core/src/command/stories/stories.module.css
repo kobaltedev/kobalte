@@ -42,7 +42,7 @@
 	user-select: none;
 }
 
-.item[data-selected] {
+.item[data-highlighted] {
 	background: hsl(240 5% 94%);
 }
 

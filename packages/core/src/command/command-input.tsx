@@ -1,6 +1,14 @@
 import { callHandler } from "@kobalte/utils";
-import type { JSX, ValidComponent } from "@solidjs/web";
-import { createEffect, flush, merge, omit, type Ref, untrack } from "solid-js";
+import { isDev, type JSX, type ValidComponent } from "@solidjs/web";
+import {
+	createEffect,
+	flush,
+	merge,
+	omit,
+	onSettled,
+	type Ref,
+	untrack,
+} from "solid-js";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -49,6 +57,23 @@ export function CommandInput<T extends ValidComponent = "input">(
 	);
 
 	const others = omit(mergedProps, "id", "ref", "onInput");
+
+	if (isDev) {
+		// Checked once mounted, so a label rendered after the input is seen.
+		onSettled(() => {
+			const p = props as Record<string, unknown>;
+
+			if (
+				!untrack(context.label) &&
+				!untrack(() => p["aria-label"]) &&
+				!untrack(() => p["aria-labelledby"])
+			) {
+				console.warn(
+					"[kobalte]: `Command.Input` has no accessible name. Give `Command` a `label`, or `Command.Input` an `aria-label` or `aria-labelledby`.",
+				);
+			}
+		});
+	}
 
 	createEffect(
 		() => mergedProps.id,
