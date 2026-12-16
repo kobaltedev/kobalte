@@ -1,5 +1,5 @@
-import { installAnimationsMock } from "@kobalte/tests";
-import { render } from "@solidjs/testing-library";
+import { createPointerEvent, installAnimationsMock } from "@kobalte/tests";
+import { fireEvent, render } from "@solidjs/testing-library";
 import { createSignal, flush } from "solid-js";
 import { vi } from "vitest";
 
@@ -64,6 +64,83 @@ describe("Tooltip", () => {
 			await wait();
 
 			expect(queryByTestId("content")).not.toBeInTheDocument();
+		});
+	});
+
+	describe("open delay", () => {
+		const hover = (element: Element, type: "pointerenter" | "pointerleave") =>
+			fireEvent(
+				element,
+				createPointerEvent(type, { pointerId: 1, pointerType: "mouse" }),
+			);
+
+		beforeEach(() => {
+			vi.useFakeTimers();
+		});
+
+		afterEach(() => {
+			vi.clearAllTimers();
+			vi.useRealTimers();
+		});
+
+		it("opens after the open delay when the trigger is not clicked", () => {
+			const onOpenChange = vi.fn();
+
+			const { getByText } = render(() => (
+				<Tooltip.Root
+					openDelay={300}
+					closeDelay={0}
+					onOpenChange={onOpenChange}
+				>
+					<Tooltip.Trigger>trigger</Tooltip.Trigger>
+					<Tooltip.Portal>
+						<Tooltip.Content>content</Tooltip.Content>
+					</Tooltip.Portal>
+				</Tooltip.Root>
+			));
+
+			const trigger = getByText("trigger");
+
+			hover(trigger, "pointerenter");
+			vi.advanceTimersByTime(299);
+			flush();
+
+			expect(onOpenChange).not.toHaveBeenCalled();
+
+			vi.advanceTimersByTime(1);
+			flush();
+
+			expect(onOpenChange).toHaveBeenCalledWith(true);
+			expect(trigger).toHaveAttribute("aria-describedby");
+
+			// Leave and let the shared warm-up state cool down for the next test.
+			hover(trigger, "pointerleave");
+			vi.advanceTimersByTime(1000);
+			flush();
+		});
+
+		it("does not open after the trigger is clicked during the open delay", () => {
+			const onOpenChange = vi.fn();
+
+			const { getByText } = render(() => (
+				<Tooltip.Root openDelay={300} onOpenChange={onOpenChange}>
+					<Tooltip.Trigger>trigger</Tooltip.Trigger>
+					<Tooltip.Portal>
+						<Tooltip.Content>content</Tooltip.Content>
+					</Tooltip.Portal>
+				</Tooltip.Root>
+			));
+
+			const trigger = getByText("trigger");
+
+			hover(trigger, "pointerenter");
+			vi.advanceTimersByTime(100);
+			fireEvent.click(trigger);
+			vi.advanceTimersByTime(500);
+			flush();
+
+			expect(onOpenChange).not.toHaveBeenCalled();
+			expect(trigger).not.toHaveAttribute("aria-describedby");
 		});
 	});
 
