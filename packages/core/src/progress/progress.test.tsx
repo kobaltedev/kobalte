@@ -322,6 +322,14 @@ describe("Progress", () => {
 			expect(
 				circle.style.getPropertyValue("--kb-progress-circle-thickness"),
 			).toBe("4px");
+			expect(circle.style.getPropertyValue("--kb-progress-circle-radius")).toBe(
+				"30px",
+			);
+			expect(
+				Number.parseFloat(
+					circle.style.getPropertyValue("--kb-progress-circle-circumference"),
+				),
+			).toBeCloseTo(circumferenceOf(64, 4));
 		});
 
 		it("uses default size and thickness", () => {
@@ -394,18 +402,24 @@ describe("Progress", () => {
 
 			const { getByTestId } = render(() => (
 				<Progress.Root value={value()}>
-					<Progress.Circle size={100} thickness={10}>
+					<Progress.Circle data-testid="circle" size={100} thickness={10}>
 						<Progress.CircleTrack />
 						<Progress.CircleRange data-testid="range" />
 					</Progress.Circle>
 				</Progress.Root>
 			));
 
+			const circle = getByTestId("circle");
 			const range = getByTestId("range");
+			const cssOffset = () =>
+				Number.parseFloat(
+					circle.style.getPropertyValue("--kb-progress-circle-offset"),
+				);
 			const circumference = circumferenceOf(100, 10);
 			expect(Number(range.getAttribute("stroke-dashoffset"))).toBeCloseTo(
 				circumference,
 			);
+			expect(cssOffset()).toBeCloseTo(circumference);
 
 			setValue(75);
 			flush();
@@ -413,12 +427,14 @@ describe("Progress", () => {
 			expect(Number(range.getAttribute("stroke-dashoffset"))).toBeCloseTo(
 				circumference * 0.25,
 			);
+			expect(cssOffset()).toBeCloseTo(circumference * 0.25);
 			expect(range).toHaveAttribute("data-progress", "loading");
 
 			setValue(100);
 			flush();
 
 			expect(Number(range.getAttribute("stroke-dashoffset"))).toBeCloseTo(0);
+			expect(cssOffset()).toBeCloseTo(0);
 			expect(range).toHaveAttribute("data-progress", "complete");
 		});
 
@@ -454,8 +470,34 @@ describe("Progress", () => {
 			const circle = getByTestId("circle");
 			expect(circle.style.color).toBe("red");
 			expect(
-				circle.style.getPropertyValue("--kb-progress-circle-offset"),
-			).not.toBe("");
+				Number.parseFloat(
+					circle.style.getPropertyValue("--kb-progress-circle-offset"),
+				),
+			).toBeCloseTo(circumferenceOf(48, 4) * 0.5);
+		});
+
+		it("renders an empty ring when minValue equals maxValue", () => {
+			const { getByTestId } = renderCircle({
+				value: 0,
+				minValue: 5,
+				maxValue: 5,
+				size: 100,
+				thickness: 10,
+			});
+
+			const circumference = circumferenceOf(100, 10);
+			const offset = Number(
+				getByTestId("range").getAttribute("stroke-dashoffset"),
+			);
+			expect(Number.isFinite(offset)).toBe(true);
+			expect(offset).toBeCloseTo(circumference);
+			expect(
+				Number.parseFloat(
+					getByTestId("circle").style.getPropertyValue(
+						"--kb-progress-circle-offset",
+					),
+				),
+			).toBeCloseTo(circumference);
 		});
 	});
 });

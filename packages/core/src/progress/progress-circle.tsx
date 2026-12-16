@@ -73,9 +73,13 @@ export function ProgressCircle<T extends ValidComponent = "svg">(
 	const radius = () => Math.max(0, (size() - thickness()) / 2);
 	const circumference = () => 2 * Math.PI * radius();
 	const offset = () => {
+		// `valuePercent` is NaN when `minValue === maxValue`, draw an empty ring.
+		const percent = context.valuePercent();
 		const visible = context.indeterminate()
 			? INDETERMINATE_ARC
-			: context.valuePercent();
+			: Number.isFinite(percent)
+				? percent
+				: 0;
 
 		return circumference() * (1 - visible);
 	};
