@@ -1,5 +1,6 @@
 import { captureReactivityDiagnostics } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
+import userEvent from "@testing-library/user-event";
 import { createSignal, flush } from "solid-js";
 
 import * as FileField from ".";
@@ -80,6 +81,58 @@ describe("FileField", () => {
 			expect(labels[i]!.getAttribute("for")).toBe(inputs[i]!.id);
 		}
 		expect(inputs[0]!.id).not.toBe(inputs[1]!.id);
+	});
+
+	it("accepts the same file again after it was deleted", async () => {
+		const createObjectURL = URL.createObjectURL;
+		const revokeObjectURL = URL.revokeObjectURL;
+		let nextUrl = 0;
+		URL.createObjectURL = () => `blob:file-${nextUrl++}`;
+		URL.revokeObjectURL = () => {};
+
+		try {
+			const user = userEvent.setup();
+			const onFileChange = vi.fn();
+			const { container, getByText, queryByText } = render(() => (
+				<FileField.Root onFileChange={onFileChange}>
+					<FileField.HiddenInput />
+					<FileField.ItemList>
+						{() => (
+							<FileField.Item>
+								<FileField.ItemName />
+								<FileField.ItemDeleteTrigger>
+									Delete
+								</FileField.ItemDeleteTrigger>
+							</FileField.Item>
+						)}
+					</FileField.ItemList>
+				</FileField.Root>
+			));
+
+			const a = new File(["a"], "a.txt", { type: "text/plain" });
+			const input = container.querySelector(
+				'input[type="file"]',
+			) as HTMLInputElement;
+
+			await user.upload(input, a);
+			flush();
+			expect(getByText("a.txt")).toBeInTheDocument();
+
+			fireEvent.click(getByText("Delete"));
+			flush();
+			expect(queryByText("a.txt")).not.toBeInTheDocument();
+			expect(input.files).toHaveLength(0);
+
+			// Like a browser, `upload` fires no change event when the input already holds the same files.
+			await user.upload(input, a);
+			flush();
+			expect(onFileChange).toHaveBeenCalledTimes(3);
+			expect(onFileChange.mock.calls[2][0].acceptedFiles).toEqual([a]);
+			expect(getByText("a.txt")).toBeInTheDocument();
+		} finally {
+			URL.createObjectURL = createObjectURL;
+			URL.revokeObjectURL = revokeObjectURL;
+		}
 	});
 
 	it("reports the remaining files to onFileChange after a delete", () => {
