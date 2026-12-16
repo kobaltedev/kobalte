@@ -558,3 +558,233 @@ describe("Slider hidden form input (#811)", () => {
 		expect([...new FormData(form).entries()]).toEqual([["wand", "70"]]);
 	});
 });
+
+describe("Slider form reset", () => {
+	it("keeps the hidden input synced synchronously with defaultValue when form.reset() runs without prior edits", () => {
+		let form!: HTMLFormElement;
+		const { getByTestId } = render(() => (
+			<form ref={form}>
+				<Slider.Root name="volume" defaultValue={[25]}>
+					<Slider.Track>
+						<Slider.Thumb data-testid="thumb">
+							<Slider.Input data-testid="input" />
+						</Slider.Thumb>
+					</Slider.Track>
+				</Slider.Root>
+			</form>
+		));
+		flush();
+
+		const input = getByTestId("input") as HTMLInputElement;
+		expect(input.value).toBe("25");
+		expect(new FormData(form).get("volume")).toBe("25");
+
+		form.reset();
+
+		expect(getByTestId("thumb")).toHaveAttribute("aria-valuenow", "25");
+		expect(input.value).toBe("25");
+		expect(new FormData(form).get("volume")).toBe("25");
+	});
+
+	it("restores the hidden input to defaultValue after edits and form.reset()", () => {
+		let form!: HTMLFormElement;
+		const { getByTestId } = render(() => (
+			<form ref={form}>
+				<Slider.Root name="volume" defaultValue={[25]}>
+					<Slider.Track>
+						<Slider.Thumb data-testid="thumb">
+							<Slider.Input data-testid="input" />
+						</Slider.Thumb>
+					</Slider.Track>
+				</Slider.Root>
+			</form>
+		));
+		flush();
+
+		const thumb = getByTestId("thumb");
+		const input = getByTestId("input") as HTMLInputElement;
+		thumb.focus();
+		flush();
+		fireEvent.keyDown(thumb, { key: "End" });
+		flush();
+
+		expect(thumb).toHaveAttribute("aria-valuenow", "100");
+		expect(new FormData(form).get("volume")).toBe("100");
+
+		form.reset();
+		flush();
+
+		expect(thumb).toHaveAttribute("aria-valuenow", "25");
+		expect(input.value).toBe("25");
+		expect(new FormData(form).get("volume")).toBe("25");
+	});
+
+	it("keeps the hidden input synced when clicking a reset button on an edited or unmoved slider", () => {
+		let form!: HTMLFormElement;
+		const { getByTestId } = render(() => (
+			<form ref={form}>
+				<Slider.Root name="volume" defaultValue={[25]}>
+					<Slider.Track>
+						<Slider.Thumb data-testid="thumb">
+							<Slider.Input data-testid="input" />
+						</Slider.Thumb>
+					</Slider.Track>
+				</Slider.Root>
+				<button type="reset" data-testid="reset">
+					Reset
+				</button>
+			</form>
+		));
+		flush();
+
+		const thumb = getByTestId("thumb");
+		const input = getByTestId("input") as HTMLInputElement;
+		const resetBtn = getByTestId("reset");
+
+		// Unmoved click
+		fireEvent.click(resetBtn);
+		flush();
+		expect(input.value).toBe("25");
+		expect(new FormData(form).get("volume")).toBe("25");
+
+		// Edited click
+		thumb.focus();
+		flush();
+		fireEvent.keyDown(thumb, { key: "End" });
+		flush();
+		expect(new FormData(form).get("volume")).toBe("100");
+
+		fireEvent.click(resetBtn);
+		flush();
+		expect(thumb).toHaveAttribute("aria-valuenow", "25");
+		expect(input.value).toBe("25");
+		expect(new FormData(form).get("volume")).toBe("25");
+	});
+
+	it("keeps the hidden input synced with a controlled value after parent updates and form.reset()", () => {
+		let form!: HTMLFormElement;
+		const [value, setValue] = createSignal([25]);
+		const onChange = vi.fn();
+		const { getByTestId } = render(() => (
+			<form ref={form}>
+				<Slider.Root name="volume" value={value()} onChange={onChange}>
+					<Slider.Track>
+						<Slider.Thumb data-testid="thumb">
+							<Slider.Input data-testid="input" />
+						</Slider.Thumb>
+					</Slider.Track>
+				</Slider.Root>
+			</form>
+		));
+		flush();
+
+		const thumb = getByTestId("thumb");
+		const input = getByTestId("input") as HTMLInputElement;
+		expect(new FormData(form).get("volume")).toBe("25");
+
+		// Update the controlled value after mount to verify `defaultValue` stays in sync.
+		setValue([75]);
+		flush();
+		expect(thumb).toHaveAttribute("aria-valuenow", "75");
+		expect(input.value).toBe("75");
+		expect(new FormData(form).get("volume")).toBe("75");
+
+		form.reset();
+
+		expect(thumb).toHaveAttribute("aria-valuenow", "75");
+		expect(input.value).toBe("75");
+		expect(new FormData(form).get("volume")).toBe("75");
+
+		flush();
+
+		expect(thumb).toHaveAttribute("aria-valuenow", "75");
+		expect(input.value).toBe("75");
+		expect(new FormData(form).get("volume")).toBe("75");
+	});
+
+	it("keeps both hidden inputs synced synchronously on an unmoved multi-thumb slider after form.reset()", () => {
+		let form!: HTMLFormElement;
+		const { getByTestId } = render(() => (
+			<form ref={form}>
+				<Slider.Root name="range" defaultValue={[20, 80]}>
+					<Slider.Track>
+						<Slider.Thumb data-testid="thumb-0">
+							<Slider.Input />
+						</Slider.Thumb>
+						<Slider.Thumb data-testid="thumb-1">
+							<Slider.Input />
+						</Slider.Thumb>
+					</Slider.Track>
+				</Slider.Root>
+			</form>
+		));
+		flush();
+
+		expect(new FormData(form).getAll("range")).toEqual(["20", "80"]);
+
+		form.reset();
+
+		expect(getByTestId("thumb-0")).toHaveAttribute("aria-valuenow", "20");
+		expect(getByTestId("thumb-1")).toHaveAttribute("aria-valuenow", "80");
+		expect(new FormData(form).getAll("range")).toEqual(["20", "80"]);
+	});
+
+	it("keeps both hidden inputs synced on a multi-thumb slider after editing one thumb and calling form.reset()", () => {
+		let form!: HTMLFormElement;
+		const { getByTestId } = render(() => (
+			<form ref={form}>
+				<Slider.Root name="range" defaultValue={[20, 80]}>
+					<Slider.Track>
+						<Slider.Thumb data-testid="thumb-0">
+							<Slider.Input />
+						</Slider.Thumb>
+						<Slider.Thumb data-testid="thumb-1">
+							<Slider.Input />
+						</Slider.Thumb>
+					</Slider.Track>
+				</Slider.Root>
+			</form>
+		));
+		flush();
+
+		const thumb0 = getByTestId("thumb-0");
+		const thumb1 = getByTestId("thumb-1");
+		thumb1.focus();
+		flush();
+		fireEvent.keyDown(thumb1, { key: "End" });
+		flush();
+		expect(new FormData(form).getAll("range")).toEqual(["20", "100"]);
+
+		form.reset();
+		flush();
+
+		expect(thumb0).toHaveAttribute("aria-valuenow", "20");
+		expect(thumb1).toHaveAttribute("aria-valuenow", "80");
+		expect(new FormData(form).getAll("range")).toEqual(["20", "80"]);
+	});
+
+	it("forwards user ref on Slider.Input while syncing on form.reset()", () => {
+		let form!: HTMLFormElement;
+		let inputRef: HTMLInputElement | undefined;
+		render(() => (
+			<form ref={form}>
+				<Slider.Root name="volume" defaultValue={[15]}>
+					<Slider.Track>
+						<Slider.Thumb>
+							<Slider.Input ref={(el) => (inputRef = el)} />
+						</Slider.Thumb>
+					</Slider.Track>
+				</Slider.Root>
+			</form>
+		));
+		flush();
+
+		expect(inputRef).toBeInstanceOf(HTMLInputElement);
+		expect(inputRef?.value).toBe("15");
+
+		form.reset();
+
+		expect(inputRef?.value).toBe("15");
+		expect(new FormData(form).get("volume")).toBe("15");
+	});
+});

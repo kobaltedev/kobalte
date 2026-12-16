@@ -1,7 +1,7 @@
 import { callHandler, visuallyHiddenStyles } from "@kobalte/utils";
 import { combineStyle } from "@solid-primitives/props";
 import type { ComponentProps, JSX } from "@solidjs/web";
-import { merge, omit } from "solid-js";
+import { createEffect, createSignal, merge, omit, untrack } from "solid-js";
 import {
 	createFormControlField,
 	FORM_CONTROL_FIELD_PROP_NAMES,
@@ -20,6 +20,10 @@ export interface SliderInputProps extends ComponentProps<"input"> {
  * focus order, so it doesn't duplicate the `role="slider"` thumb it is nested in.
  */
 export function SliderInput(props: SliderInputProps) {
+	const [ref, setRef] = createSignal<HTMLInputElement | undefined>(undefined, {
+		ownedWrite: true,
+	});
+
 	const formControlContext = useFormControlContext();
 	const context = useSliderContext();
 	const thumb = useThumbContext();
@@ -33,12 +37,14 @@ export function SliderInput(props: SliderInputProps) {
 
 	const formControlFieldProps = omit(
 		mergedProps,
+		"ref",
 		"style",
 		"onChange",
 		"onClick",
 	);
 	const others = omit(
 		mergedProps,
+		"ref",
 		"style",
 		"onChange",
 		"onClick",
@@ -98,8 +104,24 @@ export function SliderInput(props: SliderInputProps) {
 		(thumbs[thumb.index()]?.ref() as HTMLElement | undefined)?.focus();
 	};
 
+	const value = () => context.state.values()[thumb.index()];
+
+	// Keep the `value` content attribute (`defaultValue`) in sync with the
+	// slider state so native form reset does not fall back to the range
+	// midpoint when state is unchanged or when a reset button flushes
+	// microtasks before the browser resets the controls.
+	createEffect(
+		() => [ref(), value()] as const,
+		([el, nextValue]) => {
+			if (el) {
+				el.defaultValue = nextValue !== undefined ? String(nextValue) : "";
+			}
+		},
+	);
+
 	return (
 		<input
+			ref={[setRef, untrack(() => mergedProps.ref)]}
 			type="range"
 			id={fieldProps.id()}
 			name={formControlContext.name()}
@@ -109,7 +131,7 @@ export function SliderInput(props: SliderInputProps) {
 			min={context.state.getThumbMinValue(thumb.index())}
 			max={context.state.getThumbMaxValue(thumb.index())}
 			step={context.state.step()}
-			value={context.state.values()[thumb.index()]}
+			value={value()}
 			required={formControlContext.isRequired()}
 			disabled={formControlContext.isDisabled()}
 			readonly={formControlContext.isReadOnly()}
