@@ -1,6 +1,13 @@
 import { callHandler, composeEventHandlers } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createSignal, merge, omit, onCleanup, type Ref } from "solid-js";
+import {
+	createSignal,
+	merge,
+	omit,
+	onCleanup,
+	type Ref,
+	untrack,
+} from "solid-js";
 
 import { createCollator, useLocale } from "../i18n/index.tsx";
 import { ListKeyboardDelegate } from "../list/index.ts";
@@ -213,7 +220,7 @@ export function TreeViewTree<T extends ValidComponent = "div">(
 	return (
 		<Polymorphic<TreeViewTreeRenderProps>
 			as="div"
-			ref={[setRef, mergedProps.ref]}
+			ref={[setRef, untrack(() => mergedProps.ref)]}
 			id={mergedProps.id ?? defaultId}
 			role="tree"
 			tabindex={selectableCollection.tabIndex()}

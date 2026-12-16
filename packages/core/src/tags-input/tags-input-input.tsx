@@ -1,6 +1,6 @@
 import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { merge, omit, type Ref } from "solid-js";
+import { merge, omit, type Ref, untrack } from "solid-js";
 import {
 	createFormControlField,
 	FORM_CONTROL_FIELD_PROP_NAMES,
@@ -232,7 +232,7 @@ export function TagsInputInput<T extends ValidComponent = "input">(
 	return (
 		<Polymorphic<TagsInputInputRenderProps>
 			as="input"
-			ref={[context.setInputRef, mergedProps.ref]}
+			ref={[context.setInputRef, untrack(() => mergedProps.ref)]}
 			id={fieldProps.id()}
 			value={context.inputValue()}
 			type="text"

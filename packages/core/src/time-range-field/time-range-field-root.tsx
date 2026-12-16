@@ -311,7 +311,7 @@ export function TimeRangeFieldRoot<T extends ValidComponent = "div">(
 					as="div"
 					{...formControlContext.dataset()}
 					{...plainOthers()}
-					ref={[setRef, mergedProps.ref]}
+					ref={[setRef, untrack(() => mergedProps.ref)]}
 					role="group"
 					id={id()}
 					aria-invalid={

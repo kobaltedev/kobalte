@@ -10,6 +10,7 @@ import {
 	omit,
 	type Ref,
 	type Setter,
+	untrack,
 } from "solid-js";
 
 import {
@@ -284,7 +285,7 @@ export function FieldRoot<T extends ValidComponent = "div">(
 			<FormControlContext value={formControlContext}>
 				<Polymorphic<FieldRootRenderProps>
 					as="div"
-					ref={mergedProps.ref}
+					ref={untrack(() => mergedProps.ref)}
 					role="group"
 					id={id()}
 					{...formControlContext.dataset()}

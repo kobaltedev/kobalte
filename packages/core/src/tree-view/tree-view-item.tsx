@@ -8,6 +8,7 @@ import {
 	merge,
 	omit,
 	type Ref,
+	untrack,
 } from "solid-js";
 import {
 	type ElementOf,
@@ -117,7 +118,7 @@ export function TreeViewItem<TNode = any, T extends ValidComponent = "div">(
 		<TreeViewNodeContext value={nodeContext}>
 			<Polymorphic<TreeViewItemRenderProps>
 				as="div"
-				ref={[setRef, mergedProps.ref]}
+				ref={[setRef, untrack(() => mergedProps.ref)]}
 				id={mergedProps.id ?? defaultId}
 				style={combineStyle(treeNode.style(), mergedProps.style)}
 				{...treeNode.ariaProps()}

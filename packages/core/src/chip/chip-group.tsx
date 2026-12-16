@@ -70,8 +70,7 @@ export interface ChipGroupMultipleOptions extends ChipGroupBaseOptions {
 }
 
 export type ChipGroupOptions =
-	| ChipGroupSingleOptions
-	| ChipGroupMultipleOptions;
+	ChipGroupSingleOptions | ChipGroupMultipleOptions;
 
 export interface ChipGroupCommonProps<T extends HTMLElement = HTMLElement> {
 	ref: Ref<T>;
@@ -155,7 +154,7 @@ export function ChipGroup<T extends ValidComponent = "div">(
 						>
 					>
 				>
-					ref={[setRef, mergedProps.ref]}
+					ref={[setRef, untrack(() => mergedProps.ref)]}
 					value={value()}
 					defaultValue={multipleProps.defaultValue}
 					onChange={setValue}
@@ -187,7 +186,7 @@ export function ChipGroup<T extends ValidComponent = "div">(
 					Omit<ChipGroupRenderProps, keyof RadioGroup.RadioGroupRootRenderProps>
 				>
 			>
-				ref={[setRef, mergedProps.ref]}
+				ref={[setRef, untrack(() => mergedProps.ref)]}
 				// `RadioGroup` has no "nothing checked" value; an empty string
 				// matches no chip.
 				value={value() ?? ""}

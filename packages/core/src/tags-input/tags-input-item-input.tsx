@@ -1,6 +1,13 @@
 import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createSignal, omit, onSettled, type Ref, Show } from "solid-js";
+import {
+	createSignal,
+	omit,
+	onSettled,
+	type Ref,
+	Show,
+	untrack,
+} from "solid-js";
 
 import {
 	type ElementOf,
@@ -128,7 +135,7 @@ function TagsInputItemInputField(props: TagsInputItemInputProps) {
 	return (
 		<Polymorphic<TagsInputItemInputRenderProps>
 			as="input"
-			ref={[(el: HTMLInputElement) => (ref = el), props.ref]}
+			ref={[(el: HTMLInputElement) => (ref = el), untrack(() => props.ref)]}
 			value={draft()}
 			type="text"
 			aria-label={

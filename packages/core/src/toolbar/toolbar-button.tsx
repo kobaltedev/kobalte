@@ -7,6 +7,7 @@ import {
 	merge,
 	omit,
 	type Ref,
+	untrack,
 } from "solid-js";
 
 import {
@@ -81,7 +82,7 @@ export function ToolbarButton<T extends ValidComponent = "button">(
 				>
 			>
 		>
-			ref={[setRef, mergedProps.ref]}
+			ref={[setRef, untrack(() => mergedProps.ref)]}
 			tabindex={rovingItem.tabIndex()}
 			aria-disabled={isDisabled() ? "true" : undefined}
 			data-disabled={isDisabled() ? "" : undefined}

@@ -1,6 +1,6 @@
 import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { type Component, omit, onSettled, type Ref } from "solid-js";
+import { type Component, omit, onSettled, type Ref, untrack } from "solid-js";
 
 import * as Button from "../button/index.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
@@ -67,7 +67,7 @@ export function ChipDelete<T extends ValidComponent = "button">(
 				(el: HTMLElement) => {
 					element = el;
 				},
-				p.ref,
+				untrack(() => p.ref),
 			]}
 			aria-label={p["aria-label"] ?? context.translations().remove}
 			disabled={isDisabled()}

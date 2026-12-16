@@ -548,7 +548,10 @@ export function TagsInputRoot<T extends ValidComponent = "div">(
 				<DomCollectionProvider>
 					<Polymorphic<TagsInputRootRenderProps>
 						as="div"
-						ref={[(el: HTMLElement) => setRef(() => el), mergedProps.ref]}
+						ref={[
+							(el: HTMLElement) => setRef(() => el),
+							untrack(() => mergedProps.ref),
+						]}
 						role="group"
 						id={id()}
 						aria-labelledby={ariaLabelledBy()}

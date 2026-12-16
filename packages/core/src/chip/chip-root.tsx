@@ -240,7 +240,7 @@ export function ChipRoot<T extends ValidComponent = "span">(
 			return (
 				<RadioItem
 					as="label"
-					ref={[setRef, mergedProps.ref]}
+					ref={[setRef, untrack(() => mergedProps.ref)]}
 					value={mergedProps.value ?? ""}
 					disabled={mergedProps.disabled}
 					data-clickable=""
@@ -257,7 +257,7 @@ export function ChipRoot<T extends ValidComponent = "span">(
 		return (
 			<CheckboxRoot
 				as="label"
-				ref={[setRef, mergedProps.ref]}
+				ref={[setRef, untrack(() => mergedProps.ref)]}
 				value={mergedProps.value}
 				checked={mergedProps.checked}
 				defaultChecked={mergedProps.defaultChecked}
@@ -310,7 +310,7 @@ export function ChipRoot<T extends ValidComponent = "span">(
 		return (
 			<ButtonRoot
 				as="span"
-				ref={[setRef, mergedProps.ref]}
+				ref={[setRef, untrack(() => mergedProps.ref)]}
 				disabled={isDisabled()}
 				aria-keyshortcuts={keyShortcuts()}
 				data-clickable=""
@@ -326,7 +326,7 @@ export function ChipRoot<T extends ValidComponent = "span">(
 
 	return (
 		<BadgeRoot
-			ref={[setRef, mergedProps.ref]}
+			ref={[setRef, untrack(() => mergedProps.ref)]}
 			data-disabled={isDisabled() ? "" : undefined}
 			onKeyDown={mergedProps.onKeyDown}
 			onKeyUp={mergedProps.onKeyUp}

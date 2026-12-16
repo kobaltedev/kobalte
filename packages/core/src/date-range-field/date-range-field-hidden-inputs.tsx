@@ -61,7 +61,6 @@ function DateRangeFieldHiddenInput(props: {
 	};
 
 	return (
-		// biome-ignore lint/a11y/noAriaHiddenOnFocusable: it is not focusable.
 		<input
 			type="text"
 			tabindex={-1}

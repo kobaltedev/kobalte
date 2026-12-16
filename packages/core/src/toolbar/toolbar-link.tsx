@@ -7,6 +7,7 @@ import {
 	merge,
 	omit,
 	type Ref,
+	untrack,
 } from "solid-js";
 
 import {
@@ -74,7 +75,7 @@ export function ToolbarLink<T extends ValidComponent = "a">(
 				>
 			>
 		>
-			ref={[setRef, mergedProps.ref]}
+			ref={[setRef, untrack(() => mergedProps.ref)]}
 			disabled={isDisabled()}
 			tabindex={rovingItem.tabIndex()}
 			data-orientation={context.orientation()}

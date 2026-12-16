@@ -174,17 +174,33 @@ describe("Fieldset", () => {
 	it("disables a nested FileField", () => {
 		const { getByTestId } = render(() => (
 			<Fieldset.Root disabled>
-				<FileField.Root>
+				<FileField.Root data-testid="root">
 					<FileField.Dropzone data-testid="dropzone">
 						<FileField.Trigger data-testid="trigger">Choose</FileField.Trigger>
 					</FileField.Dropzone>
 					<FileField.HiddenInput />
 				</FileField.Root>
+				<FileField.Root>
+					<FileField.Dropzone
+						data-testid="button-dropzone"
+						role="button"
+						tabindex="0"
+						aria-label="Upload files"
+					/>
+					<FileField.HiddenInput />
+				</FileField.Root>
 			</Fieldset.Root>
 		));
 
+		expect(getByTestId("root")).toHaveAttribute("data-disabled");
 		expect(getByTestId("trigger")).toHaveAttribute("disabled");
-		expect(getByTestId("dropzone")).toHaveAttribute("aria-disabled", "true");
+		// A plain drop region has no role, so it carries no aria-disabled (#809).
+		expect(getByTestId("dropzone")).not.toHaveAttribute("aria-disabled");
+		// A dropzone that opts into role="button" reports the inherited state.
+		expect(getByTestId("button-dropzone")).toHaveAttribute(
+			"aria-disabled",
+			"true",
+		);
 	});
 
 	describe("nested fieldsets", () => {

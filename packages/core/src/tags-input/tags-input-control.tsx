@@ -1,6 +1,6 @@
 import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { omit, type Ref } from "solid-js";
+import { omit, type Ref, untrack } from "solid-js";
 import {
 	type FormControlDataSet,
 	useFormControlContext,
@@ -73,7 +73,7 @@ export function TagsInputControl<T extends ValidComponent = "div">(
 	return (
 		<Polymorphic<TagsInputControlRenderProps>
 			as="div"
-			ref={p.ref}
+			ref={untrack(() => p.ref)}
 			onClick={onClick}
 			onFocusIn={onFocusIn}
 			onFocusOut={onFocusOut}

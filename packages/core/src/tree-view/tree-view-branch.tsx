@@ -9,6 +9,7 @@ import {
 	merge,
 	omit,
 	type Ref,
+	untrack,
 } from "solid-js";
 
 import * as Collapsible from "../collapsible/index.tsx";
@@ -149,7 +150,7 @@ export function TreeViewBranch<TNode = any, T extends ValidComponent = "div">(
 					>
 				>
 			>
-				ref={[setRef, mergedProps.ref]}
+				ref={[setRef, untrack(() => mergedProps.ref)]}
 				id={id()}
 				open={treeNode.state().expanded}
 				disabled={treeNode.state().disabled}

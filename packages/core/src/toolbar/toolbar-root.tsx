@@ -12,7 +12,14 @@ import {
 	type Orientation,
 } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createSignal, createUniqueId, merge, omit, type Ref } from "solid-js";
+import {
+	createSignal,
+	createUniqueId,
+	merge,
+	omit,
+	type Ref,
+	untrack,
+} from "solid-js";
 
 import { useLocale } from "../i18n/index.tsx";
 import {
@@ -145,7 +152,7 @@ export function ToolbarRoot<T extends ValidComponent = "div">(
 				<Polymorphic<ToolbarRootRenderProps>
 					as="div"
 					role="toolbar"
-					ref={[setRef, mergedProps.ref]}
+					ref={[setRef, untrack(() => mergedProps.ref)]}
 					tabindex={selectableList.tabIndex()}
 					aria-orientation={orientation()}
 					aria-disabled={isDisabled() ? "true" : undefined}

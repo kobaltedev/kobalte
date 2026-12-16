@@ -1,6 +1,13 @@
 import { callHandler, composeEventHandlers } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createSignal, createUniqueId, merge, omit, type Ref } from "solid-js";
+import {
+	createSignal,
+	createUniqueId,
+	merge,
+	omit,
+	type Ref,
+	untrack,
+} from "solid-js";
 import { useFormControlContext } from "../form-control/index.ts";
 import {
 	type ElementOf,
@@ -179,7 +186,7 @@ export function TagsInputItem<T extends ValidComponent = "div">(
 		>
 			<Polymorphic<TagsInputItemRenderProps>
 				as="div"
-				ref={[(el) => (ref = el), mergedProps.ref]}
+				ref={[(el) => (ref = el), untrack(() => mergedProps.ref)]}
 				id={mergedProps.id}
 				tabindex={selectableItem.tabIndex()}
 				data-highlighted={isHighlighted() ? "" : undefined}
