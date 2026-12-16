@@ -256,13 +256,9 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 	});
 
 	// The text the input shows.
-	const displayValue = (): string => {
-		const rawValue = parseRawValue(value());
-
-		return value() === undefined || Number.isNaN(rawValue)
-			? ""
-			: formatNumber(rawValue);
-	};
+	const displayText = (raw: number) =>
+		Number.isNaN(raw) ? "" : formatNumber(raw);
+	const displayValue = () => displayText(parseRawValue(value()));
 
 	function isAllowedInput(char: string): boolean {
 		if (mergedProps.allowedInput !== undefined)
@@ -272,10 +268,6 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 
 	const { formControlContext } = createFormControl(formControlProps);
 
-	createFormResetListener(ref, () => {
-		setValue(mergedProps.defaultValue ?? "");
-	});
-
 	const [inputRef, setInputRef] = createSignal<HTMLInputElement | undefined>(
 		undefined,
 		{ ownedWrite: true },
@@ -283,6 +275,36 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 	const [hiddenInputRef, setHiddenInputRef] = createSignal<
 		HTMLInputElement | undefined
 	>(undefined, { ownedWrite: true });
+
+	// Native reset restores defaultValue after dispatching the reset event,
+	// even when the value signal hasn't changed and neither binding re-runs.
+	const getInputValues = (next: string | number | undefined) => {
+		const raw = parseRawValue(next);
+		return {
+			input: inputRef(),
+			hidden: hiddenInputRef(),
+			text: displayText(raw),
+			raw: Number.isNaN(raw) ? "" : String(raw),
+		};
+	};
+	const syncResetValues = ({
+		input,
+		hidden,
+		text,
+		raw,
+	}: ReturnType<typeof getInputValues>) => {
+		if (input && "defaultValue" in input && input.defaultValue !== text) {
+			input.defaultValue = text;
+		}
+		if (hidden && hidden.defaultValue !== raw) hidden.defaultValue = raw;
+	};
+
+	createFormResetListener(ref, () => {
+		const next = mergedProps.defaultValue ?? "";
+		// form.reset() can restore the controls before Solid flushes the edit.
+		if (mergedProps.value === undefined) syncResetValues(getInputValues(next));
+		setValue(next);
+	});
 
 	// Bumped by every input event so the normalization below also runs when the
 	// change was rejected, in which case the value signal never changes.
@@ -325,11 +347,14 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 	// the previous text back for the rest of the task.
 	createEffect(
 		() => ({
-			input: inputRef(),
+			...getInputValues(value()),
 			inputEventCount: inputEventCount(),
-			text: displayValue(),
 		}),
-		({ input, text }) => {
+		(values) => {
+			// A reset button can also flush a parent's value or format change
+			// before native reset, so keep the defaults in sync with the result.
+			syncResetValues(values);
+			const { input, text } = values;
 			if (!input || input.value === text) return;
 
 			input.value = text;
