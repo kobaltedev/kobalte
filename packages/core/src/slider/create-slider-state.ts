@@ -7,7 +7,14 @@
  */
 
 import { clamp, snapValueToStep } from "@kobalte/utils";
-import { type Accessor, createMemo, createSignal, merge } from "solid-js";
+import {
+	type Accessor,
+	createEffect,
+	createMemo,
+	createSignal,
+	merge,
+	untrack,
+} from "solid-js";
 
 import { createControllableArraySignal } from "../primitives/index.ts";
 import { getNextSortedValues, hasMinStepsBetweenValues } from "./utils.ts";
@@ -51,6 +58,10 @@ export interface SliderState {
 
 	decrementThumb(index: number, stepSize?: number): void;
 
+	setThumbValueToMin(index: number): void;
+
+	setThumbValueToMax(index: number): void;
+
 	readonly step: Accessor<number>;
 
 	readonly pageSize: Accessor<number>;
@@ -81,6 +92,9 @@ interface StateOpts {
 
 export function createSliderState(props: StateOpts): SliderState {
 	let dirty = false;
+	let keyboardUpdatePending = false;
+	let pendingBlurCommit = false;
+	const [keyboardTick, setKeyboardTick] = createSignal(0);
 	const isReadOnly = props.isReadOnly ?? (() => false);
 
 	const mergedProps: StateOpts = merge(
@@ -124,6 +138,20 @@ export function createSliderState(props: StateOpts): SliderState {
 		undefined,
 	);
 
+	// Wait until the flush triggered by a keyboard jump finishes before reporting
+	// a blur that happened during `onChange` or prior to flush, so `onChangeEnd`
+	// always receives the committed `values()`.
+	createEffect(
+		() => keyboardTick(),
+		() => {
+			keyboardUpdatePending = false;
+			if (pendingBlurCommit) {
+				pendingBlurCommit = false;
+				untrack(() => mergedProps.onChangeEnd?.(values()));
+			}
+		},
+	);
+
 	const resetValues = () => {
 		setValues(defaultValue());
 	};
@@ -158,7 +186,7 @@ export function createSliderState(props: StateOpts): SliderState {
 		});
 	};
 
-	const updateValue = (index: number, value: number) => {
+	const updateValue = (index: number, value: number, markDirty = false) => {
 		if (mergedProps.isDisabled!() || isReadOnly() || !isThumbEditable(index))
 			return;
 
@@ -183,6 +211,12 @@ export function createSliderState(props: StateOpts): SliderState {
 			return;
 		}
 
+		if (markDirty) {
+			dirty = true;
+			keyboardUpdatePending = true;
+			setKeyboardTick((n) => n + 1);
+		}
+
 		setValues((prev) => [...replaceIndex(prev, index, snappedValue)]);
 	};
 
@@ -202,6 +236,8 @@ export function createSliderState(props: StateOpts): SliderState {
 		setIsDragging(nextDragging);
 
 		if (wasDragging && !nextDragging.some(Boolean)) {
+			dirty = false;
+			pendingBlurCommit = false;
 			mergedProps.onChangeEnd?.(values());
 		}
 	};
@@ -265,10 +301,20 @@ export function createSliderState(props: StateOpts): SliderState {
 		snapThumbValue(index, -Math.max(stepSize, props.step!()));
 	};
 
+	const setThumbValueToMin = (index: number) => {
+		updateValue(index, getThumbMinValue(index), true);
+	};
+
+	const setThumbValueToMax = (index: number) => {
+		updateValue(index, getThumbMaxValue(index), true);
+	};
+
 	return {
 		values,
 		getThumbValue: (index) => values()[index],
-		setThumbValue: updateValue,
+		setThumbValue: (index, value) => {
+			updateValue(index, value);
+		},
 		setThumbPercent,
 		isThumbDragging: (index) => isDragging()[index] ?? false,
 		setThumbDragging: updateDragging,
@@ -276,7 +322,11 @@ export function createSliderState(props: StateOpts): SliderState {
 		setFocusedThumb: (index: number | undefined) => {
 			if (index === undefined && dirty) {
 				dirty = false;
-				mergedProps.onChangeEnd?.(values());
+				if (keyboardUpdatePending) {
+					pendingBlurCommit = true;
+				} else {
+					mergedProps.onChangeEnd?.(values());
+				}
 			}
 			setFocusedIndex(index);
 		},
@@ -291,6 +341,8 @@ export function createSliderState(props: StateOpts): SliderState {
 		setThumbEditable,
 		incrementThumb,
 		decrementThumb,
+		setThumbValueToMin,
+		setThumbValueToMax,
 		step: mergedProps.step!,
 		pageSize,
 		orientation: mergedProps.orientation!,

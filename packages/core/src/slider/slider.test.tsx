@@ -558,3 +558,423 @@ describe("Slider hidden form input (#811)", () => {
 		expect([...new FormData(form).entries()]).toEqual([["wand", "70"]]);
 	});
 });
+
+describe("Slider keyboard onChangeEnd", () => {
+	stubPointerCapture();
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("calls onChangeEnd on blur after pressing Home", () => {
+		const onChange = vi.fn();
+		const onChangeEnd = vi.fn();
+		const { getByTestId } = render(() => (
+			<TestSlider
+				defaultValue={[20]}
+				onChange={onChange}
+				onChangeEnd={onChangeEnd}
+			/>
+		));
+		flush();
+
+		const thumb = getByTestId("thumb");
+		thumb.focus();
+		flush();
+		fireEvent.keyDown(thumb, { key: "Home" });
+		flush();
+
+		expect(thumb).toHaveAttribute("aria-valuenow", "0");
+		expect(onChange).toHaveBeenCalledExactlyOnceWith([0]);
+		expect(onChangeEnd).not.toHaveBeenCalled();
+
+		thumb.blur();
+		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([0]);
+		flush();
+
+		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([0]);
+	});
+
+	it("calls onChangeEnd on blur after pressing End", () => {
+		const onChange = vi.fn();
+		const onChangeEnd = vi.fn();
+		const { getByTestId } = render(() => (
+			<TestSlider
+				defaultValue={[20]}
+				onChange={onChange}
+				onChangeEnd={onChangeEnd}
+			/>
+		));
+		flush();
+
+		const thumb = getByTestId("thumb");
+		thumb.focus();
+		flush();
+		fireEvent.keyDown(thumb, { key: "End" });
+		flush();
+
+		expect(thumb).toHaveAttribute("aria-valuenow", "100");
+		expect(onChange).toHaveBeenCalledExactlyOnceWith([100]);
+		expect(onChangeEnd).not.toHaveBeenCalled();
+
+		thumb.blur();
+		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([100]);
+		flush();
+
+		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([100]);
+	});
+
+	it("does not call onChangeEnd on blur when Home or End does not change the value", () => {
+		const onChangeMin = vi.fn();
+		const onChangeEndMin = vi.fn();
+		const minRender = render(() => (
+			<TestSlider
+				defaultValue={[0]}
+				onChange={onChangeMin}
+				onChangeEnd={onChangeEndMin}
+			/>
+		));
+		flush();
+
+		const minThumb = minRender.getByTestId("thumb");
+		minThumb.focus();
+		flush();
+		fireEvent.keyDown(minThumb, { key: "Home" });
+		flush();
+		minThumb.blur();
+		flush();
+
+		expect(onChangeMin).not.toHaveBeenCalled();
+		expect(onChangeEndMin).not.toHaveBeenCalled();
+		minRender.unmount();
+
+		const onChangeMax = vi.fn();
+		const onChangeEndMax = vi.fn();
+		const maxRender = render(() => (
+			<TestSlider
+				defaultValue={[100]}
+				onChange={onChangeMax}
+				onChangeEnd={onChangeEndMax}
+			/>
+		));
+		flush();
+
+		const maxThumb = maxRender.getByTestId("thumb");
+		maxThumb.focus();
+		flush();
+		fireEvent.keyDown(maxThumb, { key: "End" });
+		flush();
+		maxThumb.blur();
+		flush();
+
+		expect(onChangeMax).not.toHaveBeenCalled();
+		expect(onChangeEndMax).not.toHaveBeenCalled();
+	});
+
+	it("keeps pending onChangeEnd when Home is pressed again at the bound after a change", () => {
+		const onChangeEnd = vi.fn();
+		const { getByTestId } = render(() => (
+			<TestSlider defaultValue={[20]} onChangeEnd={onChangeEnd} />
+		));
+		flush();
+
+		const thumb = getByTestId("thumb");
+		thumb.focus();
+		flush();
+		fireEvent.keyDown(thumb, { key: "Home" });
+		flush();
+		fireEvent.keyDown(thumb, { key: "Home" });
+		flush();
+		thumb.blur();
+		flush();
+
+		expect(thumb).toHaveAttribute("aria-valuenow", "0");
+		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([0]);
+	});
+
+	it("calls onChangeEnd on blur after pressing Home on the second thumb of a multi-thumb slider", () => {
+		const onChangeEnd = vi.fn();
+		const { getByTestId } = render(() => (
+			<Slider.Root
+				defaultValue={[20, 80]}
+				minStepsBetweenThumbs={5}
+				onChangeEnd={onChangeEnd}
+			>
+				<Slider.Track>
+					<Slider.Thumb data-testid="thumb-0">
+						<Slider.Input />
+					</Slider.Thumb>
+					<Slider.Thumb data-testid="thumb-1">
+						<Slider.Input />
+					</Slider.Thumb>
+				</Slider.Track>
+			</Slider.Root>
+		));
+		flush();
+
+		const thumb1 = getByTestId("thumb-1");
+		thumb1.focus();
+		flush();
+		fireEvent.keyDown(thumb1, { key: "Home" });
+		flush();
+		thumb1.blur();
+		flush();
+
+		expect(thumb1).toHaveAttribute("aria-valuenow", "25");
+		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([20, 25]);
+	});
+
+	it("calls onChangeEnd on blur after pressing End on the first thumb of a multi-thumb slider", () => {
+		const onChangeEnd = vi.fn();
+		const { getByTestId } = render(() => (
+			<Slider.Root
+				defaultValue={[20, 80]}
+				minStepsBetweenThumbs={5}
+				onChangeEnd={onChangeEnd}
+			>
+				<Slider.Track>
+					<Slider.Thumb data-testid="thumb-0">
+						<Slider.Input />
+					</Slider.Thumb>
+					<Slider.Thumb data-testid="thumb-1">
+						<Slider.Input />
+					</Slider.Thumb>
+				</Slider.Track>
+			</Slider.Root>
+		));
+		flush();
+
+		const thumb0 = getByTestId("thumb-0");
+		thumb0.focus();
+		flush();
+		fireEvent.keyDown(thumb0, { key: "End" });
+		flush();
+		thumb0.blur();
+		flush();
+
+		expect(thumb0).toHaveAttribute("aria-valuenow", "75");
+		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([75, 80]);
+	});
+
+	it("calls onChangeEnd on blur after End on a controlled slider", () => {
+		const [value, setValue] = createSignal([20]);
+		const onChangeEnd = vi.fn();
+		const { getByTestId } = render(() => (
+			<TestSlider
+				value={value()}
+				onChange={setValue}
+				onChangeEnd={onChangeEnd}
+			/>
+		));
+		flush();
+
+		const thumb = getByTestId("thumb");
+		thumb.focus();
+		flush();
+		fireEvent.keyDown(thumb, { key: "End" });
+		flush();
+		expect(value()).toEqual([100]);
+
+		thumb.blur();
+		flush();
+
+		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([100]);
+	});
+
+	it("calls onChangeEnd on blur after Home when readOnly turns on before blur", () => {
+		const [readOnly, setReadOnly] = createSignal(false);
+		const onChange = vi.fn();
+		const onChangeEnd = vi.fn();
+		const { getByTestId } = render(() => (
+			<TestSlider
+				defaultValue={[20]}
+				readOnly={readOnly()}
+				onChange={onChange}
+				onChangeEnd={onChangeEnd}
+			/>
+		));
+		flush();
+
+		const thumb = getByTestId("thumb");
+		thumb.focus();
+		flush();
+		fireEvent.keyDown(thumb, { key: "Home" });
+		flush();
+		expect(onChange).toHaveBeenCalledExactlyOnceWith([0]);
+
+		setReadOnly(true);
+		flush();
+		thumb.blur();
+		flush();
+
+		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([0]);
+	});
+
+	it("calls onChangeEnd when onChange blurs the thumb synchronously after Home", () => {
+		const diagnostics = captureReactivityDiagnostics();
+		let thumbEl!: HTMLElement;
+		const onChangeEnd = vi.fn();
+
+		try {
+			const { getByTestId } = render(() => (
+				<TestSlider
+					defaultValue={[20]}
+					onChange={() => {
+						thumbEl.blur();
+					}}
+					onChangeEnd={onChangeEnd}
+				/>
+			));
+			flush();
+
+			thumbEl = getByTestId("thumb");
+			thumbEl.focus();
+			flush();
+			fireEvent.keyDown(thumbEl, { key: "Home" });
+			flush();
+
+			expect(thumbEl).toHaveAttribute("aria-valuenow", "0");
+			expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([0]);
+			expect(diagnostics.messages()).toEqual([]);
+
+			// Refocusing and blurring without editing must not replay the prior change.
+			thumbEl.focus();
+			flush();
+			thumbEl.blur();
+			flush();
+
+			expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([0]);
+		} finally {
+			diagnostics.stop();
+		}
+	});
+
+	it("reports the clamped controlled value when onChange clamps and blurs after End", () => {
+		let thumbEl!: HTMLElement;
+		const [value, setValue] = createSignal([20]);
+		const onChangeEnd = vi.fn();
+		const { getByTestId } = render(() => (
+			<TestSlider
+				value={value()}
+				onChange={(next) => {
+					setValue([Math.min(next[0]!, 80)]);
+					thumbEl.blur();
+				}}
+				onChangeEnd={onChangeEnd}
+			/>
+		));
+		flush();
+
+		thumbEl = getByTestId("thumb");
+		thumbEl.focus();
+		flush();
+		fireEvent.keyDown(thumbEl, { key: "End" });
+		flush();
+
+		expect(thumbEl).toHaveAttribute("aria-valuenow", "80");
+		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([80]);
+
+		thumbEl.focus();
+		flush();
+		thumbEl.blur();
+		flush();
+
+		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([80]);
+	});
+
+	it("reports the clamped controlled value when onChange clamps, flushes, and blurs after End", () => {
+		let thumbEl!: HTMLElement;
+		const [value, setValue] = createSignal([20]);
+		const onChangeEnd = vi.fn();
+		const { getByTestId } = render(() => (
+			<TestSlider
+				value={value()}
+				onChange={(next) => {
+					setValue([Math.min(next[0]!, 80)]);
+					flush();
+					thumbEl.blur();
+				}}
+				onChangeEnd={onChangeEnd}
+			/>
+		));
+		flush();
+
+		thumbEl = getByTestId("thumb");
+		thumbEl.focus();
+		flush();
+		fireEvent.keyDown(thumbEl, { key: "End" });
+		flush();
+
+		expect(thumbEl).toHaveAttribute("aria-valuenow", "80");
+		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([80]);
+	});
+
+	it("reports the retained controlled value when onChange rejects End and blurs", () => {
+		let thumbEl!: HTMLElement;
+		const onChangeEnd = vi.fn();
+		const { getByTestId } = render(() => (
+			<TestSlider
+				value={[20]}
+				onChange={() => {
+					thumbEl.blur();
+				}}
+				onChangeEnd={onChangeEnd}
+			/>
+		));
+		flush();
+
+		thumbEl = getByTestId("thumb");
+		thumbEl.focus();
+		flush();
+		fireEvent.keyDown(thumbEl, { key: "End" });
+		flush();
+
+		expect(thumbEl).toHaveAttribute("aria-valuenow", "20");
+		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([20]);
+	});
+
+	it("reports the updated value when blur occurs immediately after End before flush", () => {
+		const onChangeEnd = vi.fn();
+		const { getByTestId } = render(() => (
+			<TestSlider defaultValue={[20]} onChangeEnd={onChangeEnd} />
+		));
+		flush();
+
+		const thumb = getByTestId("thumb");
+		thumb.focus();
+		flush();
+		fireEvent.keyDown(thumb, { key: "End" });
+		thumb.blur();
+		flush();
+
+		expect(thumb).toHaveAttribute("aria-valuenow", "100");
+		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([100]);
+	});
+
+	it("does not fire a duplicate onChangeEnd on blur when a drag follows Home", () => {
+		const onChangeEnd = vi.fn();
+		const { getByTestId } = render(() => (
+			<TestSlider defaultValue={[20]} onChangeEnd={onChangeEnd} />
+		));
+		flush();
+
+		const track = getByTestId("track");
+		const thumb = getByTestId("thumb");
+		mockTrackSize(track);
+
+		thumb.focus();
+		flush();
+		fireEvent.keyDown(thumb, { key: "Home" });
+		flush();
+		expect(thumb).toHaveAttribute("aria-valuenow", "0");
+
+		drag(thumb, 1, 10);
+		expect(thumb).toHaveAttribute("aria-valuenow", "10");
+		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([10]);
+
+		thumb.blur();
+		flush();
+
+		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([10]);
+	});
+});
