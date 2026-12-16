@@ -2,7 +2,7 @@
 title: Clipboard
 badges:
   - icon: npm
-    label: "Since v2.1.0"
+    label: "Since v2.2.0"
   - label: "@kobalte/core/clipboard"
   - icon: source
     label: "Source"
@@ -100,7 +100,7 @@ function App() {
 
 ### Status and errors
 
-`onStatusChange` is called with `true` after a successful copy and with `false` once `timeout` has elapsed. `onCopyError` receives the error when the copy fails, for example when the browser denies clipboard access.
+`onStatusChange` is called with `true` after a successful copy and with `false` once `timeout` has elapsed. The copied state also resets early when `value` changes or a later copy fails. `onCopyError` receives the error when the copy fails, for example when the browser denies clipboard access.
 
 :::preview
 
@@ -167,6 +167,16 @@ function CopyStatus() {
 | data-copied    | Present while the value is copied. |
 
 `Clipboard.Trigger`, `Clipboard.Indicator` and `Clipboard.ValueText` share the same data attributes.
+
+### Clipboard.Trigger
+
+| Prop     | Description                                                                        |
+| :------- | :--------------------------------------------------------------------------------- |
+| disabled | `boolean` <br/> Whether the trigger is disabled. A disabled trigger does not copy. |
+
+| Data attribute | Description                           |
+| :------------- | :------------------------------------ |
+| data-disabled  | Present when the trigger is disabled. |
 
 ### Clipboard.Indicator
 

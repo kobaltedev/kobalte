@@ -1,6 +1,7 @@
 import { access } from "@solid-primitives/utils";
 import type { ValidComponent } from "@solidjs/web";
 import {
+	createEffect,
 	createSignal,
 	createUniqueId,
 	merge,
@@ -159,21 +160,43 @@ export function ClipboardRoot<T extends ValidComponent = "div">(
 		clearResetTimer();
 	});
 
+	// Plain mirror of the last reported state: signal writes are not visible
+	// to reads until the next flush, so `copied()` cannot be used to dedupe
+	// two copies that finish in the same tick.
+	let lastStatus = false;
+
 	const updateCopied = (next: boolean) => {
-		const changed = copied() !== next;
-
-		setCopied(next);
-
-		if (changed) {
-			mergedProps.onStatusChange?.(next);
+		if (lastStatus === next) {
+			return;
 		}
+
+		lastStatus = next;
+		setCopied(next);
+		mergedProps.onStatusChange?.(next);
 	};
+
+	const resetCopied = () => {
+		clearResetTimer();
+		updateCopied(false);
+	};
+
+	// The copied state describes the copied value, so drop it when it changes.
+	createEffect(
+		() => mergedProps.value,
+		() => {
+			if (!disposed) {
+				resetCopied();
+			}
+		},
+		{ defer: true },
+	);
 
 	const copy = async () => {
 		try {
 			await writeToClipboard(mergedProps.value ?? "", rootRef);
 		} catch (error) {
 			if (!disposed) {
+				resetCopied();
 				mergedProps.onCopyError?.(error);
 			}
 			return;

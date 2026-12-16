@@ -9,7 +9,10 @@ import {
 	useClipboardContext,
 } from "./clipboard-context.tsx";
 
-export interface ClipboardTriggerOptions {}
+export interface ClipboardTriggerOptions {
+	/** Whether the trigger is disabled. A disabled trigger does not copy. */
+	disabled?: boolean;
+}
 
 export interface ClipboardTriggerCommonProps<
 	T extends HTMLElement = HTMLElement,
@@ -38,6 +41,12 @@ export function ClipboardTrigger<T extends ValidComponent = "button">(
 	const others = omit(props as ClipboardTriggerProps, "onClick");
 
 	const onClick: JSX.EventHandlerUnion<HTMLElement, MouseEvent> = () => {
+		// `Button.Root` only sets the native `disabled` attribute on native
+		// buttons, so non-native triggers still receive clicks.
+		if ((props as ClipboardTriggerProps).disabled) {
+			return;
+		}
+
 		void context.copy();
 	};
 

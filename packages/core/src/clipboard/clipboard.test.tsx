@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@solidjs/testing-library";
-import { flush } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { vi } from "vitest";
 
 import { destroyAnnouncer } from "../live-announcer/index.ts";
@@ -506,6 +506,155 @@ describe("Clipboard", () => {
 		await settle();
 
 		expect(getByTestId("status")).toHaveTextContent("yes");
+	});
+
+	it("calls onStatusChange once when two copies finish in the same tick", async () => {
+		mockClipboard(() => Promise.resolve());
+		const onStatusChange = vi.fn();
+		let context!: Clipboard.ClipboardContextValue;
+
+		function Capture() {
+			context = Clipboard.useClipboardContext();
+			return null;
+		}
+
+		render(() => (
+			<Clipboard.Root value="x" onStatusChange={onStatusChange}>
+				<Capture />
+			</Clipboard.Root>
+		));
+
+		void context.copy();
+		void context.copy();
+		await settle();
+
+		expect(onStatusChange.mock.calls).toEqual([[true]]);
+	});
+
+	it("does not copy when a native button trigger is disabled", async () => {
+		const writeText = vi.fn(() => Promise.resolve());
+		mockClipboard(writeText);
+
+		const { getByTestId } = render(() => (
+			<Clipboard.Root value="x">
+				<Clipboard.Trigger data-testid="trigger" disabled>
+					Copy
+				</Clipboard.Trigger>
+			</Clipboard.Root>
+		));
+
+		fireEvent.click(getByTestId("trigger"));
+		await settle();
+
+		expect(writeText).not.toHaveBeenCalled();
+		expect(getByTestId("trigger")).not.toHaveAttribute("data-copied");
+	});
+
+	it("does not copy when a non-native trigger is disabled", async () => {
+		const writeText = vi.fn(() => Promise.resolve());
+		mockClipboard(writeText);
+
+		const { getByTestId } = render(() => (
+			<Clipboard.Root value="x">
+				<Clipboard.Trigger as="div" data-testid="trigger" disabled>
+					Copy
+				</Clipboard.Trigger>
+			</Clipboard.Root>
+		));
+
+		const trigger = getByTestId("trigger");
+
+		expect(trigger).toHaveAttribute("aria-disabled", "true");
+
+		fireEvent.click(trigger);
+		await settle();
+
+		expect(writeText).not.toHaveBeenCalled();
+		expect(trigger).not.toHaveAttribute("data-copied");
+	});
+
+	it("resets the copied state when the value changes", async () => {
+		mockClipboard(() => Promise.resolve());
+		const onStatusChange = vi.fn();
+		const [value, setValue] = createSignal("a");
+
+		const { getByTestId } = render(() => (
+			<Clipboard.Root
+				data-testid="root"
+				value={value()}
+				onStatusChange={onStatusChange}
+			>
+				<Clipboard.Trigger data-testid="trigger">Copy</Clipboard.Trigger>
+			</Clipboard.Root>
+		));
+
+		fireEvent.click(getByTestId("trigger"));
+		await settle();
+
+		expect(getByTestId("root")).toHaveAttribute("data-copied");
+
+		setValue("b");
+		flush();
+
+		expect(getByTestId("root")).not.toHaveAttribute("data-copied");
+		expect(onStatusChange.mock.calls).toEqual([[true], [false]]);
+
+		// The old reset timer was cleared.
+		vi.advanceTimersByTime(3000);
+		flush();
+
+		expect(onStatusChange).toHaveBeenCalledTimes(2);
+	});
+
+	it("does not call onStatusChange when the value changes before any copy", () => {
+		const onStatusChange = vi.fn();
+		const [value, setValue] = createSignal("a");
+
+		render(() => (
+			<Clipboard.Root value={value()} onStatusChange={onStatusChange} />
+		));
+
+		setValue("b");
+		flush();
+
+		expect(onStatusChange).not.toHaveBeenCalled();
+	});
+
+	it("resets the copied state when a later copy fails", async () => {
+		const error = new Error("denied");
+		const writeText = vi.fn(() => Promise.resolve());
+		mockClipboard(writeText);
+		const onCopyError = vi.fn();
+		const onStatusChange = vi.fn();
+
+		const { getByTestId } = render(() => (
+			<ClipboardExample
+				onCopyError={onCopyError}
+				onStatusChange={onStatusChange}
+			/>
+		));
+
+		const trigger = getByTestId("trigger");
+
+		fireEvent.click(trigger);
+		await settle();
+
+		expect(trigger).toHaveAttribute("data-copied");
+
+		writeText.mockImplementation(() => Promise.reject(error));
+
+		fireEvent.click(trigger);
+		await settle();
+
+		expect(onCopyError).toHaveBeenCalledWith(error);
+		expect(trigger).not.toHaveAttribute("data-copied");
+		expect(getByTestId("indicator")).toHaveTextContent("Copy");
+		expect(onStatusChange.mock.calls).toEqual([[true], [false]]);
+
+		vi.advanceTimersByTime(3000);
+		flush();
+
+		expect(onStatusChange).toHaveBeenCalledTimes(2);
 	});
 
 	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
