@@ -2,7 +2,7 @@
 title: Editable
 badges:
   - icon: npm
-    label: "Since v2.1.0"
+    label: "Since v2.2.0"
   - label: "@kobalte/core/editable"
   - icon: source
     label: "Source"
@@ -106,11 +106,11 @@ The parts that are not shown are rendered with the `hidden` attribute, so make s
 
 ### Activation and submit modes
 
-`activationMode` sets which interaction with `Editable.Preview` enters edit mode: `focus` (the default, the preview is a tab stop), `click`, `dblclick`, or `none`.
+`activationMode` sets which interaction with `Editable.Preview` enters edit mode: `focus` (the default), `click`, `dblclick`, or `none`.
 
 `submitMode` sets which interactions submit the value: `enter`, `blur` (focus leaving the editable), `both` (the default), or `none`. When focus leaves the editable and `blur` isn't part of the submit mode, the edit is cancelled. Moving focus between the input and the triggers doesn't count as leaving.
 
-With `click`, `dblclick` and `none`, the preview isn't a tab stop, so render an `Editable.EditTrigger` for keyboard users. Unless `activationMode` is `none`, the preview has `role="button"` and is labelled by `Editable.Label`, and once focus returns to it after submitting or cancelling, <kbd>Enter</kbd> or <kbd>Space</kbd> enters edit mode again.
+Unless `activationMode` is `none`, the preview is a tab stop with `role="button"`, labelled by `Editable.Label` and described by `Editable.Description` and `Editable.ErrorMessage`. With `click` and `dblclick`, focusing it doesn't start editing; <kbd>Enter</kbd> or <kbd>Space</kbd> does. With `none`, the preview isn't a tab stop, so render an `Editable.EditTrigger` or control the `edit` prop.
 
 :::preview
 
@@ -243,7 +243,7 @@ function ErrorMessageExample() {
 
 ### HTML forms
 
-The editable `name` prop can be used for integration with HTML forms. The input stays mounted (hidden) while not editing, so the value is always submitted, and resetting the form restores `defaultValue`. Pressing Enter to submit the editable doesn't submit the form.
+The editable `name` prop can be used for integration with HTML forms. The input stays mounted (hidden) while not editing, so the value is always submitted, and resetting the form restores `defaultValue`. Pressing Enter to submit the editable doesn't submit the form. When the editable is `required` and empty, submitting the form enters edit mode so the browser can focus the input and show its validation message.
 
 :::preview
 
@@ -346,7 +346,7 @@ function HTMLFormExample() {
 
 | Key         | Description                                                                                                         |
 | :---------- | :------------------------------------------------------------------------------------------------------------------ |
-| <kbd>Tab</kbd>    | With `activationMode="focus"`, moving focus to the preview enters edit mode. Moving focus out of the editable submits or cancels, depending on `submitMode`. |
+| <kbd>Tab</kbd>    | Moves focus to the preview (unless `activationMode` is `none`); with `activationMode="focus"` this enters edit mode. Moving focus out of the editable submits or cancels, depending on `submitMode`. |
 | <kbd>Enter</kbd>  | In the input, submits the value when `submitMode` is `enter` or `both`. On the focused preview, enters edit mode (unless `activationMode` is `none`). |
 | <kbd>Space</kbd>  | On the focused preview, enters edit mode (unless `activationMode` is `none`). |
 | <kbd>Escape</kbd> | In the input, reverts to the value from when editing started and leaves edit mode.                                 |

@@ -58,10 +58,12 @@ export interface EditableRootOptions {
 
 	/**
 	 * The interaction on `Editable.Preview` that enters edit mode.
-	 * - `focus`: when the preview receives focus (it is a tab stop).
+	 * - `focus`: when the preview receives focus.
 	 * - `click`: when the preview is clicked.
 	 * - `dblclick`: when the preview is double clicked.
 	 * - `none`: only through `Editable.EditTrigger` or the `edit` prop.
+	 * Except with `none`, the preview is a tab stop and Enter or Space on it
+	 * also enters edit mode.
 	 * @defaultValue "focus"
 	 */
 	activationMode?: EditableActivationMode;
@@ -259,9 +261,15 @@ export function EditableRoot<T extends ValidComponent = "div">(
 	// Becoming disabled or read only while editing leaves edit mode for real
 	// (reverting the pending edit), rather than only hiding it. Otherwise the
 	// stored edit state would stay on, and becoming interactive again would
-	// re-enter edit mode and take focus from wherever the user is.
-	createEffect(isInteractive, (interactive) => {
-		if (!interactive && untrack(() => isEditingRaw() ?? false)) {
+	// re-enter edit mode and take focus from wherever the user is. Only an
+	// actual change reverts: when mounted non-interactive in edit mode, editing
+	// never started, so there is no snapshot and the value must stay as is.
+	createEffect(isInteractive, (interactive, prev) => {
+		if (
+			prev === true &&
+			!interactive &&
+			untrack(() => isEditingRaw() ?? false)
+		) {
 			revert(false);
 		}
 	});

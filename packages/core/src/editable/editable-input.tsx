@@ -1,6 +1,6 @@
 import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { merge, omit, type Ref, untrack } from "solid-js";
+import { flush, merge, omit, type Ref, untrack } from "solid-js";
 
 import {
 	createFormControlField,
@@ -22,6 +22,7 @@ export interface EditableInputCommonProps<T extends HTMLElement = HTMLElement> {
 	ref: Ref<T>;
 	onInput: JSX.EventHandlerUnion<T, InputEvent>;
 	onKeyDown: JSX.EventHandlerUnion<T, KeyboardEvent>;
+	onInvalid: JSX.EventHandlerUnion<T, Event>;
 	"aria-label": string | undefined;
 	"aria-labelledby": string | undefined;
 	"aria-describedby": string | undefined;
@@ -64,7 +65,7 @@ export function EditableInput<T extends ValidComponent = "input">(
 
 	// `merge` treats an explicit `undefined` as a value, so fall back to the default when reading.
 	const formControlFieldProps = merge(
-		omit(mergedProps, "onInput", "onKeyDown"),
+		omit(mergedProps, "onInput", "onKeyDown", "onInvalid"),
 		{ id: () => mergedProps.id ?? defaultId },
 	);
 
@@ -73,6 +74,7 @@ export function EditableInput<T extends ValidComponent = "input">(
 		"ref",
 		"onInput",
 		"onKeyDown",
+		"onInvalid",
 		...FORM_CONTROL_FIELD_PROP_NAMES,
 	);
 
@@ -110,6 +112,20 @@ export function EditableInput<T extends ValidComponent = "input">(
 		}
 	};
 
+	// The input stays mounted (and hidden) while not editing, so native
+	// constraint validation still runs on it. A browser can't focus or report a
+	// hidden invalid control, which would silently block form submission. The
+	// `invalid` event fires before the browser reports, so enter edit mode and
+	// flush synchronously to un-hide the input in time for its native message.
+	const onInvalid: JSX.EventHandlerUnion<HTMLInputElement, Event> = (e) => {
+		callHandler(e, mergedProps.onInvalid as typeof onInvalid);
+
+		if (!context.isEditing() && context.isInteractive()) {
+			context.edit();
+			flush();
+		}
+	};
+
 	return (
 		<Polymorphic<EditableInputRenderProps>
 			as="input"
@@ -137,6 +153,7 @@ export function EditableInput<T extends ValidComponent = "input">(
 			aria-readonly={formControlContext.isReadOnly() ? "true" : undefined}
 			onInput={onInput as JSX.EventHandlerUnion<HTMLElement, InputEvent>}
 			onKeyDown={onKeyDown as JSX.EventHandlerUnion<HTMLElement, KeyboardEvent>}
+			onInvalid={onInvalid as JSX.EventHandlerUnion<HTMLElement, Event>}
 			{...formControlContext.dataset()}
 			{...others}
 		/>

@@ -116,7 +116,7 @@ describe("Editable", () => {
 			});
 
 			const preview = getByTestId("preview");
-			expect(preview).toHaveAttribute("tabindex", "-1");
+			expect(preview).toHaveAttribute("tabindex", "0");
 
 			preview.focus();
 			flush();
@@ -229,6 +229,70 @@ describe("Editable", () => {
 				expect(getByTestId("root")).toHaveAttribute("data-editing");
 			},
 		);
+
+		it.each(["click", "dblclick"] as const)(
+			"is reachable with Tab and enters edit mode with Enter in '%s' mode",
+			async (activationMode) => {
+				const { container, getByTestId } = renderEditable({ activationMode });
+
+				const preview = getByTestId("preview");
+
+				await userEvent.tab();
+				flush();
+
+				expect(document.activeElement).toBe(preview);
+				// Focusing it doesn't start editing in these modes.
+				expect(getByTestId("root")).not.toHaveAttribute("data-editing");
+
+				await userEvent.keyboard("{Enter}");
+				flush();
+
+				expect(getByTestId("root")).toHaveAttribute("data-editing");
+				expect(document.activeElement).toBe(getInput(container));
+			},
+		);
+
+		it("isn't a tab stop when activationMode is 'none'", () => {
+			const { getByTestId } = renderEditable({ activationMode: "none" });
+
+			expect(getByTestId("preview")).toHaveAttribute("tabindex", "-1");
+		});
+
+		it("is described by the description and error message, and exposes the invalid state", () => {
+			const { getByTestId, getByText } = render(() => (
+				<Editable.Root
+					defaultValue="Hello"
+					activationMode="click"
+					validationState="invalid"
+				>
+					<Editable.Label>Title</Editable.Label>
+					<Editable.Preview data-testid="preview" aria-describedby="extra" />
+					<Editable.Input />
+					<Editable.Description>Help</Editable.Description>
+					<Editable.ErrorMessage>Required</Editable.ErrorMessage>
+				</Editable.Root>
+			));
+
+			const preview = getByTestId("preview");
+
+			expect(preview).toHaveAttribute(
+				"aria-describedby",
+				`${getByText("Help").id} ${getByText("Required").id} extra`,
+			);
+			expect(preview).toHaveAttribute("aria-invalid", "true");
+		});
+
+		it("isn't described when activationMode is 'none'", () => {
+			const { getByTestId } = render(() => (
+				<Editable.Root defaultValue="Hello" activationMode="none">
+					<Editable.Preview data-testid="preview" />
+					<Editable.Input />
+					<Editable.Description>Help</Editable.Description>
+				</Editable.Root>
+			));
+
+			expect(getByTestId("preview")).not.toHaveAttribute("aria-describedby");
+		});
 
 		it("doesn't enter edit mode with Enter when activationMode is 'none'", () => {
 			const { getByTestId } = renderEditable({ activationMode: "none" });
@@ -573,6 +637,31 @@ describe("Editable", () => {
 			expect(document.activeElement).toBe(outside);
 		});
 
+		it.each([
+			["disabled", { disabled: true, defaultEdit: true }],
+			["read only", { readOnly: true, defaultEdit: true }],
+			[
+				"read only with a controlled edit state",
+				{ readOnly: true, edit: true },
+			],
+		] as const)("keeps the value when mounted %s in edit mode", (_, props) => {
+			const onChange = vi.fn();
+			const onCancel = vi.fn();
+
+			const { container, getByTestId } = renderEditable({
+				...props,
+				name: "title",
+				onChange,
+				onCancel,
+			});
+			flush();
+
+			expect(getByTestId("preview")).toHaveTextContent("Hello");
+			expect(getInput(container).value).toBe("Hello");
+			expect(onChange).not.toHaveBeenCalled();
+			expect(onCancel).not.toHaveBeenCalled();
+		});
+
 		it("inherits the disabled state of a parent form scope", () => {
 			const { container, getByTestId } = render(() => (
 				<InheritedFormStateContext value={{ isDisabled: () => true }}>
@@ -625,6 +714,35 @@ describe("Editable", () => {
 			fireEvent.submit(getByTestId("form"));
 
 			expect(formData?.get("title")).toBe("Hello!");
+		});
+
+		it("enters edit mode and focuses the input when a required empty value blocks form submission", () => {
+			const onSubmit = vi.fn((e: SubmitEvent) => e.preventDefault());
+
+			const { container, getByTestId } = render(() => (
+				<form data-testid="form" onSubmit={onSubmit}>
+					<Editable.Root
+						name="title"
+						defaultValue=""
+						required
+						data-testid="root"
+					>
+						<Editable.Preview />
+						<Editable.Input />
+					</Editable.Root>
+				</form>
+			));
+
+			const input = getInput(container);
+			expect(input).toHaveAttribute("hidden");
+
+			(getByTestId("form") as HTMLFormElement).requestSubmit();
+			flush();
+
+			expect(onSubmit).not.toHaveBeenCalled();
+			expect(getByTestId("root")).toHaveAttribute("data-editing");
+			expect(input).not.toHaveAttribute("hidden");
+			expect(document.activeElement).toBe(input);
 		});
 
 		it("restores the default value when the form is reset", async () => {

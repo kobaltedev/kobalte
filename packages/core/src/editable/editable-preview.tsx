@@ -24,6 +24,7 @@ export interface EditablePreviewCommonProps<
 	onFocus: JSX.EventHandlerUnion<T, FocusEvent>;
 	onClick: JSX.EventHandlerUnion<T, MouseEvent>;
 	onDblClick: JSX.EventHandlerUnion<T, MouseEvent>;
+	"aria-describedby": string | undefined;
 
 	/** The content of the preview. Defaults to the value, or the placeholder when it is empty. */
 	children: JSX.Element;
@@ -36,6 +37,7 @@ export interface EditablePreviewRenderProps
 	tabindex: number | undefined;
 	role: "button" | undefined;
 	"aria-labelledby": string | undefined;
+	"aria-invalid": "true" | undefined;
 	"data-placeholder-shown": string | undefined;
 }
 
@@ -68,6 +70,7 @@ export function EditablePreview<T extends ValidComponent = "span">(
 		"onFocus",
 		"onClick",
 		"onDblClick",
+		"aria-describedby",
 		"children",
 	);
 
@@ -118,14 +121,15 @@ export function EditablePreview<T extends ValidComponent = "span">(
 	const isActivatable = () =>
 		context.isInteractive() && context.activationMode() !== "none";
 
-	// A tab stop when focusing it is what starts editing. Otherwise it stays
-	// programmatically focusable so focus can return to it after editing.
+	// A tab stop whenever it can start editing (on focus, or with Enter/Space
+	// in the click modes). With activationMode "none" it stays programmatically
+	// focusable so focus can return to it after editing.
 	const tabindex = () => {
 		if (!context.isInteractive()) {
 			return undefined;
 		}
 
-		return context.activationMode() === "focus" ? 0 : -1;
+		return isActivatable() ? 0 : -1;
 	};
 
 	return (
@@ -139,6 +143,16 @@ export function EditablePreview<T extends ValidComponent = "span">(
 			aria-labelledby={
 				isActivatable() && formControlContext.labelId()
 					? `${formControlContext.labelId()} ${id()}`
+					: undefined
+			}
+			aria-describedby={
+				isActivatable()
+					? formControlContext.getAriaDescribedBy(local["aria-describedby"])
+					: local["aria-describedby"]
+			}
+			aria-invalid={
+				isActivatable() && formControlContext.validationState() === "invalid"
+					? "true"
 					: undefined
 			}
 			onKeyDown={onKeyDown}
