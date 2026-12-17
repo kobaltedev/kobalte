@@ -236,6 +236,8 @@ When `indeterminate` is set, `Progress.CircleRange` draws a quarter arc and ever
 | size      | `number` <br/> The width and height of the circle, in pixels. Defaults to `48`.     |
 | thickness | `number` <br/> The stroke width of the track and range, in pixels. Defaults to `4`. |
 
+The following CSS custom properties are set on the `svg` rendered by `Progress.Circle`, so `Progress.CircleTrack`, `Progress.CircleRange` and any other element inside it can read them.
+
 | CSS custom property                | Description                                                |
 | :--------------------------------- | :--------------------------------------------------------- |
 | --kb-progress-circle-size          | The `size` of the circle (ex: `48px`).                     |
@@ -243,6 +245,57 @@ When `indeterminate` is set, `Progress.CircleRange` draws a quarter arc and ever
 | --kb-progress-circle-radius        | The radius of the track and range circles.                 |
 | --kb-progress-circle-circumference | The circumference of the track and range circles.          |
 | --kb-progress-circle-offset        | The `stroke-dashoffset` applied to `Progress.CircleRange`. |
+
+### Progress.CircleTrack
+
+`Progress.CircleTrack` takes no props of its own and must be rendered inside `Progress.Circle`. It sets the following attributes from the circle's geometry. Pass any of them to override it.
+
+| Attribute    | Value                                                   |
+| :----------- | :------------------------------------------------------ |
+| cx, cy       | The center of the circle (`size / 2`).                  |
+| r            | The radius (`(size - thickness) / 2`, never below `0`). |
+| fill         | `none`.                                                 |
+| stroke-width | The `thickness` passed to `Progress.Circle`.            |
+
+### Progress.CircleRange
+
+`Progress.CircleRange` takes no props of its own and must be rendered inside `Progress.Circle`. It sets the same `cx`, `cy`, `r`, `fill` and `stroke-width` as `Progress.CircleTrack`, plus the following attributes. Pass any of them to override it.
+
+| Attribute         | Value                                                                                                                                                      |
+| :---------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| stroke-dasharray  | The circumference of the circle.                                                                                                                           |
+| stroke-dashoffset | The part of the circumference left undrawn: the full circumference at the minimum value, `0` at the maximum, and a quarter arc drawn when `indeterminate`. |
+| transform         | `rotate(-90 <center> <center>)`, so the arc starts at 12 o'clock.                                                                                          |
+
+Like every other part, `Progress.CircleTrack` and `Progress.CircleRange` also receive the `data-progress` and `data-indeterminate` attributes.
+
+### useProgressContext
+
+Returns the `ProgressContextValue` object. Must be called inside `Progress`. Used to build custom sub-components. The object also carries `labelId`, `generateId` and `registerLabelId`, which are internal. Registering a label id through the context does not set `aria-labelledby`: use `Progress.Label`, or pass `aria-labelledby` to `Progress`.
+
+| Property          | Type                            | Description                                                                                         |
+| :---------------- | :------------------------------ | :-------------------------------------------------------------------------------------------------- |
+| value             | `Accessor<number>`              | The current value, clamped between `minValue` and `maxValue`.                                       |
+| minValue          | `Accessor<number>`              | The minimum value. Defaults to `0`.                                                                 |
+| maxValue          | `Accessor<number>`              | The maximum value. Defaults to `100`.                                                               |
+| valuePercent      | `Accessor<number>`              | The value as a fraction of the range, between `0` and `1`. `NaN` when `minValue` equals `maxValue`. |
+| valueLabel        | `Accessor<string \| undefined>` | The text rendered by `Progress.ValueLabel`. `undefined` when `indeterminate`.                       |
+| indeterminate     | `Accessor<boolean>`             | Whether the progress is in an indeterminate state.                                                  |
+| progressFillWidth | `Accessor<string \| undefined>` | The value of `--kb-progress-fill-width` (ex: `80%`). `undefined` when `indeterminate`.              |
+| dataset           | `Accessor<ProgressDataSet>`     | The `data-progress` and `data-indeterminate` attributes shared by every part.                       |
+
+### useProgressCircleContext
+
+Returns the `ProgressCircleContextValue` object. Must be called inside `Progress.Circle`. Used to build custom circle parts, such as a marker on the ring. All values are in pixels.
+
+| Property      | Type               | Description                                                |
+| :------------ | :----------------- | :--------------------------------------------------------- |
+| size          | `Accessor<number>` | The width and height of the `svg`.                         |
+| thickness     | `Accessor<number>` | The stroke width of the track and range.                   |
+| center        | `Accessor<number>` | The x and y coordinate of the center of the circle.        |
+| radius        | `Accessor<number>` | The radius of the track and range circles.                 |
+| circumference | `Accessor<number>` | The circumference of the track and range circles.          |
+| offset        | `Accessor<number>` | The `stroke-dashoffset` applied to `Progress.CircleRange`. |
 
 ## Rendered elements
 
