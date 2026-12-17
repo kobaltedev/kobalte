@@ -131,12 +131,16 @@ export function NumberFieldInput<T extends ValidComponent = "input">(
 	let isFocused = false;
 
 	// Replace Unicode hyphen-minus with minus sign for VoiceOver; replace empty string with "Empty" for iOS VoiceOver.
+	// Without a caller's `textValue`, a field without a number (no value, an
+	// empty string or `NaN`) is announced as empty, not as "undefined" or "NaN".
 	const textValue = createMemo(() => {
-		const tv = context.textValue();
+		const tv =
+			context.textValue() ??
+			(Number.isNaN(context.rawValue()) ? "" : `${context.value()}`);
 		if (tv === "") {
 			return mergedProps.translations?.empty;
 		}
-		return (tv || `${context.value()}`).replace("-", "−");
+		return tv.replace("-", "−");
 	});
 
 	const onKeyDown: JSX.EventHandlerUnion<HTMLInputElement, KeyboardEvent> = (

@@ -1026,3 +1026,69 @@ describe("NumberField controlled rawValue", () => {
 		expect(input.value).toBe("0");
 	});
 });
+
+describe("NumberField aria-valuetext", () => {
+	it("announces an empty uncontrolled field as empty", () => {
+		const { getByRole } = render(() => (
+			<NumberField.Root>
+				<NumberField.Label>Amount</NumberField.Label>
+				<NumberField.Input />
+			</NumberField.Root>
+		));
+
+		expect(getByRole("spinbutton")).toHaveAttribute("aria-valuetext", "Empty");
+	});
+
+	it("announces an empty controlled rawValue (NaN) as empty", () => {
+		const { getByRole } = render(() => (
+			<NumberField.Root rawValue={Number.NaN}>
+				<NumberField.Label>Amount</NumberField.Label>
+				<NumberField.Input />
+			</NumberField.Root>
+		));
+
+		expect(getByRole("spinbutton")).toHaveAttribute("aria-valuetext", "Empty");
+	});
+
+	it("announces a field emptied by the user as empty", async () => {
+		const { getByRole } = render(() => (
+			<NumberField.Root defaultValue={5}>
+				<NumberField.Label>Amount</NumberField.Label>
+				<NumberField.Input />
+			</NumberField.Root>
+		));
+
+		const input = getByRole("spinbutton");
+
+		expect(input).toHaveAttribute("aria-valuetext", "5");
+
+		await userEvent.clear(input);
+
+		expect(input).toHaveAttribute("aria-valuetext", "Empty");
+	});
+
+	it("uses the translated empty text", () => {
+		const { getByRole } = render(() => (
+			<NumberField.Root rawValue={Number.NaN}>
+				<NumberField.Label>Amount</NumberField.Label>
+				<NumberField.Input translations={{ empty: "Leer" }} />
+			</NumberField.Root>
+		));
+
+		expect(getByRole("spinbutton")).toHaveAttribute("aria-valuetext", "Leer");
+	});
+
+	it("keeps a caller's textValue", () => {
+		const { getByRole } = render(() => (
+			<NumberField.Root rawValue={Number.NaN} textValue="no limit">
+				<NumberField.Label>Amount</NumberField.Label>
+				<NumberField.Input />
+			</NumberField.Root>
+		));
+
+		expect(getByRole("spinbutton")).toHaveAttribute(
+			"aria-valuetext",
+			"no limit",
+		);
+	});
+});
