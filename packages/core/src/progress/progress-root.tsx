@@ -95,10 +95,14 @@ export function ProgressRoot<T extends ValidComponent = "div">(
 	};
 
 	const valuePercent = () => {
-		return (
-			(value() - mergedProps.minValue!) /
-			(mergedProps.maxValue! - mergedProps.minValue!)
-		);
+		const minValue = mergedProps.minValue!;
+		const maxValue = mergedProps.maxValue!;
+
+		if (minValue === maxValue) {
+			return 1;
+		}
+
+		return (value() - minValue) / (maxValue - minValue);
 	};
 
 	const valueLabel = () => {
