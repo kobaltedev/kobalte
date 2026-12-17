@@ -951,6 +951,114 @@ describe("Slider keyboard onChangeEnd", () => {
 		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([100]);
 	});
 
+	it.each([
+		{ key: "ArrowRight", expected: 21 },
+		{ key: "ArrowLeft", expected: 19 },
+		{ key: "PageUp", expected: 30 },
+		{ key: "PageDown", expected: 10 },
+	])(
+		"reports the updated value when blur occurs immediately after $key before flush (#918)",
+		({ key, expected }) => {
+			const onChange = vi.fn();
+			const onChangeEnd = vi.fn();
+			const { getByTestId } = render(() => (
+				<TestSlider
+					defaultValue={[20]}
+					onChange={onChange}
+					onChangeEnd={onChangeEnd}
+				/>
+			));
+			flush();
+
+			const thumb = getByTestId("thumb");
+			thumb.focus();
+			flush();
+			fireEvent.keyDown(thumb, { key });
+			thumb.blur();
+			flush();
+
+			expect(thumb).toHaveAttribute("aria-valuenow", String(expected));
+			expect(onChange).toHaveBeenCalledExactlyOnceWith([expected]);
+			expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([expected]);
+		},
+	);
+
+	it("calls onChangeEnd once with the latest value when onChange blurs the thumb synchronously after an arrow key (#918)", () => {
+		const diagnostics = captureReactivityDiagnostics();
+		let thumbEl!: HTMLElement;
+		const onChangeEnd = vi.fn();
+
+		try {
+			const { getByTestId } = render(() => (
+				<TestSlider
+					defaultValue={[20]}
+					onChange={() => {
+						thumbEl.blur();
+					}}
+					onChangeEnd={onChangeEnd}
+				/>
+			));
+			flush();
+
+			thumbEl = getByTestId("thumb");
+			thumbEl.focus();
+			flush();
+			fireEvent.keyDown(thumbEl, { key: "ArrowRight" });
+			flush();
+
+			expect(thumbEl).toHaveAttribute("aria-valuenow", "21");
+			expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([21]);
+			expect(diagnostics.messages()).toEqual([]);
+
+			thumbEl.focus();
+			flush();
+			thumbEl.blur();
+			flush();
+
+			expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([21]);
+		} finally {
+			diagnostics.stop();
+		}
+	});
+
+	it("reports the latest value when several arrow keys and a blur run before flush (#918)", () => {
+		const onChangeEnd = vi.fn();
+		const { getByTestId } = render(() => (
+			<TestSlider defaultValue={[20]} onChangeEnd={onChangeEnd} />
+		));
+		flush();
+
+		const thumb = getByTestId("thumb");
+		thumb.focus();
+		flush();
+		fireEvent.keyDown(thumb, { key: "ArrowRight" });
+		flush();
+		fireEvent.keyDown(thumb, { key: "ArrowRight" });
+		thumb.blur();
+		flush();
+
+		expect(thumb).toHaveAttribute("aria-valuenow", "22");
+		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([22]);
+	});
+
+	it("still calls onChangeEnd on blur after an arrow key at the bound (#918)", () => {
+		const onChangeEnd = vi.fn();
+		const { getByTestId } = render(() => (
+			<TestSlider defaultValue={[100]} onChangeEnd={onChangeEnd} />
+		));
+		flush();
+
+		const thumb = getByTestId("thumb");
+		thumb.focus();
+		flush();
+		fireEvent.keyDown(thumb, { key: "ArrowRight" });
+		thumb.blur();
+		flush();
+
+		expect(thumb).toHaveAttribute("aria-valuenow", "100");
+		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([100]);
+	});
+
 	it("does not fire a duplicate onChangeEnd on blur when a drag follows Home", () => {
 		const onChangeEnd = vi.fn();
 		const { getByTestId } = render(() => (

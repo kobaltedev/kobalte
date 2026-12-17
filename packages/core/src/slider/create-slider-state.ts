@@ -138,7 +138,7 @@ export function createSliderState(props: StateOpts): SliderState {
 		undefined,
 	);
 
-	// Wait until the flush triggered by a keyboard jump finishes before reporting
+	// Wait until the flush triggered by a keyboard change finishes before reporting
 	// a blur that happened during `onChange` or prior to flush, so `onChangeEnd`
 	// always receives the committed `values()`.
 	createEffect(
@@ -289,6 +289,7 @@ export function createSliderState(props: StateOpts): SliderState {
 					mergedProps.maxValue!(),
 					mergedProps.step!(),
 				),
+				true,
 			);
 		}
 	};
