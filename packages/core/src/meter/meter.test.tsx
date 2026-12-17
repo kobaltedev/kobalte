@@ -131,6 +131,30 @@ describe("Meter", () => {
 		expect(meter).toHaveAttribute("aria-valuenow", "0");
 		expect(meter).toHaveAttribute("aria-valuetext", "50%");
 	});
+
+	it("does not emit NaN when minValue equals maxValue", () => {
+		const { getByRole, getByTestId } = render(() => (
+			<Meter.Root value={5} minValue={5} maxValue={5}>
+				<Meter.Label>Meter</Meter.Label>
+				<Meter.ValueLabel data-testid="value-label" />
+				<Meter.Track>
+					<Meter.Fill data-testid="meter-fill" />
+				</Meter.Track>
+			</Meter.Root>
+		));
+
+		const meter = getByRole("meter");
+		expect(meter).toHaveAttribute("aria-valuenow", "5");
+		expect(meter).toHaveAttribute("aria-valuetext", "100%");
+
+		const valueLabel = getByTestId("value-label");
+		expect(valueLabel).toHaveTextContent("100%");
+		expect(valueLabel.textContent).not.toContain("NaN");
+
+		const fillStyle = getByTestId("meter-fill").getAttribute("style") ?? "";
+		expect(fillStyle).not.toContain("NaN");
+		expect(fillStyle).toMatch(/--kb-meter-fill-width:\s*100%/);
+	});
 });
 
 describe("Meter strict reads", () => {

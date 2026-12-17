@@ -131,6 +131,37 @@ describe("Progress", () => {
 		expect(progressBar).toHaveAttribute("aria-valuetext", "50%");
 	});
 
+	it("does not emit NaN when minValue equals maxValue", () => {
+		const { getByRole, getByTestId } = render(() => (
+			<Progress.Root
+				value={5}
+				minValue={5}
+				maxValue={5}
+				data-testid="progress-root"
+			>
+				<Progress.Label>Progress Bar</Progress.Label>
+				<Progress.ValueLabel data-testid="value-label" />
+				<Progress.Track>
+					<Progress.Fill data-testid="progress-fill" />
+				</Progress.Track>
+			</Progress.Root>
+		));
+
+		const progressBar = getByRole("progressbar");
+		expect(progressBar).toHaveAttribute("aria-valuenow", "5");
+		expect(progressBar).toHaveAttribute("aria-valuetext", "100%");
+		expect(progressBar).toHaveAttribute("data-progress", "complete");
+
+		const valueLabel = getByTestId("value-label");
+		expect(valueLabel).toHaveTextContent("100%");
+		expect(valueLabel.textContent).not.toContain("NaN");
+
+		const fillStyle = getByTestId("progress-fill").getAttribute("style") ?? "";
+		expect(fillStyle).not.toContain("NaN");
+		expect(fillStyle).toMatch(/--kb-progress-fill-width:\s*100%/);
+		expect(fillStyle).toMatch(/--kb-meter-fill-width:\s*100%/);
+	});
+
 	it("supports indeterminate state", () => {
 		const { getByRole, getByTestId } = render(() => (
 			<Progress.Root indeterminate>
