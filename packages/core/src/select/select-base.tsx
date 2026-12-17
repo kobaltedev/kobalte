@@ -605,6 +605,13 @@ export function SelectBase<
 				keys.includes(key),
 			);
 
+			// Nothing to delete: the selection did not change, so `onChange` must
+			// not fire (#639). With `allowDuplicateSelectionEvents` on, which is the
+			// default, `setSelectedKeys` would report it anyway.
+			if (keysToKeep.length === currentSelectedKeys.length) {
+				return;
+			}
+
 			// `setSelectedKeys` reads the collection to resolve keys.
 			untrack(() => selectionManager.setSelectedKeys(keysToKeep));
 		},

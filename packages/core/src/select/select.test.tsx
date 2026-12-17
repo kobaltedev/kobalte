@@ -4902,3 +4902,82 @@ describe("Select listbox aria-labelledby reactivity", () => {
 		).not.toContain(triggerId);
 	});
 });
+
+describe("Select options change", () => {
+	const renderSelect = (props: {
+		options: () => string[];
+		value: () => string | null;
+		onChange: (value: string | null) => void;
+	}) =>
+		render(() => (
+			<Select.Root<string>
+				options={props.options()}
+				value={props.value()}
+				onChange={props.onChange}
+				itemComponent={(itemProps) => (
+					<Select.Item item={itemProps.item}>
+						<Select.ItemLabel>{itemProps.item.rawValue}</Select.ItemLabel>
+					</Select.Item>
+				)}
+			>
+				<Select.Trigger aria-label="Pick">
+					<Select.Value<string>>
+						{(state) => state.selectedOption()}
+					</Select.Value>
+				</Select.Trigger>
+			</Select.Root>
+		));
+
+	it("does not call onChange when the options change but the selected option stays (#639)", () => {
+		const [options, setOptions] = createSignal(["Alpha", "Beta"]);
+		const [value, setValue] = createSignal<string | null>("Beta");
+		const onChange = vi.fn(setValue);
+
+		renderSelect({ options, value, onChange });
+		flush();
+
+		// New array, same options.
+		setOptions(["Alpha", "Beta"]);
+		flush();
+
+		// An option is added.
+		setOptions(["Alpha", "Beta", "Gamma"]);
+		flush();
+
+		// An option that is not selected is removed.
+		setOptions(["Beta", "Gamma"]);
+		flush();
+
+		expect(onChange).not.toHaveBeenCalled();
+		expect(screen.getByLabelText("Pick")).toHaveTextContent("Beta");
+	});
+
+	it("does not call onChange when the options change and nothing is selected", () => {
+		const [options, setOptions] = createSignal(["Alpha", "Beta"]);
+		const [value, setValue] = createSignal<string | null>(null);
+		const onChange = vi.fn(setValue);
+
+		renderSelect({ options, value, onChange });
+		flush();
+
+		setOptions(["Alpha", "Beta", "Gamma"]);
+		flush();
+
+		expect(onChange).not.toHaveBeenCalled();
+	});
+
+	it("calls onChange once when the selected option is removed", () => {
+		const [options, setOptions] = createSignal(["Alpha", "Beta"]);
+		const [value, setValue] = createSignal<string | null>("Beta");
+		const onChange = vi.fn(setValue);
+
+		renderSelect({ options, value, onChange });
+		flush();
+
+		setOptions(["Alpha", "Gamma"]);
+		flush();
+
+		expect(onChange).toHaveBeenCalledTimes(1);
+		expect(onChange).toHaveBeenCalledWith(null);
+	});
+});
