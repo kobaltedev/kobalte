@@ -189,6 +189,24 @@ export function FileField<T extends ValidComponent = "div">(
 		mergedProps.onFileChange?.({ acceptedFiles, rejectedFiles });
 	};
 
+	// A file input that still holds a deleted file submits it, and fires no change event when it is picked again.
+	const setInputFiles = (files: File[]) => {
+		const input = fileInputRef();
+		if (!input) {
+			return;
+		}
+
+		try {
+			const dataTransfer = new DataTransfer();
+			for (const file of files) {
+				dataTransfer.items.add(file);
+			}
+			input.files = dataTransfer.files;
+		} catch {
+			input.value = "";
+		}
+	};
+
 	const removeFile = (file: UploadFile) => {
 		URL.revokeObjectURL(file.source);
 		// Compute the remaining files once: a store write isn't visible to reads
@@ -197,10 +215,12 @@ export function FileField<T extends ValidComponent = "div">(
 		const remainingFiles = snapshot(acceptedFilesState).filter(
 			(f) => f.source !== file.source,
 		);
+		const remainingAcceptedFiles = remainingFiles.map((f) => f.file);
 		setAcceptedFilesState(() => remainingFiles);
+		setInputFiles(remainingAcceptedFiles);
 		// trigger on change
 		mergedProps.onFileChange?.({
-			acceptedFiles: remainingFiles.map((f) => f.file),
+			acceptedFiles: remainingAcceptedFiles,
 			rejectedFiles: [...snapshot(rejectedFilesState)],
 		});
 	};
