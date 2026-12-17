@@ -307,7 +307,7 @@ export function SliderRoot<T extends ValidComponent = "div">(
 
 		if (!formControlContext.isDisabled() && focusedThumb !== undefined) {
 			stopEventDefaultAndPropagation(event);
-			state.setThumbValue(focusedThumb, state.getThumbMinValue(focusedThumb));
+			state.setThumbValueToMin(focusedThumb);
 		}
 	};
 
@@ -316,7 +316,7 @@ export function SliderRoot<T extends ValidComponent = "div">(
 
 		if (!formControlContext.isDisabled() && focusedThumb !== undefined) {
 			stopEventDefaultAndPropagation(event);
-			state.setThumbValue(focusedThumb, state.getThumbMaxValue(focusedThumb));
+			state.setThumbValueToMax(focusedThumb);
 		}
 	};
 
