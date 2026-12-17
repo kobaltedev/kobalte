@@ -147,11 +147,14 @@ export function FileField<T extends ValidComponent = "div">(
 	);
 
 	const processFiles = (files: File[]) => {
+		const maxFiles = mergedProps.maxFiles ?? 1;
 		const { acceptedFiles, rejectedFiles } = getFiles(
 			files,
 			parseAcceptedTypes(mergedProps.accept),
 			mergedProps.multiple ?? false,
-			mergedProps.maxFiles ?? 1,
+			// Files already in a multiple field count toward the limit,
+			// while a single file field replaces its file.
+			mergedProps.multiple ? maxFiles - acceptedFilesState.length : maxFiles,
 			mergedProps.minFileSize,
 			mergedProps.maxFileSize,
 			mergedProps.validate,
