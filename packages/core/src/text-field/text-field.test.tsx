@@ -5,6 +5,7 @@ import { createSignal, flush, OBSERVE } from "solid-js";
 import { attribution } from "solid-js/attribution";
 import { vi } from "vitest";
 
+import * as PasswordInput from "../password-input/index.tsx";
 import * as TextField from ".";
 
 describe("TextField", () => {
@@ -853,5 +854,114 @@ describe("TextField error message", () => {
 		} finally {
 			warn.mockRestore();
 		}
+	});
+});
+
+describe("TextField input value (#806)", () => {
+	const WARNING = "overwritten by the root";
+	const warnings = (warn: { mock: { calls: unknown[][] } }) =>
+		warn.mock.calls.map((c) => c.join(" ")).filter((m) => m.includes(WARNING));
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("warns when a value is passed to TextField.Input, which renders empty", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const { getByRole } = render(() => (
+			<TextField.Root>
+				<TextField.Label>Name</TextField.Label>
+				<TextField.Input value="prefilled" />
+			</TextField.Root>
+		));
+		flush();
+
+		expect(getByRole("textbox")).toHaveValue("");
+		expect(warnings(warn)).toHaveLength(1);
+	});
+
+	it("warns when a value is passed to TextField.TextArea", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		render(() => (
+			<TextField.Root>
+				<TextField.TextArea value="prefilled" />
+			</TextField.Root>
+		));
+		flush();
+
+		expect(warnings(warn)).toHaveLength(1);
+	});
+
+	it("warns when a defaultValue is passed to TextField.Input", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		render(() => (
+			<TextField.Root>
+				<TextField.Input defaultValue="prefilled" />
+			</TextField.Root>
+		));
+		flush();
+
+		expect(warnings(warn)).toHaveLength(1);
+	});
+
+	it("warns once when a value reaches the input after mount", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const [value, setValue] = createSignal<string | undefined>(undefined);
+		render(() => (
+			<TextField.Root>
+				<TextField.Input value={value()} />
+			</TextField.Root>
+		));
+		flush();
+		expect(warnings(warn)).toHaveLength(0);
+
+		setValue("loaded");
+		flush();
+		expect(warnings(warn)).toHaveLength(1);
+
+		setValue("changed");
+		flush();
+		expect(warnings(warn)).toHaveLength(1);
+	});
+
+	it("warns when a value is passed to PasswordInput.Input", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		render(() => (
+			<PasswordInput.Root>
+				<PasswordInput.Input value="secret" />
+			</PasswordInput.Root>
+		));
+		flush();
+
+		expect(warnings(warn)).toHaveLength(1);
+	});
+
+	it("does not warn when the value is set on the root", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const { getByRole } = render(() => (
+			<TextField.Root value="prefilled">
+				<TextField.Input />
+			</TextField.Root>
+		));
+		flush();
+
+		expect(getByRole("textbox")).toHaveValue("prefilled");
+		expect(warnings(warn)).toHaveLength(0);
+	});
+
+	it("does not log strict-read diagnostics for a reactive value", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const [value, setValue] = createSignal<string | undefined>(undefined);
+		render(() => (
+			<TextField.Root>
+				<TextField.Input value={value()} />
+			</TextField.Root>
+		));
+		flush();
+		setValue("loaded");
+		flush();
+
+		const messages = warn.mock.calls.map((c) => c.join(" "));
+		expect(messages.filter((m) => m.includes("STRICT_READ"))).toHaveLength(0);
 	});
 });

@@ -20,6 +20,7 @@ sidebarTitle: v2.0.x
 - Import each component from its own entry point (`@kobalte/core/dialog`, `@kobalte/core/tabs`, ...). The package root `@kobalte/core` is no longer an export, and `src/` is no longer shipped.
 - `Dialog`, `Tabs`, etc. are the Root component with the other parts attached (`Dialog.Trigger`, `Dialog.Content`, ...). The `Dialog.Root` alias is gone: use `Dialog` or the `Root` named export.
 - Solid 2.0's `merge` keeps explicitly passed `undefined` values, so `id={undefined}` or `shouldFocusWrap={undefined}` no longer falls back to the component default. Omit the prop to get the default.
+- `TextField.Input` and `TextField.TextArea` no longer take a `value` of their own: the root writes its value to the element and overwrites the input's, so with no value on `TextField` the field renders empty (or loses the input's value as soon as the user types). Move `value` to the root, for example `<TextField value={field.value} onChange={...}>`. Kobalte now logs a warning in development when this happens.
 - `createTransition` was removed, it is superseded by Solid 2.0's built-in transition model.
 - `@solidjs/testing-library@1.0.0-rc.2` is the only release compatible with Solid 2 if you test Kobalte components.
 

@@ -130,6 +130,10 @@ function ControlledExample() {
 
 :::
 
+:::warning
+Set `value` and `defaultValue` on `TextField`, not on `TextField.Input` or `TextField.TextArea`. The root writes its own value to the element, so a value passed to the input part is overwritten: with no value on the root, the field renders empty, or loses the input's value as soon as the user types. Kobalte logs a warning in development when the input part receives `value` or `defaultValue`.
+:::
+
 ### Multiline
 
 Use the `TextField.TextArea` component instead of `TextField.Input` to create a multiline text field.
