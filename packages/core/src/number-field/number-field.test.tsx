@@ -945,6 +945,152 @@ describe("NumberField", () => {
 	});
 });
 
+describe("NumberField form reset", () => {
+	it("resets the displayed and submitted values synchronously before and after edits", () => {
+		let form!: HTMLFormElement;
+		let hidden!: HTMLInputElement;
+		const { getByRole } = render(() => (
+			<I18nProvider locale="en-US">
+				<form ref={form}>
+					<NumberField.Root name="amount" defaultValue={1000}>
+						<NumberField.Input />
+						<NumberField.HiddenInput ref={(el) => (hidden = el)} />
+					</NumberField.Root>
+				</form>
+			</I18nProvider>
+		));
+		const input = getByRole("spinbutton") as HTMLInputElement;
+		const expectDefaultValues = () => {
+			expect(input.value).toBe("1,000");
+			expect(hidden.value).toBe("1000");
+			expect(new FormData(form).get("amount")).toBe("1000");
+		};
+
+		expectDefaultValues();
+		form.reset();
+		expectDefaultValues();
+
+		fireEvent.input(input, { target: { value: "57" } });
+		flush();
+		expect(new FormData(form).get("amount")).toBe("57");
+
+		form.reset();
+		expectDefaultValues();
+		flush();
+		expect(input).toHaveAttribute("aria-valuenow", "1000");
+		expectDefaultValues();
+	});
+
+	it("restores both inputs when a reset button resets an edited field", () => {
+		let form!: HTMLFormElement;
+		const { getByRole } = render(() => (
+			<form ref={form}>
+				<NumberField.Root name="amount" defaultValue={42}>
+					<NumberField.Input />
+					<NumberField.HiddenInput />
+				</NumberField.Root>
+				<button type="reset">Reset</button>
+			</form>
+		));
+		const input = getByRole("spinbutton") as HTMLInputElement;
+		fireEvent.input(input, { target: { value: "57" } });
+		flush();
+		expect(new FormData(form).get("amount")).toBe("57");
+
+		// Simulate the browser flushing updates before resetting the controls.
+		form.addEventListener("reset", () => flush(), { once: true });
+		getByRole("button").click();
+
+		expect(input.value).toBe("42");
+		expect(new FormData(form).get("amount")).toBe("42");
+	});
+
+	it("uses the current format if the form resets it along with the field", () => {
+		const [format, setFormat] = createSignal(true);
+		let form!: HTMLFormElement;
+		const { getByRole } = render(() => (
+			<I18nProvider locale="en-US">
+				<form ref={form}>
+					<NumberField.Root name="amount" defaultValue={1000} format={format()}>
+						<NumberField.Input />
+						<NumberField.HiddenInput />
+					</NumberField.Root>
+				</form>
+			</I18nProvider>
+		));
+		const input = getByRole("spinbutton") as HTMLInputElement;
+		expect(input.value).toBe("1,000");
+
+		form.addEventListener(
+			"reset",
+			() => {
+				setFormat(false);
+				flush();
+			},
+			{ once: true },
+		);
+		form.reset();
+
+		expect(input.value).toBe("1000");
+		expect(new FormData(form).get("amount")).toBe("1000");
+	});
+
+	it("follows a parent that accepts the reset before native controls reset", () => {
+		const [value, setValue] = createSignal<number | string>(10);
+		let form!: HTMLFormElement;
+		const { getByRole } = render(() => (
+			<form ref={form}>
+				<NumberField.Root
+					name="amount"
+					value={value()}
+					onChange={setValue}
+					defaultValue={33}
+				>
+					<NumberField.Input />
+					<NumberField.HiddenInput />
+				</NumberField.Root>
+			</form>
+		));
+
+		form.addEventListener("reset", () => flush(), { once: true });
+		form.reset();
+
+		const input = getByRole("spinbutton") as HTMLInputElement;
+		expect(input).toHaveAttribute("aria-valuenow", "33");
+		expect(input.value).toBe("33");
+		expect(new FormData(form).get("amount")).toBe("33");
+	});
+
+	it("keeps the latest controlled value across a reset, including zero and empty", () => {
+		const [value, setValue] = createSignal<number | string>(10);
+		let form!: HTMLFormElement;
+		const { getByRole } = render(() => (
+			<form ref={form}>
+				<NumberField.Root name="amount" value={value()} format={false}>
+					<NumberField.Input />
+					<NumberField.HiddenInput />
+				</NumberField.Root>
+			</form>
+		));
+		const input = getByRole("spinbutton") as HTMLInputElement;
+
+		for (const next of [2000, 0, ""]) {
+			const expectControlledValues = () => {
+				expect(input.value).toBe(String(next));
+				expect(new FormData(form).get("amount")).toBe(String(next));
+			};
+
+			setValue(next);
+			flush();
+			expectControlledValues();
+			form.reset();
+			expectControlledValues();
+			flush();
+			expectControlledValues();
+		}
+	});
+});
+
 describe("NumberField controlled rawValue", () => {
 	it("follows a signal-driven rawValue without reactivity diagnostics", () => {
 		const diagnostics = captureReactivityDiagnostics();
