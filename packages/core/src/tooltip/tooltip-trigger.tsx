@@ -157,7 +157,12 @@ export function TooltipTrigger<T extends ValidComponent = "button">(
 		isHovered = false;
 		isFocused = false;
 
-		handleHide(true);
+		// A click during the open delay must not let the tooltip open afterwards.
+		if (context.isOpen()) {
+			handleHide(true);
+		} else {
+			context.cancelOpening();
+		}
 	};
 
 	const onFocus: JSX.EventHandlerUnion<HTMLElement, FocusEvent> = (e) => {
