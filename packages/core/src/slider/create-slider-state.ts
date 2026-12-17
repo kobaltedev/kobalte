@@ -13,6 +13,7 @@ import {
 	createMemo,
 	createSignal,
 	merge,
+	onCleanup,
 	untrack,
 } from "solid-js";
 
@@ -151,6 +152,14 @@ export function createSliderState(props: StateOpts): SliderState {
 			}
 		},
 	);
+
+	// The effect above is disposed with the slider, so a blur that is still
+	// waiting for that flush would otherwise never report `onChangeEnd`.
+	onCleanup(() => {
+		if (!pendingBlurCommit) return;
+		pendingBlurCommit = false;
+		untrack(() => mergedProps.onChangeEnd?.(values()));
+	});
 
 	const resetValues = () => {
 		setValues(defaultValue());

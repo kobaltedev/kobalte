@@ -1,6 +1,6 @@
 import { captureReactivityDiagnostics } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
-import { createSignal, flush } from "solid-js";
+import { createSignal, flush, Show } from "solid-js";
 import { vi } from "vitest";
 
 import { I18nProvider } from "../i18n/index.tsx";
@@ -1058,6 +1058,37 @@ describe("Slider keyboard onChangeEnd", () => {
 		expect(thumb).toHaveAttribute("aria-valuenow", "100");
 		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([100]);
 	});
+
+	it.each(["Home", "ArrowRight"])(
+		"calls onChangeEnd when the slider unmounts after %s and a blur before flush",
+		(key) => {
+			const diagnostics = captureReactivityDiagnostics();
+			try {
+				const [show, setShow] = createSignal(true);
+				const onChangeEnd = vi.fn();
+				const { getByTestId } = render(() => (
+					<Show when={show()}>
+						<TestSlider defaultValue={[20]} onChangeEnd={onChangeEnd} />
+					</Show>
+				));
+				flush();
+
+				const thumb = getByTestId("thumb");
+				thumb.focus();
+				flush();
+				fireEvent.keyDown(thumb, { key });
+				thumb.blur();
+				setShow(false);
+				flush();
+
+				const expected = key === "Home" ? 0 : 21;
+				expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([expected]);
+				expect(diagnostics.messages()).toEqual([]);
+			} finally {
+				diagnostics.stop();
+			}
+		},
+	);
 
 	it("does not fire a duplicate onChangeEnd on blur when a drag follows Home", () => {
 		const onChangeEnd = vi.fn();
