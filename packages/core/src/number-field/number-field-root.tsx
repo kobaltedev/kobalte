@@ -287,16 +287,21 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 			raw: Number.isNaN(raw) ? "" : String(raw),
 		};
 	};
+	// Either part can be rendered `as` another element, so only write
+	// `defaultValue` where the element has one.
+	const syncDefaultValue = (el: HTMLElement | undefined, next: string) => {
+		if (el && "defaultValue" in el && el.defaultValue !== next) {
+			el.defaultValue = next;
+		}
+	};
 	const syncResetValues = ({
 		input,
 		hidden,
 		text,
 		raw,
 	}: ReturnType<typeof getInputValues>) => {
-		if (input && "defaultValue" in input && input.defaultValue !== text) {
-			input.defaultValue = text;
-		}
-		if (hidden && hidden.defaultValue !== raw) hidden.defaultValue = raw;
+		syncDefaultValue(input, text);
+		syncDefaultValue(hidden, raw);
 	};
 
 	createFormResetListener(ref, () => {

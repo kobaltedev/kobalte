@@ -1021,10 +1021,14 @@ describe("NumberField form reset", () => {
 		const input = getByRole("spinbutton") as HTMLInputElement;
 		expect(input.value).toBe("1,000");
 
-		form.addEventListener("reset", () => {
-			setFormat(false);
-			flush();
-		});
+		form.addEventListener(
+			"reset",
+			() => {
+				setFormat(false);
+				flush();
+			},
+			{ once: true },
+		);
 		form.reset();
 
 		expect(input.value).toBe("1000");
