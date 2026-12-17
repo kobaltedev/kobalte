@@ -15,8 +15,9 @@ import {
 import { fireEvent, render, within } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
 import { createSignal, For, flush, Show } from "solid-js";
-import { onTestFinished, vi } from "vitest";
+import { afterEach, onTestFinished, vi } from "vitest";
 
+import { I18nProvider } from "../i18n/index.tsx";
 import * as Tabs from ".";
 
 describe("Tabs", () => {
@@ -665,6 +666,83 @@ describe("Tabs", () => {
 		flush();
 
 		expect(scrollIntoViewSpy).not.toHaveBeenCalled();
+	});
+	describe("arrow key direction (#754)", () => {
+		afterEach(() => {
+			document.documentElement.removeAttribute("dir");
+		});
+
+		const TestTabs = () => (
+			<Tabs.Root defaultValue="b">
+				<Tabs.List>
+					<Tabs.Trigger value="a">A</Tabs.Trigger>
+					<Tabs.Trigger value="b">B</Tabs.Trigger>
+					<Tabs.Trigger value="c">C</Tabs.Trigger>
+				</Tabs.List>
+			</Tabs.Root>
+		);
+
+		const pressFromB = async (
+			tabs: HTMLElement[],
+			key: "ArrowLeft" | "ArrowRight",
+		) => {
+			tabs[1].focus();
+			fireEvent.keyDown(tabs[1], { key });
+			await Promise.resolve();
+			return document.activeElement?.textContent;
+		};
+
+		it("follows dir=rtl on the document when the locale is LTR", async () => {
+			document.documentElement.setAttribute("dir", "rtl");
+
+			const { getAllByRole } = render(() => <TestTabs />);
+			const tabs = getAllByRole("tab");
+
+			expect(await pressFromB(tabs, "ArrowRight")).toBe("A");
+			expect(await pressFromB(tabs, "ArrowLeft")).toBe("C");
+		});
+
+		it("follows dir=rtl on an ancestor of the tab list", async () => {
+			const { getAllByRole } = render(() => (
+				<div dir="rtl">
+					<TestTabs />
+				</div>
+			));
+
+			expect(await pressFromB(getAllByRole("tab"), "ArrowRight")).toBe("A");
+		});
+
+		it("lets dir=ltr win over an RTL locale", async () => {
+			const { getAllByRole } = render(() => (
+				<I18nProvider locale="ar">
+					<div dir="ltr">
+						<TestTabs />
+					</div>
+				</I18nProvider>
+			));
+
+			expect(await pressFromB(getAllByRole("tab"), "ArrowRight")).toBe("C");
+		});
+
+		it("falls back to the locale direction without a dir attribute", async () => {
+			const { getAllByRole } = render(() => (
+				<I18nProvider locale="ar">
+					<TestTabs />
+				</I18nProvider>
+			));
+
+			expect(await pressFromB(getAllByRole("tab"), "ArrowRight")).toBe("A");
+		});
+
+		it("falls back to the locale direction for dir=auto", async () => {
+			const { getAllByRole } = render(() => (
+				<div dir="auto">
+					<TestTabs />
+				</div>
+			));
+
+			expect(await pressFromB(getAllByRole("tab"), "ArrowRight")).toBe("C");
+		});
 	});
 });
 
