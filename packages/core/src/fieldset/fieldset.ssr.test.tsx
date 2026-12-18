@@ -30,6 +30,8 @@ describe("Fieldset (SSR)", () => {
 		expect(openingTag(html, "fieldset")).toHaveLength(1);
 		expect(attr(html, "id")).toEqual(["shipping", "shipping-legend"]);
 		expect(openingTag(html, "fieldset")[0]).not.toMatch(/\bdisabled\b/);
+		expect(openingTag(html, "fieldset")[0]).not.toMatch(/\brole=/);
+		expect(openingTag(html, "fieldset")[0]).not.toMatch(/\baria-labelledby=/);
 	});
 
 	it("renders nested controls disabled in the server-rendered HTML", () => {
@@ -89,5 +91,36 @@ describe("Fieldset (SSR)", () => {
 
 		expect(described).toHaveLength(2);
 		expect(ids).toEqual(expect.arrayContaining(described));
+	});
+
+	it("renders role group, aria-labelledby and aria-disabled when rendered as a non-native element", () => {
+		const html = renderToString(() => (
+			<Fieldset.Root as="div" id="shipping" disabled>
+				<Fieldset.Legend as="div">Shipping</Fieldset.Legend>
+			</Fieldset.Root>
+		));
+
+		const rootTag = openingTag(html, "div")[0];
+
+		expect(rootTag).toContain('role="group"');
+		expect(rootTag).toContain('aria-labelledby="shipping-legend"');
+		expect(rootTag).toContain('aria-disabled="true"');
+		expect(rootTag).not.toMatch(/\sdisabled(?=[\s>])/);
+	});
+
+	it("respects aria-label on a non-native fieldset in SSR without adding a dangling aria-labelledby", () => {
+		const html = renderToString(() => (
+			<Fieldset.Root as="div" id="shipping" aria-label="Shipping">
+				<TextField.Root>
+					<TextField.Input />
+				</TextField.Root>
+			</Fieldset.Root>
+		));
+
+		const rootTag = openingTag(html, "div")[0];
+
+		expect(rootTag).toContain('role="group"');
+		expect(rootTag).toContain('aria-label="Shipping"');
+		expect(rootTag).not.toContain("aria-labelledby=");
 	});
 });

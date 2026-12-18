@@ -1,6 +1,6 @@
 import { installPointerEvent } from "@kobalte/tests";
 import { render } from "@solidjs/testing-library";
-import { createSignal, flush } from "solid-js";
+import { createSignal, flush, Show } from "solid-js";
 
 import * as Checkbox from "../checkbox/index.tsx";
 import * as Field from "../field/index.tsx";
@@ -57,6 +57,7 @@ describe("Fieldset", () => {
 
 		expect(fieldset.tagName).toBe("FIELDSET");
 		expect(fieldset).not.toHaveAttribute("role");
+		expect(fieldset).not.toHaveAttribute("aria-labelledby");
 		expect(legend.tagName).toBe("LEGEND");
 		expect(legend.id).toBe(`${fieldset.id}-legend`);
 		expect(getByRole("group", { name: "Shipping" })).toBe(fieldset);
@@ -329,6 +330,129 @@ describe("Fieldset", () => {
 		expect(fieldset).toHaveAttribute("role", "group");
 		expect(fieldset).toHaveAttribute("aria-disabled", "true");
 		expect(fieldset).not.toHaveAttribute("disabled");
+		expect(fieldset).not.toHaveAttribute("aria-labelledby");
 		expect(getByTestId("input")).toHaveAttribute("disabled");
+	});
+
+	describe("non-native element legend association", () => {
+		it("links Fieldset.Legend via aria-labelledby when rendered as a non-native element", () => {
+			const { getByRole, getByText } = render(() => (
+				<Fieldset.Root as="div" id="shipping">
+					<Fieldset.Legend as="div">Shipping</Fieldset.Legend>
+				</Fieldset.Root>
+			));
+
+			const group = getByRole("group", { name: "Shipping" });
+			const legend = getByText("Shipping");
+
+			expect(group.tagName).toBe("DIV");
+			expect(group).toHaveAttribute("aria-labelledby", legend.id);
+			expect(legend.id).toBe("shipping-legend");
+		});
+
+		it("tracks custom and changing legend ids", () => {
+			const [legendId, setLegendId] = createSignal("custom-legend");
+
+			const { getByRole } = render(() => (
+				<Fieldset.Root as="div">
+					<Fieldset.Legend id={legendId()}>Shipping</Fieldset.Legend>
+				</Fieldset.Root>
+			));
+			flush();
+
+			const group = getByRole("group");
+			expect(group).toHaveAttribute("aria-labelledby", "custom-legend");
+
+			setLegendId("updated-legend");
+			flush();
+
+			expect(group).toHaveAttribute("aria-labelledby", "updated-legend");
+		});
+
+		it("clears aria-labelledby when Fieldset.Legend unmounts and restores on remount", () => {
+			const [showLegend, setShowLegend] = createSignal(true);
+
+			const { getByRole } = render(() => (
+				<Fieldset.Root as="div" id="shipping">
+					<Show when={showLegend()}>
+						<Fieldset.Legend>Shipping</Fieldset.Legend>
+					</Show>
+				</Fieldset.Root>
+			));
+			flush();
+
+			const group = getByRole("group");
+			expect(group).toHaveAttribute("aria-labelledby", "shipping-legend");
+
+			setShowLegend(false);
+			flush();
+
+			expect(group).not.toHaveAttribute("aria-labelledby");
+
+			setShowLegend(true);
+			flush();
+
+			expect(group).toHaveAttribute("aria-labelledby", "shipping-legend");
+		});
+
+		it("combines user aria-labelledby with Fieldset.Legend", () => {
+			const { getByRole, getByText } = render(() => (
+				<Fieldset.Root as="div" aria-labelledby="extra">
+					<Fieldset.Legend>Shipping</Fieldset.Legend>
+				</Fieldset.Root>
+			));
+			flush();
+
+			const group = getByRole("group");
+			const legend = getByText("Shipping");
+
+			expect(group).toHaveAttribute("aria-labelledby", `extra ${legend.id}`);
+		});
+
+		it("respects aria-label without Fieldset.Legend and combines when both are present", () => {
+			const [showLegend, setShowLegend] = createSignal(false);
+
+			const { getByRole } = render(() => (
+				<Fieldset.Root as="div" id="shipping" aria-label="Shipping details">
+					<Show when={showLegend()}>
+						<Fieldset.Legend>Shipping</Fieldset.Legend>
+					</Show>
+				</Fieldset.Root>
+			));
+			flush();
+
+			const group = getByRole("group", { name: "Shipping details" });
+			expect(group).toHaveAttribute("aria-label", "Shipping details");
+			expect(group).not.toHaveAttribute("aria-labelledby");
+
+			setShowLegend(true);
+			flush();
+
+			expect(group).toHaveAttribute(
+				"aria-labelledby",
+				"shipping-legend shipping",
+			);
+		});
+
+		it("keeps nested non-native fieldset legends scoped to their own root", () => {
+			const { getByTestId } = render(() => (
+				<Fieldset.Root as="div" id="outer" data-testid="outer">
+					<Fieldset.Legend>Outer</Fieldset.Legend>
+					<Fieldset.Root as="div" id="inner" data-testid="inner">
+						<Fieldset.Legend>Inner</Fieldset.Legend>
+					</Fieldset.Root>
+				</Fieldset.Root>
+			));
+			flush();
+
+			expect(getByTestId("outer")).toHaveAttribute(
+				"aria-labelledby",
+				"outer-legend",
+			);
+			expect(getByTestId("inner")).toHaveAttribute(
+				"aria-labelledby",
+				"inner-legend",
+			);
+		});
 	});
 });

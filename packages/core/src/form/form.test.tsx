@@ -1,6 +1,6 @@
 import { createPointerEvent, installPointerEvent } from "@kobalte/tests";
 import { fireEvent, render, within } from "@solidjs/testing-library";
-import { createSignal, For, flush } from "solid-js";
+import { createSignal, For, flush, Show } from "solid-js";
 import { vi } from "vitest";
 
 import * as Checkbox from "../checkbox/index.tsx";
@@ -767,6 +767,324 @@ describe("Form", () => {
 
 			expect(onInvalid).toHaveBeenCalledTimes(1);
 			expect(late.defaultPrevented).toBe(true);
+		});
+	});
+
+	describe("lifecycle and multiple forms", () => {
+		it("restores form.requestSubmit, clears external custom validity, and removes document capture listeners on unmount", async () => {
+			vi.useFakeTimers();
+
+			const active = new Set<string>();
+			const listenerIds = new WeakMap<
+				EventListenerOrEventListenerObject,
+				number
+			>();
+			let nextId = 0;
+			const keyOf = (
+				type: string,
+				listener: EventListenerOrEventListenerObject,
+				options?: boolean | AddEventListenerOptions,
+			) => {
+				let id = listenerIds.get(listener);
+				if (id === undefined) {
+					id = ++nextId;
+					listenerIds.set(listener, id);
+				}
+				const capture =
+					typeof options === "boolean" ? options : Boolean(options?.capture);
+				return `${type}:${id}:${capture}`;
+			};
+
+			const origAdd = document.addEventListener.bind(document);
+			const origRemove = document.removeEventListener.bind(document);
+			vi.spyOn(document, "addEventListener").mockImplementation(
+				(type, listener, options) => {
+					if (listener) active.add(keyOf(type, listener, options));
+					origAdd(type, listener, options);
+				},
+			);
+			vi.spyOn(document, "removeEventListener").mockImplementation(
+				(type, listener, options) => {
+					if (listener) active.delete(keyOf(type, listener, options));
+					origRemove(type, listener, options);
+				},
+			);
+
+			const onInvalid = vi.fn();
+			const onClearErrors = vi.fn();
+
+			const [mounted, setMounted] = createSignal(true);
+			const { getByTestId } = render(() => (
+				<>
+					<Show when={mounted()}>
+						<Form
+							id="unmount-form"
+							data-testid="form"
+							validationErrors={{ email: "Taken", external: "Bad" }}
+							onInvalid={onInvalid}
+							onClearErrors={onClearErrors}
+						>
+							<Email required />
+						</Form>
+					</Show>
+					<input
+						form="unmount-form"
+						name="external"
+						data-testid="external-input"
+					/>
+				</>
+			));
+			flush();
+
+			const form = getByTestId("form") as HTMLFormElement;
+			const external = getByTestId("external-input") as HTMLInputElement;
+
+			expect(Object.hasOwn(form, "requestSubmit")).toBe(true);
+			expect(form.requestSubmit).not.toBe(
+				HTMLFormElement.prototype.requestSubmit,
+			);
+			expect(external.validationMessage).toBe("Bad");
+			expect(active.size).toBeGreaterThan(0);
+
+			// Queue an invalid microtask, then unmount before it runs.
+			submit(form);
+			setMounted(false);
+			flush();
+			await Promise.resolve();
+			vi.runAllTimers();
+			flush();
+
+			expect(Object.hasOwn(form, "requestSubmit")).toBe(false);
+			expect(form.requestSubmit).toBe(HTMLFormElement.prototype.requestSubmit);
+			expect(external.validationMessage).toBe("");
+			expect(active.size).toBe(0);
+			expect(onInvalid).not.toHaveBeenCalled();
+
+			// Further document interactions after unmount do not invoke old handlers.
+			fireEvent.input(external, { target: { value: "changed" } });
+			vi.runAllTimers();
+			flush();
+			expect(onClearErrors).not.toHaveBeenCalled();
+		});
+
+		it("remounts cleanly after unmounting", async () => {
+			vi.useFakeTimers();
+
+			const [mounted, setMounted] = createSignal(true);
+			const [serverErrors, setServerErrors] =
+				createSignal<FormValidationErrors>({});
+			const onSubmit = vi.fn((e: SubmitEvent) => e.preventDefault());
+			const onInvalid = vi.fn();
+			const onClearErrors = vi.fn();
+
+			const { getByTestId, queryByTestId } = render(() => (
+				<Show when={mounted()}>
+					<Form
+						data-testid="form"
+						validationErrors={serverErrors()}
+						onSubmit={onSubmit}
+						onInvalid={onInvalid}
+						onClearErrors={onClearErrors}
+					>
+						<Email required />
+						<button type="submit" data-testid="submit">
+							Submit
+						</button>
+					</Form>
+				</Show>
+			));
+			flush();
+
+			const firstForm = getByTestId("form") as HTMLFormElement;
+			submit(firstForm);
+			await settle();
+
+			expect(onInvalid).toHaveBeenCalledTimes(1);
+			expect(getByTestId("email")).toHaveAttribute("aria-invalid", "true");
+
+			setMounted(false);
+			flush();
+
+			expect(queryByTestId("form")).toBeNull();
+			expect(Object.hasOwn(firstForm, "requestSubmit")).toBe(false);
+
+			// Remount fresh.
+			setMounted(true);
+			flush();
+
+			const secondForm = getByTestId("form") as HTMLFormElement;
+			const secondInput = getByTestId("email") as HTMLInputElement;
+
+			expect(secondForm).not.toBe(firstForm);
+			expect(Object.hasOwn(secondForm, "requestSubmit")).toBe(true);
+			expect(secondInput).not.toHaveAttribute("aria-invalid");
+
+			// Validation works on the remounted form.
+			fireEvent.click(getByTestId("submit"));
+			await settle();
+
+			expect(onInvalid).toHaveBeenCalledTimes(2);
+			expect(secondInput).toHaveAttribute("aria-invalid", "true");
+			expect(document.activeElement).toBe(secondInput);
+
+			// Server errors apply and clear on change after remount.
+			setServerErrors({ email: "Taken" });
+			flush();
+			expect(getByTestId("email-error")).toHaveTextContent("Taken");
+
+			fireEvent.input(secondInput, { target: { value: "fresh@example.com" } });
+			vi.runAllTimers();
+			flush();
+
+			expect(onClearErrors).toHaveBeenCalledWith(["email"]);
+			expect(secondInput).not.toHaveAttribute("aria-invalid");
+
+			submit(secondForm);
+			await settle();
+			expect(onSubmit).toHaveBeenCalledTimes(1);
+		});
+
+		it("isolates validation, submission, error clearing, and reset across two Forms on one page", async () => {
+			vi.useFakeTimers();
+
+			const onSubmitA = vi.fn((e: SubmitEvent) => e.preventDefault());
+			const onInvalidA = vi.fn();
+			const onClearErrorsA = vi.fn();
+			const onResetA = vi.fn();
+
+			const onSubmitB = vi.fn((e: SubmitEvent) => e.preventDefault());
+			const onInvalidB = vi.fn();
+			const onClearErrorsB = vi.fn();
+			const onResetB = vi.fn();
+
+			const [errorsA, setErrorsA] = createSignal<FormValidationErrors>({});
+			const [errorsB, setErrorsB] = createSignal<FormValidationErrors>({});
+			const [showA, setShowA] = createSignal(true);
+
+			const { getByTestId } = render(() => (
+				<>
+					<Show when={showA()}>
+						<Form
+							data-testid="form-a"
+							validationErrors={errorsA()}
+							onSubmit={onSubmitA}
+							onInvalid={onInvalidA}
+							onClearErrors={onClearErrorsA}
+							onReset={onResetA}
+						>
+							<TextField.Root name="email" required>
+								<TextField.Label>Email A</TextField.Label>
+								<TextField.Input data-testid="email-a" />
+								<TextField.ErrorMessage data-testid="email-a-error" />
+							</TextField.Root>
+							<button type="submit" data-testid="submit-a">
+								Submit A
+							</button>
+							<button type="reset" data-testid="reset-a">
+								Reset A
+							</button>
+						</Form>
+					</Show>
+					<Form
+						data-testid="form-b"
+						validationErrors={errorsB()}
+						onSubmit={onSubmitB}
+						onInvalid={onInvalidB}
+						onClearErrors={onClearErrorsB}
+						onReset={onResetB}
+					>
+						<TextField.Root name="email" required>
+							<TextField.Label>Email B</TextField.Label>
+							<TextField.Input data-testid="email-b" />
+							<TextField.ErrorMessage data-testid="email-b-error" />
+						</TextField.Root>
+						<button type="submit" data-testid="submit-b">
+							Submit B
+						</button>
+						<button type="reset" data-testid="reset-b">
+							Reset B
+						</button>
+					</Form>
+				</>
+			));
+			flush();
+
+			const formA = getByTestId("form-a") as HTMLFormElement;
+			const formB = getByTestId("form-b") as HTMLFormElement;
+			const emailA = getByTestId("email-a") as HTMLInputElement;
+			const emailB = getByTestId("email-b") as HTMLInputElement;
+
+			// 1. Failing validation on Form A does not affect Form B.
+			fireEvent.click(getByTestId("submit-a"));
+			await settle();
+
+			expect(onInvalidA).toHaveBeenCalledTimes(1);
+			expect(onInvalidB).not.toHaveBeenCalled();
+			expect(emailA).toHaveAttribute("aria-invalid", "true");
+			expect(document.activeElement).toBe(emailA);
+			expect(formA).toHaveAttribute("data-invalid");
+			expect(emailB).not.toHaveAttribute("aria-invalid");
+			expect(formB).not.toHaveAttribute("data-invalid");
+
+			// Form A's submit attempt did not mark Form B as attempting a submit.
+			expect(emailB.checkValidity()).toBe(false);
+			await settle();
+			expect(onInvalidB).not.toHaveBeenCalled();
+
+			// 2. Server errors on both forms with the same field name stay independent.
+			setErrorsA({ email: "Taken A" });
+			setErrorsB({ email: "Taken B" });
+			flush();
+
+			expect(getByTestId("email-a-error")).toHaveTextContent("Taken A");
+			expect(getByTestId("email-b-error")).toHaveTextContent("Taken B");
+
+			// Editing Form A clears only Form A's server error.
+			fireEvent.input(emailA, { target: { value: "a@example.com" } });
+			vi.runAllTimers();
+			flush();
+
+			expect(onClearErrorsA).toHaveBeenCalledWith(["email"]);
+			expect(onClearErrorsB).not.toHaveBeenCalled();
+			expect(emailA).not.toHaveAttribute("aria-invalid");
+			expect(emailB).toHaveAttribute("aria-invalid", "true");
+			expect(getByTestId("email-b-error")).toHaveTextContent("Taken B");
+
+			// 3. Resetting Form A does not reset or clear Form B.
+			setErrorsA({ email: "Still A" });
+			flush();
+			fireEvent.click(getByTestId("reset-a"));
+			flush();
+
+			expect(onResetA).toHaveBeenCalledTimes(1);
+			expect(onResetB).not.toHaveBeenCalled();
+			expect(emailA).not.toHaveAttribute("aria-invalid");
+			expect(emailB).toHaveAttribute("aria-invalid", "true");
+			expect(getByTestId("email-b-error")).toHaveTextContent("Taken B");
+
+			// 4. Unmounting Form A leaves Form B completely functional.
+			setShowA(false);
+			flush();
+
+			expect(Object.hasOwn(formA, "requestSubmit")).toBe(false);
+			expect(Object.hasOwn(formB, "requestSubmit")).toBe(true);
+
+			// Form B still blocks submission on its server error, clears on edit, and submits cleanly.
+			submit(formB);
+			await settle();
+			expect(onSubmitB).not.toHaveBeenCalled();
+			expect(onInvalidB).toHaveBeenCalledTimes(1);
+
+			fireEvent.input(emailB, { target: { value: "b@example.com" } });
+			vi.runAllTimers();
+			flush();
+
+			expect(onClearErrorsB).toHaveBeenCalledWith(["email"]);
+			expect(emailB).not.toHaveAttribute("aria-invalid");
+
+			submit(formB);
+			await settle();
+			expect(onSubmitB).toHaveBeenCalledTimes(1);
 		});
 	});
 

@@ -329,9 +329,6 @@ export function FormRoot<T extends ValidComponent = "form">(
 	createEffect(
 		() => [formRef(), serverErrors(), validationBehavior()] as const,
 		([form, server, behavior]) => {
-			clearAppliedElements();
-			snapshot.clear();
-
 			if (!form) return;
 
 			const data = new FormData(form);
@@ -346,6 +343,11 @@ export function FormRoot<T extends ValidComponent = "form">(
 					appliedElements.push(el);
 				}
 			}
+
+			return () => {
+				clearAppliedElements();
+				snapshot.clear();
+			};
 		},
 	);
 
@@ -597,6 +599,7 @@ export function FormRoot<T extends ValidComponent = "form">(
 			if (ownRequestSubmit) form.requestSubmit = requestSubmit;
 			else delete (form as Partial<HTMLFormElement>).requestSubmit;
 
+			invalidBatch = undefined;
 			endAttempt();
 		};
 	});

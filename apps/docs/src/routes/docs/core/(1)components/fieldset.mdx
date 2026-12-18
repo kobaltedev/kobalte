@@ -141,7 +141,7 @@ A fieldset is disabled when its own `disabled` prop is set or when any ancestor 
 
 `Fieldset.Legend`, `Fieldset.Description` and `Fieldset.ErrorMessage` share the same data-attributes.
 
-When rendered as another element with the `as` prop, the root gets `role="group"` and `aria-disabled` instead of the native `disabled` attribute.
+When rendered as another element with the `as` prop, the root gets `role="group"`, `aria-labelledby` pointing to `Fieldset.Legend`, and `aria-disabled` instead of the native `disabled` attribute.
 
 ### Fieldset.ErrorMessage
 

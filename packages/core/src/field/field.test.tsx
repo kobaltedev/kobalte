@@ -7,17 +7,18 @@ import type { FieldValidityState } from "./index.tsx";
 import * as Field from "./index.tsx";
 
 describe("Field", () => {
-	it("renders a group with an input control", () => {
-		const { getByRole, getByTestId } = render(() => (
-			<Field.Root>
+	it("renders a root container with an input control and no unnamed group role", () => {
+		const { getByTestId } = render(() => (
+			<Field.Root data-testid="root">
 				<Field.Control data-testid="control" />
 			</Field.Root>
 		));
 
-		const root = getByRole("group");
+		const root = getByTestId("root");
 		const control = getByTestId("control");
 
 		expect(root.tagName).toBe("DIV");
+		expect(root).not.toHaveAttribute("role");
 		expect(control.tagName).toBe("INPUT");
 		expect(root.id).toMatch(/^field-/);
 		expect(control.id).toBe(`${root.id}-input`);
@@ -94,8 +95,8 @@ describe("Field", () => {
 	});
 
 	it("describes an invalid control with the description and error message", () => {
-		const { getByTestId, getByText, getByRole } = render(() => (
-			<Field.Root validationState="invalid">
+		const { getByTestId, getByText } = render(() => (
+			<Field.Root validationState="invalid" data-testid="root">
 				<Field.Control data-testid="control" aria-describedby="extra" />
 				<Field.Description>We never share it.</Field.Description>
 				<Field.ErrorMessage>An email is required.</Field.ErrorMessage>
@@ -108,7 +109,7 @@ describe("Field", () => {
 
 		expect(control).toHaveAttribute("aria-invalid", "true");
 		expect(control).toHaveAttribute("data-invalid");
-		expect(getByRole("group")).toHaveAttribute("data-invalid");
+		expect(getByTestId("root")).toHaveAttribute("data-invalid");
 		expect(control).toHaveAttribute(
 			"aria-describedby",
 			`${description.id} ${errorMessage.id} extra`,
@@ -137,14 +138,14 @@ describe("Field", () => {
 	});
 
 	it("forwards required, disabled and readOnly to the control", () => {
-		const { getByTestId, getByRole } = render(() => (
-			<Field.Root required disabled readOnly>
+		const { getByTestId } = render(() => (
+			<Field.Root required disabled readOnly data-testid="root">
 				<Field.Control data-testid="control" />
 			</Field.Root>
 		));
 
 		const control = getByTestId("control");
-		const root = getByRole("group");
+		const root = getByTestId("root");
 
 		expect(control).toBeRequired();
 		expect(control).toBeDisabled();
@@ -411,9 +412,9 @@ describe("Field native constraint messages", () => {
 	});
 
 	it("leaves a plain field unchanged after an invalid event", () => {
-		const { getByTestId, getByRole } = render(() => (
+		const { getByTestId } = render(() => (
 			<form>
-				<Field.Root required>
+				<Field.Root required data-testid="root">
 					<Field.Control data-testid="control" />
 					<Field.ErrorMessage>Required.</Field.ErrorMessage>
 				</Field.Root>
@@ -430,7 +431,7 @@ describe("Field native constraint messages", () => {
 		expect(invalid.mock.calls[0][0].defaultPrevented).toBe(false);
 		expect(control).not.toHaveAttribute("data-invalid");
 		expect(control).not.toHaveAttribute("aria-invalid");
-		expect(getByRole("group")).not.toHaveAttribute("data-invalid");
+		expect(getByTestId("root")).not.toHaveAttribute("data-invalid");
 	});
 
 	it("clears the validity on reset", () => {

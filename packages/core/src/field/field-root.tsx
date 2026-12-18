@@ -8,6 +8,7 @@ import {
 	createUniqueId,
 	merge,
 	omit,
+	onCleanup,
 	type Ref,
 	type Setter,
 	untrack,
@@ -80,9 +81,7 @@ export interface FieldRootCommonProps<T extends HTMLElement = HTMLElement> {
 
 export interface FieldRootRenderProps
 	extends FieldRootCommonProps,
-		FormControlDataSet {
-	role: "group";
-}
+		FormControlDataSet {}
 
 export type FieldRootProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
@@ -212,14 +211,22 @@ export function FieldRoot<T extends ValidComponent = "div">(
 		};
 	});
 
+	let resetTimer: ReturnType<typeof setTimeout> | undefined;
+
 	createFormResetListener(control, () => {
 		setValidated(false);
 
+		if (resetTimer !== undefined) clearTimeout(resetTimer);
 		// The `reset` event fires before the values are restored.
-		setTimeout(() => {
+		resetTimer = setTimeout(() => {
+			resetTimer = undefined;
 			const el = control();
 			if (el) refresh(el);
 		}, 0);
+	});
+
+	onCleanup(() => {
+		if (resetTimer !== undefined) clearTimeout(resetTimer);
 	});
 
 	const { formControlContext: baseContext } = createFormControl(
@@ -243,6 +250,13 @@ export function FieldRoot<T extends ValidComponent = "div">(
 		validity: () => (validated() ? nativeValidity()?.validity : undefined),
 		validationMessage: () => nativeValidity()?.message ?? "",
 		registerMatcher: (matcher) => {
+			if (isServer) {
+				return {
+					matched: () => false,
+					unregister: () => {},
+				};
+			}
+
 			if (typeof matcher === "string") {
 				return {
 					matched: () =>
@@ -255,8 +269,7 @@ export function FieldRoot<T extends ValidComponent = "div">(
 			const entry: CustomMatcherEntry = { fn: matcher, setResult };
 
 			customMatchers.add(entry);
-			// Writes during a server render are inert: the server never validates.
-			if (!isServer) setMatchersVersion((v) => v + 1);
+			setMatchersVersion((v) => v + 1);
 
 			return {
 				matched: () => validated() && result(),
@@ -286,7 +299,6 @@ export function FieldRoot<T extends ValidComponent = "div">(
 				<Polymorphic<FieldRootRenderProps>
 					as="div"
 					ref={untrack(() => mergedProps.ref)}
-					role="group"
 					id={id()}
 					{...formControlContext.dataset()}
 					{...others}

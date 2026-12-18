@@ -51,7 +51,7 @@ export function FieldControl<T extends ValidComponent = "input">(
 	const formControlContext = useFormControlContext();
 	const fieldValidityContext = useContext(FieldValidityContext);
 
-	const defaultId = formControlContext.generateId("input");
+	const defaultId = untrack(() => formControlContext.generateId("input"));
 
 	const mergedProps = merge({ id: defaultId }, props as FieldControlProps);
 

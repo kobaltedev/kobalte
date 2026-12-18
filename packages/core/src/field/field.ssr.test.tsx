@@ -26,6 +26,7 @@ describe("Field (SSR)", () => {
 		expect(controlId).toBeDefined();
 		expect(attr(html, "for")).toEqual([controlId]);
 		expect(attr(html, "aria-labelledby")).toEqual([labelId]);
+		expect(attr(html, "role")).toEqual([]);
 	});
 
 	it("derives the part ids from the root id", () => {

@@ -1,6 +1,6 @@
 import type { ValidationState } from "@kobalte/utils";
 import { access } from "@solid-primitives/utils";
-import type { ValidComponent } from "@solidjs/web";
+import { isServer, type ValidComponent } from "@solidjs/web";
 import {
 	createSignal,
 	createUniqueId,
@@ -23,6 +23,7 @@ import {
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
 import { createTagName } from "../primitives/index.ts";
+import { FieldsetLegendContext } from "./fieldset-context.tsx";
 
 export interface FieldsetRootOptions {
 	/**
@@ -46,6 +47,8 @@ export interface FieldsetRootOptions {
 export interface FieldsetRootCommonProps<T extends HTMLElement = HTMLElement> {
 	id: string;
 	ref: Ref<T>;
+	"aria-label"?: string;
+	"aria-labelledby": string | undefined;
 	"aria-describedby": string | undefined;
 }
 
@@ -82,6 +85,7 @@ export function FieldsetRoot<T extends ValidComponent = "fieldset">(
 		"id",
 		"disabled",
 		"validationState",
+		"aria-labelledby",
 		"aria-describedby",
 	);
 
@@ -102,28 +106,70 @@ export function FieldsetRoot<T extends ValidComponent = "fieldset">(
 		isDisabled,
 	};
 
-	const tagName = createTagName(ref, () => "fieldset");
+	const [registeredLegendId, setRegisteredLegendId] = createSignal<
+		string | undefined
+	>(undefined, { ownedWrite: true });
+
+	const registerLegend = (legendId: string) => {
+		setRegisteredLegendId(legendId);
+		return () =>
+			setRegisteredLegendId((prev) => (prev === legendId ? undefined : prev));
+	};
+
+	const tagName = createTagName(ref, () => {
+		const as = (mergedProps as { as?: ValidComponent }).as;
+		return typeof as === "string" ? as : "fieldset";
+	});
 
 	const isNativeFieldset = () => tagName() === "fieldset";
+
+	const legendId = () =>
+		registeredLegendId() ??
+		(isServer &&
+		mergedProps["aria-label"] == null &&
+		mergedProps["aria-labelledby"] == null
+			? formControlContext.generateId("legend")
+			: undefined);
+
+	const ariaLabelledBy = () => {
+		const userLabelledBy = mergedProps["aria-labelledby"];
+		if (isNativeFieldset()) return userLabelledBy;
+
+		const legend = legendId();
+		const hasAriaLabelledBy = userLabelledBy != null || legend != null;
+
+		return (
+			[
+				userLabelledBy,
+				legend,
+				hasAriaLabelledBy && others["aria-label"] != null ? id() : undefined,
+			]
+				.filter(Boolean)
+				.join(" ") || undefined
+		);
+	};
 
 	return (
 		<FormControlContext value={formControlContext}>
 			<InheritedFormStateContext value={inheritedFormState}>
-				<Polymorphic<FieldsetRootRenderProps>
-					as="fieldset"
-					ref={[setRef, untrack(() => mergedProps.ref)]}
-					id={id()}
-					role={isNativeFieldset() ? undefined : "group"}
-					disabled={isNativeFieldset() ? isDisabled() : undefined}
-					aria-disabled={
-						!isNativeFieldset() && isDisabled() ? "true" : undefined
-					}
-					aria-describedby={formControlContext.getAriaDescribedBy(
-						mergedProps["aria-describedby"],
-					)}
-					{...formControlContext.dataset()}
-					{...others}
-				/>
+				<FieldsetLegendContext value={{ registerLegend }}>
+					<Polymorphic<FieldsetRootRenderProps>
+						as="fieldset"
+						ref={[setRef, untrack(() => mergedProps.ref)]}
+						id={id()}
+						role={isNativeFieldset() ? undefined : "group"}
+						disabled={isNativeFieldset() ? isDisabled() : undefined}
+						aria-disabled={
+							!isNativeFieldset() && isDisabled() ? "true" : undefined
+						}
+						aria-labelledby={ariaLabelledBy()}
+						aria-describedby={formControlContext.getAriaDescribedBy(
+							mergedProps["aria-describedby"],
+						)}
+						{...formControlContext.dataset()}
+						{...others}
+					/>
+				</FieldsetLegendContext>
 			</InheritedFormStateContext>
 		</FormControlContext>
 	);

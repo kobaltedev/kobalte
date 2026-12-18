@@ -78,10 +78,11 @@ function FieldMatchErrorMessage(
 
 	const match = untrack(() => props.match);
 
-	const defaultId =
+	const defaultId = untrack(() =>
 		typeof match === "string"
 			? formControlContext.generateId(`error-message-${match}`)
-			: formControlContext.generateId(`error-message-${createUniqueId()}`);
+			: formControlContext.generateId(`error-message-${createUniqueId()}`),
+	);
 
 	const mergedProps = merge({ id: defaultId }, props);
 
