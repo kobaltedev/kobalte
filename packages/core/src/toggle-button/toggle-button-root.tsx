@@ -13,16 +13,15 @@
  */
 
 import { callHandler } from "@kobalte/utils";
+import { createToggleState } from "@solid-primitives/controlled-signal";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Accessor, type Component, children, omit } from "solid-js";
-
 import {
 	ButtonRoot,
 	type ButtonRootOptions,
 	type ButtonRootRenderProps,
 } from "../button/button-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
-import { createToggleState } from "../primitives/create-toggle-state/index.ts";
 
 export interface ToggleButtonRootState {
 	/** Whether the toggle button is on (pressed) or off (not pressed). */
