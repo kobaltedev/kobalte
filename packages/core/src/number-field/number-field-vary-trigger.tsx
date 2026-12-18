@@ -1,7 +1,11 @@
 import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, omit } from "solid-js";
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootCommonProps,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import { useFormControlContext } from "../form-control/index.ts";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 
@@ -13,13 +17,13 @@ export interface NumberFieldVaryTriggerOptions {
 
 export interface NumberFieldVaryTriggerCommonProps<
 	T extends HTMLElement = HTMLElement,
-> extends Button.ButtonRootCommonProps<T> {
+> extends ButtonRootCommonProps<T> {
 	onClick: JSX.EventHandlerUnion<T, MouseEvent>;
 }
 
 export interface NumberFieldVaryTriggerRenderProps
 	extends NumberFieldVaryTriggerCommonProps,
-		Button.ButtonRootRenderProps {
+		ButtonRootRenderProps {
 	"aria-controls": string | undefined;
 }
 
@@ -41,12 +45,9 @@ export function NumberFieldVaryTrigger<T extends ValidComponent = "button">(
 	);
 
 	return (
-		<Button.Root<
+		<ButtonRoot<
 			Component<
-				Omit<
-					NumberFieldVaryTriggerRenderProps,
-					keyof Button.ButtonRootRenderProps
-				>
+				Omit<NumberFieldVaryTriggerRenderProps, keyof ButtonRootRenderProps>
 			>
 		>
 			tabindex={-1}

@@ -14,15 +14,19 @@ import {
 	untrack,
 } from "solid-js";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
+import type { CollectionItemWithRef } from "../primitives/create-collection/index.ts";
 import { createDomCollectionItem } from "../primitives/create-dom-collection/index.ts";
-import type { CollectionItemWithRef } from "../primitives/index.ts";
 import { createSelectableItem } from "../selection/index.ts";
-import * as ToggleButton from "../toggle-button/index.tsx";
+import {
+	ToggleButtonRoot,
+	type ToggleButtonRootOptions,
+	type ToggleButtonRootRenderProps,
+} from "../toggle-button/toggle-button-root.tsx";
 import { useToggleGroupContext } from "./toggle-group-context.tsx";
 
 export interface ToggleGroupItemOptions
 	extends Omit<
-		ToggleButton.ToggleButtonRootOptions,
+		ToggleButtonRootOptions,
 		"pressed" | "defaultPressed" | "onChange"
 	> {
 	/** A string value for the toggle group item. All items within a toggle group should use a unique value. */
@@ -45,7 +49,7 @@ export interface ToggleGroupItemCommonProps<
 
 export interface ToggleGroupItemRenderProps
 	extends ToggleGroupItemCommonProps,
-		ToggleButton.ToggleButtonRootRenderProps {
+		ToggleButtonRootRenderProps {
 	tabindex: number | undefined;
 	"data-orientation": Orientation;
 }
@@ -119,11 +123,11 @@ export function ToggleGroupItem<T extends ValidComponent = "button">(
 	};
 
 	return (
-		<ToggleButton.Root<
+		<ToggleButtonRoot<
 			Component<
 				Omit<
 					ToggleGroupItemRenderProps,
-					Exclude<keyof ToggleButton.ToggleButtonRootRenderProps, "tabindex">
+					Exclude<keyof ToggleButtonRootRenderProps, "tabindex">
 				>
 			>
 		>

@@ -1,6 +1,6 @@
+import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import { type Color, parseColor } from "@solid-primitives/utils/colors";
 import { type Accessor, createMemo, createSignal, merge } from "solid-js";
-import { createControllableSignal } from "../primitives/index.ts";
 import {
 	angleToCartesian,
 	cartesianToAngle,

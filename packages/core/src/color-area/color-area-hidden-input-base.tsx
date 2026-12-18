@@ -107,7 +107,7 @@ export function ColorAreaHiddenInputBase(props: ColorAreaHiddenInputBaseProps) {
 			value={isVertical() ? context.state.yValue() : context.state.xValue()}
 			disabled={formControlContext.isDisabled()}
 			readonly={formControlContext.isReadOnly()}
-			style={combineStyle({ ...visuallyHiddenStyles }, mergedProps.style)}
+			style={combineStyle(visuallyHiddenStyles, mergedProps.style)}
 			aria-roledescription={context.translations().twoDimensionalSlider}
 			aria-valuetext={valueText()}
 			aria-orientation={mergedProps.orientation}

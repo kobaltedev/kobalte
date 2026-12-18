@@ -32,7 +32,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
-import { createToggleState } from "../primitives/index.ts";
+import { createToggleState } from "../primitives/create-toggle-state/index.ts";
 import {
 	SwitchContext,
 	type SwitchContextValue,

@@ -25,14 +25,15 @@ import {
 	FORM_CONTROL_PROP_NAMES,
 	FormControlContext,
 } from "../form-control/index.ts";
-import { createNumberFormatter, useLocale } from "../i18n/index.tsx";
+import { createNumberFormatter } from "../i18n/create-number-formatter.ts";
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import type { CollectionItemWithRef } from "../primitives/create-collection/index.ts";
 import { createDomCollection } from "../primitives/create-dom-collection/index.ts";
-import type { CollectionItemWithRef } from "../primitives/index.ts";
 import { createSliderState } from "./create-slider-state.ts";
 import {
 	SliderContext,

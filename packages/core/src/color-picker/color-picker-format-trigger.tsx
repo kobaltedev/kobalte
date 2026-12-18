@@ -2,7 +2,10 @@ import { composeEventHandlers } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, omit } from "solid-js";
 
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { useColorPickerContext } from "./color-picker-context.tsx";
 import { COLOR_PICKER_FORMATS, type ColorPickerFormat } from "./utils.ts";
@@ -25,7 +28,7 @@ export interface ColorPickerFormatTriggerCommonProps<
 
 export interface ColorPickerFormatTriggerRenderProps
 	extends ColorPickerFormatTriggerCommonProps,
-		Button.ButtonRootRenderProps {
+		ButtonRootRenderProps {
 	"data-format": ColorPickerFormat;
 	disabled: boolean | undefined;
 }
@@ -62,12 +65,9 @@ export function ColorPickerFormatTrigger<T extends ValidComponent = "button">(
 		context.translations().formatNames[format] ?? format;
 
 	return (
-		<Button.Root<
+		<ButtonRoot<
 			Component<
-				Omit<
-					ColorPickerFormatTriggerRenderProps,
-					keyof Button.ButtonRootRenderProps
-				>
+				Omit<ColorPickerFormatTriggerRenderProps, keyof ButtonRootRenderProps>
 			>
 		>
 			aria-label={
@@ -85,6 +85,6 @@ export function ColorPickerFormatTrigger<T extends ValidComponent = "button">(
 			{...others}
 		>
 			{props.children ?? formatName(context.format())}
-		</Button.Root>
+		</ButtonRoot>
 	);
 }

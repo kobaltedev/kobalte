@@ -10,7 +10,8 @@ import { callHandler, type Orientation } from "@kobalte/utils";
 import type { FocusOutsideEvent } from "@solid-primitives/interaction";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, omit, untrack } from "solid-js";
-import { type Direction, useLocale } from "../i18n/index.tsx";
+import { useLocale } from "../i18n/i18n-provider.tsx";
+import type { Direction } from "../i18n/utils.ts";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import {
 	MenuContentBase,

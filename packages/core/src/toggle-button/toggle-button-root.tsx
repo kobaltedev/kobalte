@@ -16,16 +16,20 @@ import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Accessor, type Component, children, omit } from "solid-js";
 
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootOptions,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
-import { createToggleState } from "../primitives/index.ts";
+import { createToggleState } from "../primitives/create-toggle-state/index.ts";
 
 export interface ToggleButtonRootState {
 	/** Whether the toggle button is on (pressed) or off (not pressed). */
 	pressed: Accessor<boolean>;
 }
 
-export interface ToggleButtonRootOptions extends Button.ButtonRootOptions {
+export interface ToggleButtonRootOptions extends ButtonRootOptions {
 	/** The controlled pressed state of the toggle button. */
 	pressed?: boolean;
 
@@ -54,7 +58,7 @@ export interface ToggleButtonRootCommonProps<
 
 export interface ToggleButtonRootRenderProps
 	extends ToggleButtonRootCommonProps,
-		Button.ButtonRootRenderProps {
+		ButtonRootRenderProps {
 	children: JSX.Element;
 	"aria-pressed": "true" | "false";
 	"data-pressed": "" | undefined;
@@ -95,10 +99,8 @@ export function ToggleButtonRoot<T extends ValidComponent = "button">(
 	};
 
 	return (
-		<Button.Root<
-			Component<
-				Omit<ToggleButtonRootRenderProps, keyof Button.ButtonRootRenderProps>
-			>
+		<ButtonRoot<
+			Component<Omit<ToggleButtonRootRenderProps, keyof ButtonRootRenderProps>>
 		>
 			aria-pressed={state.isSelected() ? "true" : "false"}
 			data-pressed={state.isSelected() ? "" : undefined}
@@ -108,7 +110,7 @@ export function ToggleButtonRoot<T extends ValidComponent = "button">(
 			<ToggleButtonRootChild state={{ pressed: state.isSelected }}>
 				{props.children}
 			</ToggleButtonRootChild>
-		</Button.Root>
+		</ButtonRoot>
 	);
 }
 

@@ -1,13 +1,17 @@
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, createMemo, omit } from "solid-js";
-import { useLocale } from "../i18n/index.tsx";
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
-import * as Slider from "../slider/index.tsx";
 import { useSliderContext } from "../slider/slider-context.tsx";
+import {
+	SliderTrack,
+	type SliderTrackOptions,
+	type SliderTrackRenderProps,
+} from "../slider/slider-track.tsx";
 import { useColorSliderContext } from "./color-slider-context.tsx";
 
-export interface ColorSliderTrackOptions extends Slider.SliderTrackOptions {}
+export interface ColorSliderTrackOptions extends SliderTrackOptions {}
 
 export interface ColorSliderTrackCommonProps<
 	_T extends HTMLElement = HTMLElement,
@@ -17,7 +21,7 @@ export interface ColorSliderTrackCommonProps<
 
 export interface ColorSliderTrackRenderProps
 	extends ColorSliderTrackCommonProps,
-		Slider.SliderTrackRenderProps {}
+		SliderTrackRenderProps {}
 
 export type ColorSliderTrackProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
@@ -99,10 +103,8 @@ export function ColorSliderTrack<T extends ValidComponent = "div">(
 		}
 	});
 	return (
-		<Slider.Track<
-			Component<
-				Omit<ColorSliderTrackRenderProps, keyof Slider.SliderTrackRenderProps>
-			>
+		<SliderTrack<
+			Component<Omit<ColorSliderTrackRenderProps, keyof SliderTrackRenderProps>>
 		>
 			style={combineStyle(
 				{

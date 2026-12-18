@@ -6,6 +6,7 @@
  * https://github.com/corvudev/corvu/tree/main/packages/drawer
  */
 
+import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import {
 	createEffect,
 	createMemo,
@@ -17,10 +18,7 @@ import {
 	untrack,
 } from "solid-js";
 import { DialogRoot, type DialogRootOptions } from "../dialog/dialog-root.tsx";
-import {
-	createControllableSignal,
-	createDisclosureState,
-} from "../primitives/index.ts";
+import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
 import {
 	DrawerContext,
 	type DrawerContextValue,

@@ -11,7 +11,7 @@ import type { JSX, ValidComponent } from "@solidjs/web";
 import { createSignal, omit, type Ref, untrack } from "solid-js";
 
 import { getElementDirection } from "../i18n/get-element-direction.ts";
-import { useLocale } from "../i18n/index.tsx";
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import {
 	type ElementOf,
 	Polymorphic,

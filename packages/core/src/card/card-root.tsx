@@ -7,7 +7,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic";
-import { createRegisterId } from "../primitives";
+import { createRegisterId } from "../primitives/create-register-id/index.ts";
 import { CardContext, type CardContextValue } from "./card-context";
 
 export interface CardRootOptions {

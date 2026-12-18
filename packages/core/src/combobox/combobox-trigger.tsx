@@ -11,7 +11,11 @@ import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, merge, omit, type Ref, untrack } from "solid-js";
 
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootCommonProps,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import { useFormControlContext } from "../form-control/index.ts";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import {
@@ -22,7 +26,7 @@ import {
 export interface ComboboxTriggerOptions {}
 
 export interface ComboboxTriggerCommonProps<T extends HTMLElement = HTMLElement>
-	extends Button.ButtonRootCommonProps<T> {
+	extends ButtonRootCommonProps<T> {
 	id: string;
 	ref: Ref<T>;
 	onPointerDown: JSX.EventHandlerUnion<T, PointerEvent>;
@@ -33,7 +37,7 @@ export interface ComboboxTriggerCommonProps<T extends HTMLElement = HTMLElement>
 export interface ComboboxTriggerRenderProps
 	extends ComboboxTriggerCommonProps,
 		ComboboxDataSet,
-		Button.ButtonRootRenderProps {
+		ButtonRootRenderProps {
 	"aria-label": string | undefined;
 	"aria-haspopup": "listbox";
 	"aria-expanded": "true" | "false";
@@ -113,10 +117,8 @@ export function ComboboxTrigger<T extends ValidComponent = "button">(
 	};
 
 	return (
-		<Button.Root<
-			Component<
-				Omit<ComboboxTriggerRenderProps, keyof Button.ButtonRootRenderProps>
-			>
+		<ButtonRoot<
+			Component<Omit<ComboboxTriggerRenderProps, keyof ButtonRootRenderProps>>
 		>
 			ref={[context.setTriggerRef, untrack(() => mergedProps.ref)]}
 			disabled={isDisabled()}

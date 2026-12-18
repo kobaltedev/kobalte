@@ -2,7 +2,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { ListCollection } from "../list/list-collection.ts";
-import type { CollectionNode } from "../primitives/index.ts";
+import type { CollectionNode } from "../primitives/create-collection/index.ts";
 import { SelectionManager } from "./selection-manager.ts";
 import {
 	type MultipleSelectionState,
