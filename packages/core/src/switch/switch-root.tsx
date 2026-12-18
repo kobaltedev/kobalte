@@ -7,6 +7,7 @@
  */
 
 import { callHandler, type ValidationState } from "@kobalte/utils";
+import { createToggleState } from "@solid-primitives/controlled-signal";
 import { createFormResetListener } from "@solid-primitives/form";
 import { access } from "@solid-primitives/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
@@ -32,7 +33,6 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
-import { createToggleState } from "../primitives/create-toggle-state/index.ts";
 import {
 	SwitchContext,
 	type SwitchContextValue,
