@@ -22,6 +22,7 @@ import {
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
 import { useComboboxContext } from "./combobox-context.tsx";
+import { useOptionalComboboxControlContext } from "./combobox-control-context.tsx";
 
 export interface ComboboxInputOptions {}
 
@@ -78,6 +79,7 @@ export function ComboboxInput<T extends ValidComponent = "input">(
 
 	const formControlContext = useFormControlContext();
 	const context = useComboboxContext();
+	const controlContext = useOptionalComboboxControlContext();
 
 	const mergedProps = merge(
 		{
@@ -220,6 +222,18 @@ export function ComboboxInput<T extends ValidComponent = "input">(
 				}
 				break;
 			case "ArrowLeft":
+				selectionManager().setFocusedKey(undefined);
+
+				// With `Combobox.ControlItem` chips, ArrowLeft at the very start of
+				// the input moves into the chips, as in `TagsInput.Input`.
+				if (
+					e.currentTarget.selectionStart === 0 &&
+					e.currentTarget.selectionEnd === 0 &&
+					controlContext?.focusLastItem()
+				) {
+					e.preventDefault();
+				}
+				break;
 			case "ArrowRight":
 				selectionManager().setFocusedKey(undefined);
 				break;
