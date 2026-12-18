@@ -31,6 +31,11 @@ export type ChipDeleteProps<
  * assistive technology to avoid a nested control (it would also end up in the
  * chip's accessible name). The chip triggers it on
  * <kbd>Delete</kbd>/<kbd>Backspace</kbd> and announces that shortcut instead.
+ *
+ * Note: touch screen reader users without a hardware keyboard cannot reach a
+ * `Chip.Delete` inside an interactive chip. When touch screen reader deletion
+ * is required, use a static chip (where `Chip.Delete` is exposed as a regular
+ * button) or place a delete control outside the interactive chip.
  */
 export function ChipDelete<T extends ValidComponent = "button">(
 	props: PolymorphicProps<T, ChipDeleteProps<T>>,

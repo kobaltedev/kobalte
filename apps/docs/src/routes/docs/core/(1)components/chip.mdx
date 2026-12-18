@@ -191,6 +191,10 @@ In a static chip, `Chip.Delete` is a regular button in the tab order.
 
 In a clickable or checkable chip, a focusable button inside another control would be a nested interactive element. Instead, `Chip.Delete` gets `tabindex="-1"` and `aria-hidden` (which also keeps it out of the chip's accessible name), the chip announces `aria-keyshortcuts="Delete Backspace"`, and pressing <kbd>Delete</kbd> or <kbd>Backspace</kbd> on the chip clicks the delete button. A disabled `Chip.Delete` is not triggered and the shortcut is not announced. Inside a `Chip.Group`, once the chip is removed, focus moves to the next chip (or the previous one when the last chip is removed). If the removal is cancelled, focus stays on the chip. The value of a removed chip is dropped from the group's value, and `onChange` is called with the new value.
 
+:::note
+Because `Chip.Delete` is `aria-hidden` with `tabindex="-1"` inside an interactive chip to avoid invalid nested controls, deletion relies on <kbd>Delete</kbd>/<kbd>Backspace</kbd> and is not reachable by touch screen reader users (e.g. VoiceOver on iOS or TalkBack on Android) without a hardware keyboard. If deletion must be accessible to touch screen reader users, use a static chip (where `Chip.Delete` is exposed as a regular button) or place a separate remove control outside the interactive chip.
+:::
+
 :::preview
 
 <GroupWithDeleteExample />
@@ -244,7 +248,7 @@ In a clickable or checkable chip, a focusable button inside another control woul
 
 | Prop           | Description                                                                                                                                                       |
 | :------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| value          | `string` <br/> The value of the chip. Required inside a `Chip.Group`. Submitted with the form when the chip is checked.                                           |
+| value          | `string` <br/> The value of the chip. Required inside a `Chip.Group` (and must be non-empty in a single selection group). Submitted with the form when the chip is checked. |
 | name           | `string` <br/> The name of a standalone checkable chip, used when submitting an HTML form. Inside a `Chip.Group`, the group's `name` is used.                      |
 | checked        | `boolean` <br/> The controlled checked state of a standalone chip. Makes the chip a `checkbox`.                                                                   |
 | defaultChecked | `boolean` <br/> The default checked state of a standalone chip when initially rendered. Makes the chip a `checkbox`.                                              |
@@ -253,7 +257,9 @@ In a clickable or checkable chip, a focusable button inside another control woul
 | onClick        | `JSX.EventHandlerUnion<T, MouseEvent>` <br/> Event handler called when the chip is clicked. On a chip that is not checkable, makes it a keyboard-operable button. |
 | translations   | [`ChipIntlTranslations`](https://github.com/kobaltedev/kobalte/blob/main/packages/core/src/chip/chip.intl.ts) <br/> Localization strings.                         |
 
-Inside a `Chip.Group`, `checked`, `defaultChecked` and `onChange` are ignored: the group owns the checked state.
+`Chip` picks its kind (`Badge`, `Button`, `Checkbox`, or `RadioGroup.Item`) once at creation. Switching a standalone chip between static, clickable, and checkable after mount (for example, starting with `checked={undefined}` and later setting `checked={true}`) is not supported and logs a warning in development — pass the kind-determining prop on the initial render or mount a new `Chip`.
+
+Inside a `Chip.Group`, `checked`, `defaultChecked` and `onChange` are ignored: the group owns the checked state. Every `Chip` in a group must have a `value` (and a non-empty `value` in a single selection group); omitting it logs a warning in development.
 
 | Data attribute | Description                                                 |
 | :------------- | :---------------------------------------------------------- |
@@ -265,7 +271,7 @@ Inside a `Chip.Group`, `checked`, `defaultChecked` and `onChange` are ignored: t
 
 | Prop         | Description                                                                                                                                        |
 | :----------- | :------------------------------------------------------------------------------------------------------------------------------------------------- |
-| multiple     | `boolean` <br/> Whether more than one chip can be checked. Defaults to `false`.                                                                    |
+| multiple     | `boolean` <br/> Whether more than one chip can be checked. Defaults to `false`. Fixed at creation; changing it after mount logs a warning in development.          |
 | value        | `string \| null` (single) or `string[]` (multiple) <br/> The controlled value of the group.                                                        |
 | defaultValue | `string` (single) or `string[]` (multiple) <br/> The value of the group when initially rendered. Useful when you do not need to control the value. |
 | onChange     | `(value: string \| null) => void` (single) or `(value: string[]) => void` (multiple) <br/> Event handler called when the value changes.            |
@@ -309,6 +315,8 @@ Style the focus ring of a checkable chip with `:has(:focus-visible)`, since focu
 | In a multiple `Chip.Group` | native `checkbox`     | `checked`      |
 
 A single selection `Chip.Group` is a `radiogroup`; a multiple selection `Chip.Group` is a `group`.
+
+In a static chip, `Chip.Delete` is a regular button in the tab order and accessibility tree. In an interactive chip, `Chip.Delete` is `aria-hidden="true"` with `tabindex="-1"` so it does not create a nested interactive control or enter the chip's accessible name; keyboard users delete via <kbd>Delete</kbd>/<kbd>Backspace</kbd>, while touch screen reader users without a hardware keyboard cannot trigger it (prefer a static chip or an external delete button when touch screen reader deletion is needed).
 
 ### Keyboard Interactions
 

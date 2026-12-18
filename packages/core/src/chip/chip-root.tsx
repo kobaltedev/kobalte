@@ -1,8 +1,9 @@
 import { callHandler } from "@kobalte/utils";
-import type { JSX, ValidComponent } from "@solidjs/web";
+import { isDev, type JSX, type ValidComponent } from "@solidjs/web";
 import {
 	type Accessor,
 	type Component,
+	createEffect,
 	createSignal,
 	flush,
 	merge,
@@ -117,9 +118,7 @@ export function ChipRoot<T extends ValidComponent = "span">(
 		props as ChipRootProps,
 	);
 
-	// The kind is fixed at creation: changing it would swap the underlying
-	// component and its semantics.
-	const kind: ChipKind = untrack(() => {
+	const resolveKind = (): ChipKind => {
 		if (group) {
 			return group.isMultiple() ? "checkbox" : "radio";
 		}
@@ -131,7 +130,46 @@ export function ChipRoot<T extends ValidComponent = "span">(
 			return "checkbox";
 		}
 		return mergedProps.onClick !== undefined ? "button" : "static";
-	});
+	};
+
+	// The kind is fixed at creation: changing it would swap the underlying
+	// component and its semantics.
+	const kind: ChipKind = untrack(resolveKind);
+
+	if (isDev) {
+		if (group) {
+			let warnedValue = false;
+			createEffect(
+				() => mergedProps.value,
+				(value) => {
+					if (warnedValue) return;
+					if (value === undefined) {
+						warnedValue = true;
+						console.warn(
+							"[kobalte]: A `Chip` inside a `Chip.Group` must have a `value`.",
+						);
+					} else if (!group.isMultiple() && value === "") {
+						warnedValue = true;
+						console.warn(
+							"[kobalte]: A `Chip` inside a single selection `Chip.Group` must have a non-empty `value`.",
+						);
+					}
+				},
+			);
+		} else {
+			let warnedKindChange = false;
+			createEffect(
+				() => resolveKind(),
+				(nextKind) => {
+					if (nextKind === kind || warnedKindChange) return;
+					warnedKindChange = true;
+					console.warn(
+						`[kobalte]: A \`Chip\` chooses its kind once at creation (currently "${kind}") and cannot switch to "${nextKind}" afterwards. Pass \`checked\`, \`defaultChecked\`, \`onChange\`, or \`onClick\` on the initial render, or mount a new \`Chip\`.`,
+					);
+				},
+			);
+		}
+	}
 
 	const isInteractive = kind !== "static";
 
@@ -181,13 +219,15 @@ export function ChipRoot<T extends ValidComponent = "span">(
 	// Delete/Backspace on an interactive chip triggers its `Chip.Delete`.
 	// Inside a group, focus then moves to the next chip, or the previous one
 	// when the last chip was removed.
-	const onDeleteKey = (e: KeyboardEvent) => {
+	const onDeleteKey = (
+		e: KeyboardEvent,
+		target: HTMLElement = e.currentTarget as HTMLElement,
+	) => {
 		if (!DELETE_KEYS.has(e.key) || !canDelete()) {
 			return false;
 		}
 		e.preventDefault();
 
-		const target = e.currentTarget as HTMLElement;
 		const chips = group ? focusableChips(group.ref()) : [];
 		const index = chips.indexOf(target);
 
@@ -223,16 +263,27 @@ export function ChipRoot<T extends ValidComponent = "span">(
 	);
 
 	if (kind === "radio" || kind === "checkbox") {
+		let inputEl: HTMLInputElement | undefined;
+
+		const onKeyDown: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent> = (
+			e,
+		) => {
+			callHandler(e, mergedProps.onKeyDown);
+			if (!e.defaultPrevented && e.target === inputEl) {
+				onDeleteKey(e, inputEl);
+			}
+		};
+
 		// The whole chip is a `<label>` around a visually hidden native input,
 		// so a click anywhere on it toggles it and the input gets the chip's
 		// text as its accessible name.
 		const input = (Input: Component<any>) => (
 			<Input
+				ref={(el: HTMLInputElement) => {
+					inputEl = el;
+				}}
 				data-kb-chip-input=""
 				aria-keyshortcuts={keyShortcuts()}
-				onKeyDown={(e: KeyboardEvent) => {
-					onDeleteKey(e);
-				}}
 			/>
 		);
 
@@ -245,6 +296,8 @@ export function ChipRoot<T extends ValidComponent = "span">(
 					disabled={mergedProps.disabled}
 					data-clickable=""
 					onClick={mergedProps.onClick}
+					onKeyDown={onKeyDown}
+					onKeyUp={mergedProps.onKeyUp}
 					{...NO_ROLE}
 					{...others}
 				>
@@ -259,13 +312,15 @@ export function ChipRoot<T extends ValidComponent = "span">(
 				as="label"
 				ref={[setRef, untrack(() => mergedProps.ref)]}
 				value={mergedProps.value}
-				checked={mergedProps.checked}
-				defaultChecked={mergedProps.defaultChecked}
-				onChange={mergedProps.onChange}
-				name={mergedProps.name}
+				checked={group ? undefined : mergedProps.checked}
+				defaultChecked={group ? undefined : mergedProps.defaultChecked}
+				onChange={group ? undefined : mergedProps.onChange}
+				name={group ? undefined : mergedProps.name}
 				disabled={mergedProps.disabled}
 				data-clickable=""
 				onClick={mergedProps.onClick}
+				onKeyDown={onKeyDown}
+				onKeyUp={mergedProps.onKeyUp}
 				{...NO_ROLE}
 				{...others}
 			>
@@ -288,7 +343,11 @@ export function ChipRoot<T extends ValidComponent = "span">(
 			e,
 		) => {
 			callHandler(e, mergedProps.onKeyDown);
-			if (e.target !== e.currentTarget || onDeleteKey(e)) {
+			if (
+				e.defaultPrevented ||
+				e.target !== e.currentTarget ||
+				onDeleteKey(e)
+			) {
 				return;
 			}
 			if (e.key === "Enter") {
@@ -302,7 +361,11 @@ export function ChipRoot<T extends ValidComponent = "span">(
 
 		const onKeyUp: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent> = (e) => {
 			callHandler(e, mergedProps.onKeyUp);
-			if (e.target === e.currentTarget && e.key === " ") {
+			if (
+				!e.defaultPrevented &&
+				e.target === e.currentTarget &&
+				e.key === " "
+			) {
 				e.currentTarget.click();
 			}
 		};

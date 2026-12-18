@@ -428,4 +428,268 @@ describe("Chip", () => {
 			expect(onChange).not.toHaveBeenCalled();
 		});
 	});
+
+	describe("keyboard event forwarding", () => {
+		it("forwards onKeyDown and onKeyUp on a standalone checkable chip without breaking Delete/Backspace", () => {
+			const onKeyDown = vi.fn();
+			const onKeyUp = vi.fn();
+			const onDelete = vi.fn();
+			const { getByRole } = render(() => (
+				<Chip.Root defaultChecked onKeyDown={onKeyDown} onKeyUp={onKeyUp}>
+					Open
+					<Chip.Delete onClick={onDelete} />
+				</Chip.Root>
+			));
+			flush();
+
+			const input = getByRole("checkbox", { name: "Open" });
+			fireEvent.keyDown(input, { key: "a" });
+			fireEvent.keyUp(input, { key: "a" });
+			expect(onKeyDown).toHaveBeenCalledTimes(1);
+			expect(onKeyUp).toHaveBeenCalledTimes(1);
+
+			fireEvent.keyDown(input, { key: "Delete" });
+			fireEvent.keyDown(input, { key: "Backspace" });
+			expect(onKeyDown).toHaveBeenCalledTimes(3);
+			expect(onDelete).toHaveBeenCalledTimes(2);
+		});
+
+		it("forwards onKeyDown and onKeyUp on radio chips in a single Chip.Group without breaking Delete/Backspace", () => {
+			const onKeyDown = vi.fn();
+			const onKeyUp = vi.fn();
+			const [tags, setTags] = createSignal(["react", "solid"]);
+			const { getByRole, queryByRole } = render(() => (
+				<Chip.Group aria-label="Framework" defaultValue="react">
+					<For each={tags()}>
+						{(tag) => (
+							<Chip.Root value={tag} onKeyDown={onKeyDown} onKeyUp={onKeyUp}>
+								{tag}
+								<Chip.Delete
+									onClick={() =>
+										setTags((prev) => prev.filter((t) => t !== tag))
+									}
+								/>
+							</Chip.Root>
+						)}
+					</For>
+				</Chip.Group>
+			));
+			flush();
+
+			const radio = getByRole("radio", { name: "react" });
+			radio.focus();
+			fireEvent.keyDown(radio, { key: "a" });
+			fireEvent.keyUp(radio, { key: "a" });
+			expect(onKeyDown).toHaveBeenCalledTimes(1);
+			expect(onKeyUp).toHaveBeenCalledTimes(1);
+
+			fireEvent.keyDown(radio, { key: "Delete" });
+			flush();
+			expect(onKeyDown).toHaveBeenCalledTimes(2);
+			expect(queryByRole("radio", { name: "react" })).toBeNull();
+			expect(document.activeElement).toBe(
+				getByRole("radio", { name: "solid" }),
+			);
+		});
+
+		it("forwards onKeyDown and onKeyUp on checkbox chips in a multiple Chip.Group", () => {
+			const onKeyDown = vi.fn();
+			const onKeyUp = vi.fn();
+			const { getByRole } = render(() => (
+				<Chip.Group multiple aria-label="Labels">
+					<Chip.Root value="bug" onKeyDown={onKeyDown} onKeyUp={onKeyUp}>
+						bug
+					</Chip.Root>
+				</Chip.Group>
+			));
+			flush();
+
+			const checkbox = getByRole("checkbox", { name: "bug" });
+			fireEvent.keyDown(checkbox, { key: "x" });
+			fireEvent.keyUp(checkbox, { key: "x" });
+			expect(onKeyDown).toHaveBeenCalledTimes(1);
+			expect(onKeyUp).toHaveBeenCalledTimes(1);
+		});
+
+		it("skips Delete removal when the consumer prevents default in onKeyDown", () => {
+			const onDelete = vi.fn();
+			const { getByRole } = render(() => (
+				<Chip.Root
+					defaultChecked
+					onKeyDown={(e) => {
+						if (e.key === "Delete") {
+							e.preventDefault();
+						}
+					}}
+				>
+					Open
+					<Chip.Delete onClick={onDelete} />
+				</Chip.Root>
+			));
+			flush();
+
+			fireEvent.keyDown(getByRole("checkbox", { name: "Open" }), {
+				key: "Delete",
+			});
+			expect(onDelete).not.toHaveBeenCalled();
+		});
+	});
+
+	describe("dev warnings", () => {
+		const warnings = (warn: { mock: { calls: unknown[][] } }, text: string) =>
+			warn.mock.calls.map((c) => c.join(" ")).filter((m) => m.includes(text));
+
+		afterEach(() => {
+			vi.restoreAllMocks();
+		});
+
+		it("warns when a Chip inside a single Chip.Group is missing a value", () => {
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+			render(() => (
+				<Chip.Group aria-label="Framework">
+					<Chip.Root>React</Chip.Root>
+				</Chip.Group>
+			));
+			flush();
+
+			expect(
+				warnings(warn, "A `Chip` inside a `Chip.Group` must have a `value`."),
+			).toHaveLength(1);
+		});
+
+		it("warns when a Chip inside a single Chip.Group has an empty value", () => {
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+			render(() => (
+				<Chip.Group aria-label="Framework">
+					<Chip.Root value="">React</Chip.Root>
+				</Chip.Group>
+			));
+			flush();
+
+			expect(
+				warnings(
+					warn,
+					"A `Chip` inside a single selection `Chip.Group` must have a non-empty `value`.",
+				),
+			).toHaveLength(1);
+		});
+
+		it("warns when a Chip inside a multiple Chip.Group is missing a value", () => {
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+			render(() => (
+				<Chip.Group multiple aria-label="Labels">
+					<Chip.Root>bug</Chip.Root>
+				</Chip.Group>
+			));
+			flush();
+
+			expect(
+				warnings(warn, "A `Chip` inside a `Chip.Group` must have a `value`."),
+			).toHaveLength(1);
+		});
+
+		it("does not warn when every Chip inside a Chip.Group has a value", () => {
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+			render(() => (
+				<Chip.Group aria-label="Framework" defaultValue="solid">
+					<Chip.Root value="react">React</Chip.Root>
+					<Chip.Root value="solid">Solid</Chip.Root>
+				</Chip.Group>
+			));
+			flush();
+
+			expect(warnings(warn, "[kobalte]:")).toHaveLength(0);
+		});
+
+		it("warns once when a Chip transitions from static to checkable after creation", () => {
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+			const [checked, setChecked] = createSignal<boolean | undefined>(
+				undefined,
+			);
+			render(() => <Chip.Root checked={checked()}>Open</Chip.Root>);
+			flush();
+			expect(warnings(warn, "chooses its kind once at creation")).toHaveLength(
+				0,
+			);
+
+			setChecked(true);
+			flush();
+			expect(warnings(warn, "chooses its kind once at creation")).toHaveLength(
+				1,
+			);
+
+			// Toggling further does not repeat the warning.
+			setChecked(false);
+			flush();
+			setChecked(undefined);
+			flush();
+			setChecked(true);
+			flush();
+			expect(warnings(warn, "chooses its kind once at creation")).toHaveLength(
+				1,
+			);
+		});
+
+		it("warns once when a Chip transitions from static to clickable after creation", () => {
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+			const [onClick, setOnClick] = createSignal<(() => void) | undefined>(
+				undefined,
+			);
+			render(() => <Chip.Root onClick={onClick()}>Action</Chip.Root>);
+			flush();
+			expect(warnings(warn, "chooses its kind once at creation")).toHaveLength(
+				0,
+			);
+
+			setOnClick(() => () => {});
+			flush();
+			expect(warnings(warn, "chooses its kind once at creation")).toHaveLength(
+				1,
+			);
+		});
+
+		it("does not warn when a checkable Chip toggles between false and true", () => {
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+			const [checked, setChecked] = createSignal(false);
+			render(() => (
+				<Chip.Root checked={checked()} onChange={setChecked}>
+					Open
+				</Chip.Root>
+			));
+			flush();
+			setChecked(true);
+			flush();
+
+			expect(warnings(warn, "[kobalte]:")).toHaveLength(0);
+			expect(warnings(warn, "STRICT_READ")).toHaveLength(0);
+		});
+
+		it("warns once when Chip.Group changes multiple after creation", () => {
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+			const [multiple, setMultiple] = createSignal(false);
+			render(() => (
+				<Chip.Group multiple={multiple() as any} aria-label="Tags">
+					<Chip.Root value="a">A</Chip.Root>
+				</Chip.Group>
+			));
+			flush();
+			expect(
+				warnings(warn, "Changing `multiple` on `Chip.Group`"),
+			).toHaveLength(0);
+
+			setMultiple(true);
+			flush();
+			expect(
+				warnings(warn, "Changing `multiple` on `Chip.Group`"),
+			).toHaveLength(1);
+
+			setMultiple(false);
+			flush();
+			setMultiple(true);
+			flush();
+			expect(
+				warnings(warn, "Changing `multiple` on `Chip.Group`"),
+			).toHaveLength(1);
+		});
+	});
 });

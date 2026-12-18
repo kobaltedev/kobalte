@@ -1,7 +1,8 @@
 import type { Orientation } from "@kobalte/utils";
-import type { JSX, ValidComponent } from "@solidjs/web";
+import { isDev, type JSX, type ValidComponent } from "@solidjs/web";
 import {
 	type Component,
+	createEffect,
 	createSignal,
 	merge,
 	omit,
@@ -109,6 +110,20 @@ export function ChipGroup<T extends ValidComponent = "div">(
 	// Switching between radio and checkbox semantics after the first render
 	// isn't supported: the chips would have to be recreated.
 	const isMultiple = untrack(() => mergedProps.multiple === true);
+
+	if (isDev) {
+		let warnedMultiple = false;
+		createEffect(
+			() => (mergedProps.multiple === true) !== isMultiple,
+			(changed) => {
+				if (!changed || warnedMultiple) return;
+				warnedMultiple = true;
+				console.warn(
+					"[kobalte]: Changing `multiple` on `Chip.Group` after creation is not supported. Mount a new `Chip.Group` instead.",
+				);
+			},
+		);
+	}
 
 	const others = omit(
 		mergedProps,
