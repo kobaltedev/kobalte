@@ -33,7 +33,7 @@ import { Root, Button, Link, Separator } from "@kobalte/core/toolbar";
 
 - Follows the [WAI-ARIA Toolbar](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/) design pattern.
 - The whole toolbar is a single tab stop. It remembers the last focused item.
-- Arrow keys, <kbd>Home</kbd> and <kbd>End</kbd> move focus between items, following the orientation and the reading direction (RTL).
+- Arrow keys, <kbd>Home</kbd> and <kbd>End</kbd> move focus between items, following the orientation and the reading direction (from the nearest `dir` attribute, falling back to the locale direction).
 - Optional wrap-around with `loop`.
 - Disabled items stay focusable (with `aria-disabled`) so screen reader users can still discover them, but they can't be activated.
 - Separators are automatically oriented perpendicular to the toolbar.

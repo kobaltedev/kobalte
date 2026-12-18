@@ -35,8 +35,14 @@ export function ToolbarSeparator<T extends ValidComponent = "hr">(
 	const context = useToolbarContext();
 
 	const others = omit(
-		props as ToolbarSeparatorProps & { orientation?: Orientation },
+		props as ToolbarSeparatorProps & {
+			orientation?: Orientation;
+			"aria-orientation"?: Orientation;
+			"data-orientation"?: Orientation;
+		},
 		"orientation",
+		"aria-orientation",
+		"data-orientation",
 	);
 
 	return (
@@ -45,10 +51,10 @@ export function ToolbarSeparator<T extends ValidComponent = "hr">(
 				Omit<ToolbarSeparatorRenderProps, keyof SeparatorRootRenderProps>
 			>
 		>
+			{...others}
 			orientation={
 				context.orientation() === "horizontal" ? "vertical" : "horizontal"
 			}
-			{...others}
 		/>
 	);
 }

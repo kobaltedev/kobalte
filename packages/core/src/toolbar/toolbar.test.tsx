@@ -51,6 +51,7 @@ describe("Toolbar", () => {
 
 	afterEach(() => {
 		cleanup();
+		document.documentElement.removeAttribute("dir");
 		vi.restoreAllMocks();
 	});
 
@@ -197,7 +198,7 @@ describe("Toolbar", () => {
 		expect(document.activeElement).toBe(getByText("Bold"));
 	});
 
-	it("flips horizontal arrow keys in RTL", async () => {
+	it("flips horizontal arrow keys in RTL from locale", async () => {
 		const { getByTestId, getByText } = render(() => (
 			<I18nProvider locale="ar-AE">
 				<BasicToolbar />
@@ -213,6 +214,69 @@ describe("Toolbar", () => {
 
 		press(getByText("Italic"), "ArrowRight");
 		expect(document.activeElement).toBe(getByText("Bold"));
+	});
+
+	it("follows dir=rtl on an ancestor when the locale is LTR", async () => {
+		const { getByTestId, getByText } = render(() => (
+			<div dir="rtl">
+				<BasicToolbar />
+			</div>
+		));
+
+		getByTestId("before").focus();
+		await user.tab();
+		flush();
+
+		press(getByText("Bold"), "ArrowLeft");
+		expect(document.activeElement).toBe(getByText("Italic"));
+
+		press(getByText("Italic"), "ArrowRight");
+		expect(document.activeElement).toBe(getByText("Bold"));
+	});
+
+	it("follows dir=rtl on the document when the locale is LTR", async () => {
+		document.documentElement.setAttribute("dir", "rtl");
+
+		const { getByTestId, getByText } = render(() => <BasicToolbar />);
+
+		getByTestId("before").focus();
+		await user.tab();
+		flush();
+
+		press(getByText("Bold"), "ArrowLeft");
+		expect(document.activeElement).toBe(getByText("Italic"));
+	});
+
+	it("lets dir=ltr win over an RTL locale", async () => {
+		const { getByTestId, getByText } = render(() => (
+			<I18nProvider locale="ar-AE">
+				<div dir="ltr">
+					<BasicToolbar />
+				</div>
+			</I18nProvider>
+		));
+
+		getByTestId("before").focus();
+		await user.tab();
+		flush();
+
+		press(getByText("Bold"), "ArrowRight");
+		expect(document.activeElement).toBe(getByText("Italic"));
+	});
+
+	it("falls back to the locale direction for dir=auto", async () => {
+		const { getByTestId, getByText } = render(() => (
+			<div dir="auto">
+				<BasicToolbar />
+			</div>
+		));
+
+		getByTestId("before").focus();
+		await user.tab();
+		flush();
+
+		press(getByText("Bold"), "ArrowRight");
+		expect(document.activeElement).toBe(getByText("Italic"));
 	});
 
 	it("keeps disabled buttons focusable but does not fire click", async () => {
@@ -278,21 +342,135 @@ describe("Toolbar", () => {
 		expect(getByText("Italic")).toHaveAttribute("tabindex", "0");
 	});
 
-	it("disables every item when the root is disabled", async () => {
+	it("disables every item when the root is disabled without setting aria-disabled on the toolbar", async () => {
 		const onBold = vi.fn();
 		const { getByRole, getByText } = render(() => (
 			<BasicToolbar disabled onBold={onBold} />
 		));
 
-		expect(getByRole("toolbar")).toHaveAttribute("aria-disabled", "true");
+		const toolbar = getByRole("toolbar");
+		expect(toolbar).not.toHaveAttribute("aria-disabled");
+		expect(toolbar).toHaveAttribute("data-disabled", "");
 		expect(getByText("Bold")).toHaveAttribute("aria-disabled", "true");
+		expect(getByText("Bold")).toHaveAttribute("data-disabled", "");
 		expect(getByText("Help")).toHaveAttribute("aria-disabled", "true");
+		expect(getByText("Help")).toHaveAttribute("data-disabled", "");
 		expect(getByText("Help")).not.toHaveAttribute("href");
 
 		await user.click(getByText("Bold"));
 		flush();
 
 		expect(onBold).not.toHaveBeenCalled();
+	});
+
+	it("does not allow consumer props to clobber managed ARIA or data attributes", () => {
+		const { getByRole, getByText, getByTestId } = render(() => (
+			<Toolbar.Root
+				aria-label="Formatting"
+				disabled
+				{...({
+					role: "group",
+					"aria-orientation": "vertical",
+					"data-orientation": "vertical",
+					"data-disabled": "custom",
+				} as Record<string, unknown>)}
+			>
+				<Toolbar.Button
+					disabled
+					{...({
+						"aria-disabled": "false",
+						"data-disabled": "custom",
+						"data-orientation": "vertical",
+						tabindex: 5,
+					} as Record<string, unknown>)}
+				>
+					Bold
+				</Toolbar.Button>
+				<Toolbar.Separator
+					data-testid="separator"
+					{...({
+						orientation: "horizontal",
+						"aria-orientation": "horizontal",
+						"data-orientation": "horizontal",
+					} as Record<string, unknown>)}
+				/>
+				<Toolbar.Link
+					disabled
+					href="#help"
+					{...({
+						"aria-disabled": "false",
+						"data-disabled": "custom",
+						"data-orientation": "vertical",
+						tabindex: 5,
+					} as Record<string, unknown>)}
+				>
+					Help
+				</Toolbar.Link>
+			</Toolbar.Root>
+		));
+
+		const toolbar = getByRole("toolbar");
+		expect(toolbar).toHaveAttribute("aria-orientation", "horizontal");
+		expect(toolbar).toHaveAttribute("data-orientation", "horizontal");
+		expect(toolbar).toHaveAttribute("data-disabled", "");
+		expect(toolbar).not.toHaveAttribute("aria-disabled");
+
+		const bold = getByText("Bold");
+		expect(bold).toHaveAttribute("aria-disabled", "true");
+		expect(bold).toHaveAttribute("data-disabled", "");
+		expect(bold).toHaveAttribute("data-orientation", "horizontal");
+		expect(bold).not.toHaveAttribute("tabindex", "5");
+
+		const separator = getByTestId("separator");
+		expect(separator).toHaveAttribute("aria-orientation", "vertical");
+		expect(separator).toHaveAttribute("data-orientation", "vertical");
+
+		const help = getByText("Help");
+		expect(help).toHaveAttribute("aria-disabled", "true");
+		expect(help).toHaveAttribute("data-disabled", "");
+		expect(help).toHaveAttribute("data-orientation", "horizontal");
+		expect(help).not.toHaveAttribute("tabindex", "5");
+		expect(help).not.toHaveAttribute("href");
+	});
+
+	it("supports polymorphic `as` on root and items", () => {
+		const { getByRole, getByText } = render(() => (
+			<Toolbar.Root as="section" aria-label="Formatting">
+				<Toolbar.Button as="span">Bold</Toolbar.Button>
+				<Toolbar.Link as="span" href="#help">
+					Help
+				</Toolbar.Link>
+			</Toolbar.Root>
+		));
+
+		expect(getByRole("toolbar").tagName).toBe("SECTION");
+		expect(getByText("Bold").tagName).toBe("SPAN");
+		expect(getByText("Bold")).toHaveAttribute("role", "button");
+		expect(getByText("Help").tagName).toBe("SPAN");
+		expect(getByText("Help")).toHaveAttribute("role", "link");
+	});
+
+	it("does not log STRICT_READ_UNTRACKED for function prop spreads", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const extra = () => ({ "data-extra": "" });
+
+		const { container } = render(() => (
+			<Toolbar.Root aria-label="Formatting" {...extra}>
+				<Toolbar.Button {...extra}>Bold</Toolbar.Button>
+				<Toolbar.Separator {...extra} />
+				<Toolbar.Link href="#help" {...extra}>
+					Help
+				</Toolbar.Link>
+			</Toolbar.Root>
+		));
+		flush();
+
+		const strict = warn.mock.calls
+			.map((c) => String(c[0]).split("\n")[0])
+			.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+		expect(strict).toEqual([]);
+		expect(container.querySelectorAll("[data-extra]")).toHaveLength(4);
 	});
 
 	it("renders the separator perpendicular to the toolbar", () => {

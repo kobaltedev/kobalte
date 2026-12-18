@@ -19,4 +19,19 @@ describe("Toolbar (SSR)", () => {
 		expect(html).toContain('data-orientation="vertical"');
 		expect(html).toContain('href="#help"');
 	});
+
+	it("renders a disabled toolbar with data-disabled on the root and aria-disabled on items", () => {
+		const html = renderToString(() => (
+			<Toolbar.Root aria-label="Formatting" disabled>
+				<Toolbar.Button>Bold</Toolbar.Button>
+				<Toolbar.Link href="#help">Help</Toolbar.Link>
+			</Toolbar.Root>
+		));
+
+		const toolbarTag = html.match(/<div[^>]*role="toolbar"[^>]*>/)?.[0] ?? "";
+		expect(toolbarTag).toContain("data-disabled");
+		expect(toolbarTag).not.toContain("aria-disabled");
+		expect(html).toContain('aria-disabled="true"');
+		expect(html).not.toContain('href="#help"');
+	});
 });

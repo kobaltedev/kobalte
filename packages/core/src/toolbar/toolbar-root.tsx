@@ -21,6 +21,7 @@ import {
 	untrack,
 } from "solid-js";
 
+import { getElementDirection } from "../i18n/get-element-direction.ts";
 import { useLocale } from "../i18n/index.tsx";
 import {
 	type ElementOf,
@@ -62,7 +63,6 @@ export interface ToolbarRootRenderProps extends ToolbarRootCommonProps {
 	role: "toolbar";
 	tabindex: number | undefined;
 	"aria-orientation": Orientation;
-	"aria-disabled": "true" | undefined;
 	"data-orientation": Orientation;
 	"data-disabled": "" | undefined;
 }
@@ -110,7 +110,11 @@ export function ToolbarRoot<T extends ValidComponent = "div">(
 
 	const { DomCollectionProvider, listState } = createRovingCollection();
 
-	const { direction } = useLocale();
+	const { direction: localeDirection } = useLocale();
+
+	// Arrow keys follow the visual layout, so a `dir` attribute on the toolbar
+	// or an ancestor wins over the locale's direction.
+	const direction = () => getElementDirection(ref(), localeDirection());
 
 	const delegate = new ToolbarKeyboardDelegate(
 		() => listState().collection(),
@@ -151,11 +155,11 @@ export function ToolbarRoot<T extends ValidComponent = "div">(
 			<ToolbarContext value={context}>
 				<Polymorphic<ToolbarRootRenderProps>
 					as="div"
+					{...(others as { id: string })}
 					role="toolbar"
 					ref={[setRef, untrack(() => mergedProps.ref)]}
 					tabindex={selectableList.tabIndex()}
 					aria-orientation={orientation()}
-					aria-disabled={isDisabled() ? "true" : undefined}
 					data-orientation={orientation()}
 					data-disabled={isDisabled() ? "" : undefined}
 					onKeyDown={composeEventHandlers([mergedProps.onKeyDown, onKeyDown])}
@@ -171,7 +175,6 @@ export function ToolbarRoot<T extends ValidComponent = "div">(
 						mergedProps.onFocusOut,
 						selectableList.onFocusOut,
 					])}
-					{...(others as { id: string })}
 				/>
 			</ToolbarContext>
 		</DomCollectionProvider>

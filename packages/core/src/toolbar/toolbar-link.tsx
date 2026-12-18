@@ -71,18 +71,23 @@ export function ToolbarLink<T extends ValidComponent = "a">(
 			Component<
 				Omit<
 					ToolbarLinkRenderProps,
-					Exclude<keyof LinkRootRenderProps, "tabindex">
+					Exclude<
+						keyof LinkRootRenderProps,
+						"tabindex" | "aria-disabled" | "data-disabled"
+					>
 				>
 			>
 		>
+			{...others}
 			ref={[setRef, untrack(() => mergedProps.ref)]}
 			disabled={isDisabled()}
 			tabindex={rovingItem.tabIndex()}
+			aria-disabled={isDisabled() ? "true" : undefined}
+			data-disabled={isDisabled() ? "" : undefined}
 			data-orientation={context.orientation()}
 			data-key={rovingItem.dataKey()}
 			onClick={onClick}
 			onFocus={composeEventHandlers([mergedProps.onFocus, rovingItem.onFocus])}
-			{...others}
 		/>
 	);
 }

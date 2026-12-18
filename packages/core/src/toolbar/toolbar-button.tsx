@@ -78,10 +78,14 @@ export function ToolbarButton<T extends ValidComponent = "button">(
 			Component<
 				Omit<
 					ToolbarButtonRenderProps,
-					Exclude<keyof ButtonRootRenderProps, "tabindex">
+					Exclude<
+						keyof ButtonRootRenderProps,
+						"tabindex" | "aria-disabled" | "data-disabled"
+					>
 				>
 			>
 		>
+			{...others}
 			ref={[setRef, untrack(() => mergedProps.ref)]}
 			tabindex={rovingItem.tabIndex()}
 			aria-disabled={isDisabled() ? "true" : undefined}
@@ -90,7 +94,6 @@ export function ToolbarButton<T extends ValidComponent = "button">(
 			data-key={rovingItem.dataKey()}
 			onClick={onClick}
 			onFocus={composeEventHandlers([mergedProps.onFocus, rovingItem.onFocus])}
-			{...others}
 		/>
 	);
 }
