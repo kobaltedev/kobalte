@@ -535,7 +535,7 @@ export function DateFieldSegment<T extends ValidComponent = "div">(
 				validationState={formControlContext.validationState()}
 				required={formControlContext.isRequired()}
 				disabled={formControlContext.isDisabled()}
-				readonly={
+				readOnly={
 					formControlContext.isReadOnly() || !mergedProps.segment.isEditable
 				}
 				contenteditable={isEditable()}

@@ -1,8 +1,10 @@
+import { captureReactivityDiagnostics } from "@kobalte/tests";
 import type { RangeValue } from "@kobalte/utils";
 import { fireEvent, render } from "@solidjs/testing-library";
 import { createSignal, flush } from "solid-js";
 import { afterEach, vi } from "vitest";
 import * as Calendar from "../calendar/index.tsx";
+import { InheritedFormStateContext } from "../form-control/inherited-form-state-context.ts";
 import { I18nProvider } from "../i18n/index.tsx";
 import * as DateRangeField from "./index.tsx";
 
@@ -293,6 +295,44 @@ describe("DateRangeField", () => {
 			expect(document.activeElement).toBe(end[0]);
 
 			pressKey(end[0]!, "ArrowRight");
+			expect(document.activeElement).toBe(lastStart);
+		});
+
+		it('follows dir="rtl" even under an LTR locale', () => {
+			const { container } = render(() => (
+				<div dir="rtl">
+					<DateRangeFieldExample />
+				</div>
+			));
+
+			const { start, end } = getSides(container);
+			const lastStart = start[start.length - 1]!;
+
+			lastStart.focus();
+			pressKey(lastStart, "ArrowLeft");
+			expect(document.activeElement).toBe(end[0]);
+
+			pressKey(end[0]!, "ArrowRight");
+			expect(document.activeElement).toBe(lastStart);
+		});
+
+		it('follows dir="ltr" over an RTL locale', () => {
+			const { container } = render(() => (
+				<I18nProvider locale="he">
+					<div dir="ltr">
+						<DateRangeFieldExample />
+					</div>
+				</I18nProvider>
+			));
+
+			const { start, end } = getSides(container);
+			const lastStart = start[start.length - 1]!;
+
+			lastStart.focus();
+			pressKey(lastStart, "ArrowRight");
+			expect(document.activeElement).toBe(end[0]);
+
+			pressKey(end[0]!, "ArrowLeft");
 			expect(document.activeElement).toBe(lastStart);
 		});
 	});
@@ -653,7 +693,6 @@ describe("DateRangeField", () => {
 
 			container.querySelector("form")!.reset();
 			flush();
-			flush();
 
 			expect(start.map((s) => s.textContent)).toEqual(["1", "1", "2025"]);
 			expect(end.map((s) => s.textContent)).toEqual(["1", "5", "2025"]);
@@ -755,6 +794,194 @@ describe("DateRangeField", () => {
 
 			const { start } = getSides(container);
 			expect(start.map((s) => s.textContent)).toEqual(["3", "1", "2025"]);
+		});
+
+		it("composes HiddenInputs startProps/endProps onChange with autofill", () => {
+			const onChange = vi.fn();
+			const onStartInputChange = vi.fn();
+
+			const { container } = render(() => (
+				<DateRangeField.Root
+					startName="from"
+					endName="to"
+					onChange={onChange}
+					defaultValue={range(new Date(2025, 0, 1), new Date(2025, 0, 5))}
+				>
+					<DateRangeField.Input type="start">
+						{(segment) => <DateRangeField.Segment segment={segment()} />}
+					</DateRangeField.Input>
+					<DateRangeField.Input type="end">
+						{(segment) => <DateRangeField.Segment segment={segment()} />}
+					</DateRangeField.Input>
+					<DateRangeField.HiddenInputs
+						startProps={{
+							"data-testid": "start-hidden",
+							onChange: onStartInputChange,
+						}}
+					/>
+				</DateRangeField.Root>
+			));
+
+			const from = container.querySelector<HTMLInputElement>(
+				'[data-testid="start-hidden"]',
+			)!;
+			fireEvent.change(from, { target: { value: "2025-03-01" } });
+			flush();
+
+			expect(onStartInputChange).toHaveBeenCalledTimes(1);
+			expect(onChange).toHaveBeenCalledWith({
+				start: new Date(2025, 2, 1),
+				end: new Date(2025, 0, 5),
+			});
+		});
+
+		it("propagates disabled and readOnly from InheritedFormStateContext", () => {
+			const onChange = vi.fn();
+			const [isDisabled, setDisabled] = createSignal(true);
+			const [isReadOnly, setReadOnly] = createSignal(false);
+
+			const { container } = render(() => (
+				<InheritedFormStateContext value={{ isDisabled, isReadOnly }}>
+					<DateRangeFieldExample
+						startName="from"
+						endName="to"
+						hiddenInputs
+						onChange={onChange}
+						defaultValue={range(new Date(2025, 0, 1), new Date(2025, 0, 5))}
+					/>
+				</InheritedFormStateContext>
+			));
+
+			const root = getAllGroups(container)[0]!;
+			const hiddenInputs = container.querySelectorAll("input");
+			const { start, end } = getSides(container);
+
+			expect(root).toHaveAttribute("aria-disabled", "true");
+			expect(root).toHaveAttribute("data-disabled");
+			expect(hiddenInputs[0]).toBeDisabled();
+			expect(hiddenInputs[1]).toBeDisabled();
+			for (const segment of [...start, ...end]) {
+				expect(segment).toHaveAttribute("aria-disabled", "true");
+				expect(segment).toHaveAttribute("data-disabled");
+			}
+
+			setDisabled(false);
+			setReadOnly(true);
+			flush();
+
+			expect(root).not.toHaveAttribute("aria-disabled");
+			expect(root).toHaveAttribute("aria-readonly", "true");
+			expect(root).toHaveAttribute("data-readonly");
+			expect(hiddenInputs[0]).toHaveAttribute("readonly");
+			expect(hiddenInputs[1]).toHaveAttribute("readonly");
+
+			start[0]!.focus();
+			pressKey(start[0]!, "ArrowUp");
+			expect(onChange).not.toHaveBeenCalled();
+		});
+	});
+
+	describe("accessibility and reactivity", () => {
+		it("references only existing ids in aria-describedby", () => {
+			const { container } = render(() => (
+				<DateRangeField.Root
+					defaultValue={range(new Date(2025, 0, 1), new Date(2025, 0, 5))}
+				>
+					<DateRangeField.Label>Trip dates</DateRangeField.Label>
+					<DateRangeField.Input type="start">
+						{(segment) => <DateRangeField.Segment segment={segment()} />}
+					</DateRangeField.Input>
+					<DateRangeField.Input type="end">
+						{(segment) => <DateRangeField.Segment segment={segment()} />}
+					</DateRangeField.Input>
+					<DateRangeField.Description>Pick a range</DateRangeField.Description>
+				</DateRangeField.Root>
+			));
+
+			const elements = [
+				...getAllGroups(container),
+				...getSides(container).start,
+				...getSides(container).end,
+			];
+
+			for (const el of elements) {
+				const describedBy = el.getAttribute("aria-describedby");
+				if (!describedBy) continue;
+				for (const id of describedBy.split(/\s+/).filter(Boolean)) {
+					expect(document.getElementById(id)).not.toBeNull();
+				}
+			}
+		});
+
+		it("updates value description and resets in a single flush without diagnostics", () => {
+			const diagnostics = captureReactivityDiagnostics();
+
+			try {
+				const [value, setValue] = createSignal<RangeValue<Date> | null>(null);
+
+				const { container } = render(() => (
+					<form>
+						<DateRangeFieldExample value={value()} onChange={setValue} />
+					</form>
+				));
+				flush();
+
+				const root = getAllGroups(container)[0]!;
+				expect(root.getAttribute("aria-describedby")).toBeNull();
+
+				setValue(range(new Date(2025, 0, 1), new Date(2025, 0, 5)));
+				flush();
+
+				const descId = root.getAttribute("aria-describedby");
+				expect(descId).toBeTruthy();
+				expect(document.getElementById(descId!)).toHaveTextContent(
+					"Selected Range:",
+				);
+
+				setValue(null);
+				flush();
+
+				expect(root.getAttribute("aria-describedby")).toBeNull();
+				expect(diagnostics.messages()).toEqual([]);
+			} finally {
+				diagnostics.stop();
+			}
+		});
+
+		it("does not log STRICT_READ_UNTRACKED for function spreads on parts", () => {
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+			const extra = () => ({ "data-extra": "" });
+
+			try {
+				const { container } = render(() => (
+					<DateRangeField.Root>
+						<DateRangeField.Label {...extra}>Trip dates</DateRangeField.Label>
+						<DateRangeField.Input type="start" {...extra}>
+							{(segment) => (
+								<DateRangeField.Segment segment={segment()} {...extra} />
+							)}
+						</DateRangeField.Input>
+						<DateRangeField.Separator {...extra} />
+						<DateRangeField.Input type="end" {...extra}>
+							{(segment) => (
+								<DateRangeField.Segment segment={segment()} {...extra} />
+							)}
+						</DateRangeField.Input>
+					</DateRangeField.Root>
+				));
+				flush();
+
+				const strict = warn.mock.calls
+					.map((c) => String(c[0]).split("\n")[0])
+					.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+				expect(strict).toEqual([]);
+				expect(
+					container.querySelectorAll("[data-extra]").length,
+				).toBeGreaterThan(4);
+			} finally {
+				warn.mockRestore();
+			}
 		});
 	});
 

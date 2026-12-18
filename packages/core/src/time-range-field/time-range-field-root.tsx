@@ -29,7 +29,6 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
-import { createRegisterId } from "../primitives/index.ts";
 import {
 	createTimeFieldContextValue,
 	createTimeFieldState,
@@ -224,15 +223,8 @@ export function TimeRangeFieldRoot<T extends ValidComponent = "div">(
 		}),
 	);
 
-	const [valueDescriptionId, setValueDescriptionId] = createSignal<string>();
-
-	const ariaDescribedBy = () =>
-		[
-			valueDescriptionId(),
-			formControlContext.getAriaDescribedBy(mergedProps["aria-describedby"]),
-		]
-			.filter(Boolean)
-			.join(" ") || undefined;
+	const generateId = (part: string) => `${untrack(id)}-${part}`;
+	const valueDescriptionDefaultId = generateId("value-description");
 
 	const ariaLabelledBy = () =>
 		formControlContext.getAriaLabelledBy(
@@ -263,7 +255,8 @@ export function TimeRangeFieldRoot<T extends ValidComponent = "div">(
 
 		return createTimeFieldContextValue(sideState, {
 			focusManager,
-			ariaDescribedBy,
+			ariaDescribedBy: () => ariaDescribedBy(),
+			hasValueDescription: false,
 			isDisabled,
 			generateId: (part) => `${untrack(id)}-${side}-${part}`,
 		});
@@ -278,6 +271,19 @@ export function TimeRangeFieldRoot<T extends ValidComponent = "div">(
 
 		return `${sides.start.formattedValue()} – ${sides.end.formattedValue()}`;
 	});
+
+	// The hidden value description is rendered while there is a formatted range, so its id is
+	// derived directly rather than registered from an effect one flush later.
+	const valueDescriptionId = () =>
+		formattedValue() !== undefined ? valueDescriptionDefaultId : undefined;
+
+	const ariaDescribedBy = (): string | undefined =>
+		[
+			valueDescriptionId(),
+			formControlContext.getAriaDescribedBy(mergedProps["aria-describedby"]),
+		]
+			.filter(Boolean)
+			.join(" ") || undefined;
 
 	const context: TimeRangeFieldContextValue = {
 		value: state.range,
@@ -294,8 +300,8 @@ export function TimeRangeFieldRoot<T extends ValidComponent = "div">(
 		isSideComplete: (type) =>
 			isTimeComplete(state.draft()[type], granularity()),
 		setSide: state.setSide,
-		generateId: (part) => `${untrack(id)}-${part}`,
-		registerValueDescriptionId: createRegisterId(setValueDescriptionId),
+		generateId,
+		valueDescriptionId,
 		rootLabelledBy: () =>
 			mergedProps["aria-labelledby"] ??
 			(mergedProps["aria-label"] != null ? id() : undefined),
@@ -309,8 +315,8 @@ export function TimeRangeFieldRoot<T extends ValidComponent = "div">(
 			<TimeRangeFieldContext value={context}>
 				<Polymorphic<TimeRangeFieldRootRenderProps>
 					as="div"
-					{...formControlContext.dataset()}
 					{...plainOthers()}
+					{...formControlContext.dataset()}
 					ref={[setRef, untrack(() => mergedProps.ref)]}
 					role="group"
 					id={id()}

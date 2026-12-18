@@ -35,6 +35,18 @@ afterEach(() => {
 });
 
 describe("DateRangeField (SSR)", () => {
+	// Keep first so Solid's deduplicated SERVER_WRITE warning is always captured on first render.
+	it("does not write signals on the server", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+		renderExample();
+
+		const output = [...warn.mock.calls, ...error.mock.calls].flat().join(" ");
+		expect(output).not.toContain("SERVER_WRITE");
+		expect(error).not.toHaveBeenCalled();
+	});
+
 	it("renders the hidden inputs with their values", () => {
 		const html = renderExample();
 
@@ -52,25 +64,27 @@ describe("DateRangeField (SSR)", () => {
 		expect(html).toContain('aria-hidden="true">–');
 	});
 
-	it("labels the root with the label", () => {
+	it("labels the root and inputs with the label and links the value description", () => {
 		const html = renderExample();
 
-		const labelId = attr(html, "id").find((id) => id.endsWith("-label"));
+		const ids = new Set(attr(html, "id"));
+		const labelId = [...ids].find((id) => id.endsWith("-label"));
+		const valueDescriptionId = [...ids].find((id) =>
+			id.endsWith("-value-description"),
+		);
+
 		expect(labelId).toBeDefined();
-
-		// The inputs and segments add the label to their own `aria-labelledby` in an effect,
-		// as DateField and TimeField do, so only the root carries it in the server HTML.
+		expect(valueDescriptionId).toBeDefined();
 		expect(attr(html, "aria-labelledby")[0]).toBe(labelId);
-	});
+		expect(attr(html, "aria-describedby")[0]).toContain(valueDescriptionId!);
 
-	it("does not write signals on the server", () => {
-		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-		const error = vi.spyOn(console, "error").mockImplementation(() => {});
-
-		renderExample();
-
-		const output = [...warn.mock.calls, ...error.mock.calls].flat().join(" ");
-		expect(output).not.toContain("SERVER_WRITE");
-		expect(error).not.toHaveBeenCalled();
+		// Every referenced value-description id must exist in the rendered HTML.
+		for (const describedBy of attr(html, "aria-describedby")) {
+			for (const id of describedBy.split(/\s+/).filter(Boolean)) {
+				if (id.endsWith("-value-description")) {
+					expect(ids.has(id)).toBe(true);
+				}
+			}
+		}
 	});
 });

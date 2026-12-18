@@ -13,7 +13,6 @@ import { createFormResetListener } from "@solid-primitives/form";
 import { access } from "@solid-primitives/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
-	createEffect,
 	createMemo,
 	createSignal,
 	createUniqueId,
@@ -42,7 +41,6 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
-import { createRegisterId } from "../primitives/index.ts";
 import {
 	createRangeFieldState,
 	type RangeSide,
@@ -243,15 +241,8 @@ export function DateRangeFieldRoot<T extends ValidComponent = "div">(
 		}),
 	);
 
-	const [valueDescriptionId, setValueDescriptionId] = createSignal<string>();
-
-	const ariaDescribedBy = () =>
-		[
-			valueDescriptionId(),
-			formControlContext.getAriaDescribedBy(mergedProps["aria-describedby"]),
-		]
-			.filter(Boolean)
-			.join(" ") || undefined;
+	const generateId = (part: string) => `${untrack(id)}-${part}`;
+	const valueDescriptionDefaultId = generateId("value-description");
 
 	const ariaLabelledBy = () =>
 		formControlContext.getAriaLabelledBy(
@@ -279,11 +270,13 @@ export function DateRangeFieldRoot<T extends ValidComponent = "div">(
 			hourCycle: () => mergedProps.hourCycle,
 			shouldForceLeadingZeros: () => mergedProps.shouldForceLeadingZeros,
 			translations,
+			resetTrigger: state.seedGeneration,
 		});
 
 		const context = createDateFieldContextValue(sideState, {
 			focusManager,
-			ariaDescribedBy,
+			ariaDescribedBy: () => ariaDescribedBy(),
+			hasValueDescription: false,
 			isDisabled,
 			generateId: (part) => `${untrack(id)}-${side}-${part}`,
 		});
@@ -293,21 +286,13 @@ export function DateRangeFieldRoot<T extends ValidComponent = "div">(
 
 	const sides = { start: createSide("start"), end: createSide("end") };
 
-	// A range written from outside (a parent clearing it, a calendar selection) replaces what
-	// was typed, including segments a side holds before its date is complete.
-	createEffect(
-		state.seedGeneration,
-		() => {
+	createFormResetListener(ref, () => {
+		const defaultValue = untrack(() => mergedProps.defaultValue);
+		state.reset();
+		if (defaultValue == null) {
 			sides.start.state.resetSegments();
 			sides.end.state.resetSegments();
-		},
-		{ defer: true },
-	);
-
-	createFormResetListener(ref, () => {
-		state.reset();
-		sides.start.state.resetSegments();
-		sides.end.state.resetSegments();
+		}
 	});
 
 	const formattedValue = createMemo(() => {
@@ -318,6 +303,19 @@ export function DateRangeFieldRoot<T extends ValidComponent = "div">(
 
 		return start && end ? `${start} – ${end}` : undefined;
 	});
+
+	// The hidden value description is rendered while there is a formatted range, so its id is
+	// derived directly rather than registered from an effect one flush later.
+	const valueDescriptionId = () =>
+		formattedValue() !== undefined ? valueDescriptionDefaultId : undefined;
+
+	const ariaDescribedBy = (): string | undefined =>
+		[
+			valueDescriptionId(),
+			formControlContext.getAriaDescribedBy(mergedProps["aria-describedby"]),
+		]
+			.filter(Boolean)
+			.join(" ") || undefined;
 
 	const context: DateRangeFieldContextValue = {
 		value: state.range,
@@ -332,8 +330,8 @@ export function DateRangeFieldRoot<T extends ValidComponent = "div">(
 		endName: () => mergedProps.endName,
 		isDisabled,
 		setSide: state.setSide,
-		generateId: (part) => `${untrack(id)}-${part}`,
-		registerValueDescriptionId: createRegisterId(setValueDescriptionId),
+		generateId,
+		valueDescriptionId,
 		rootLabelledBy: () =>
 			mergedProps["aria-labelledby"] ??
 			(mergedProps["aria-label"] != null ? id() : undefined),
@@ -347,8 +345,8 @@ export function DateRangeFieldRoot<T extends ValidComponent = "div">(
 			<DateRangeFieldContext value={context}>
 				<Polymorphic<DateRangeFieldRootRenderProps>
 					as="div"
-					{...formControlContext.dataset()}
 					{...plainOthers()}
+					{...formControlContext.dataset()}
 					ref={[setRef, untrack(() => mergedProps.ref)]}
 					role="group"
 					id={id()}

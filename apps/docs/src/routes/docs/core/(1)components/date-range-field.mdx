@@ -53,7 +53,7 @@ import {
 - `onChange` only receives a complete range, or `null` when a complete range becomes incomplete, so the value can be shared with a range [Calendar](/docs/core/components/calendar) or [Date Picker](/docs/core/components/date-picker).
 - Validation for the order of the dates, `minValue`/`maxValue` and `isDateUnavailable`. `validity` on the context tells you which check failed.
 - Hidden inputs submit each side under its own name.
-- Locale-aware formatting and right-to-left support from the ambient `I18nProvider`.
+- Locale-aware formatting and right-to-left support, following the nearest `dir` attribute or the ambient `I18nProvider` locale direction.
 
 ## Anatomy
 
@@ -235,7 +235,7 @@ const isWeekend = (date: Date) => date.getDay() === 0 || date.getDay() === 6;
 
 ### Right-to-left
 
-The locale comes from the ambient `I18nProvider`. In a right-to-left locale the start input is on the right, and <kbd>ArrowLeft</kbd> moves to the next segment.
+The locale comes from the ambient `I18nProvider`. Arrow-key navigation follows the nearest `dir` attribute (`dir="rtl"` / `dir="ltr"`) and falls back to the locale's direction: in a right-to-left layout the start input is on the right, and <kbd>ArrowLeft</kbd> moves to the next segment.
 
 :::preview
 
@@ -366,6 +366,10 @@ const [value, setValue] = createSignal<RangeValue<Date> | null>(null);
 
 `DateRangeField.Label`, `DateRangeField.Input`, `DateRangeField.Segment`, `DateRangeField.Description` and `DateRangeField.ErrorMessage` share the same data-attributes.
 
+### DateRangeField.Label
+
+The accessible label of the range field. Renders a `span` by default and associates itself with the root group, both inputs, and each segment.
+
 ### DateRangeField.Input
 
 | Prop       | Description                                                                                     |
@@ -387,9 +391,15 @@ The same component as `DateField.Segment`.
 | :------ | :-------------------------------------------------------------------------------------------------------- |
 | segment | `DateSegment` <br/> A segment of the side, obtained from the render-prop child of `DateRangeField.Input`. |
 
+| Data attribute   | Description                                                                                       |
+| :--------------- | :------------------------------------------------------------------------------------------------ |
+| data-separator   | Present when the segment is a literal separator.                                                  |
+| data-type        | The segment's type (e.g. `year`, `month`, `day`, `hour`, `dayPeriod`, `literal`). Always present. |
+| data-placeholder | Present when the segment's value is a placeholder.                                                |
+
 ### DateRangeField.Separator
 
-Renders an en dash ("–") by default. Pass children to change it.
+Renders an en dash ("–") by default with `aria-hidden="true"`. Pass children to change it.
 
 ### DateRangeField.HiddenInputs
 
@@ -398,9 +408,34 @@ Renders an en dash ("–") by default. Pass children to change it.
 | startProps | `ComponentProps<"input">` <br/> Props spread onto the start input. |
 | endProps   | `ComponentProps<"input">` <br/> Props spread onto the end input.   |
 
+### DateRangeField.Description
+
+A description associated with the range field via `aria-describedby`.
+
+### DateRangeField.ErrorMessage
+
+An error message associated with the range field via `aria-describedby`, rendered only when the field is invalid unless `forceMount` is set.
+
+| Prop       | Description                                                                                                                             |
+| :--------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
+| forceMount | `boolean` <br/> Used to force mounting when more control is needed. Useful when controlling animation with SolidJS animation libraries. |
+
 ### useDateRangeFieldContext
 
-Returns the field's context. `validity()` returns `{ badRange, rangeUnderflow, rangeOverflow, unavailable }` for the committed range.
+Returns the field's context (`DateRangeFieldContextValue`):
+
+| Property        | Description                                                                                                                    |
+| :-------------- | :----------------------------------------------------------------------------------------------------------------------------- |
+| value           | `Accessor<RangeValue<DateValue> \| null \| undefined>` <br/> The committed range (set only when both sides are complete).      |
+| draft           | `Accessor<RangeDraft<DateValue>>` <br/> The committed value of each side, including a side whose partner is still empty.       |
+| side            | `(type: 'start' \| 'end') => DateFieldContextValue` <br/> Returns the underlying `DateField` context for one side.             |
+| validity        | `Accessor<DateRangeValidity>` <br/> Returns `{ badRange, rangeUnderflow, rangeOverflow, unavailable }` for the committed range. |
+| validationState | `Accessor<ValidationState \| undefined>` <br/> The resolved validation state of the field.                                     |
+| formattedValue  | `Accessor<string \| undefined>` <br/> The formatted range string, e.g. `"1/1/2025 – 1/5/2025"`.                                |
+| granularity     | `Accessor<DateFieldGranularity>` <br/> The resolved granularity shared by both sides.                                          |
+| isDisabled      | `Accessor<boolean>` <br/> Whether the field is disabled.                                                                       |
+| translations    | `Accessor<DateRangeFieldIntlTranslations>` <br/> The localized strings of the component.                                       |
+| setSide         | `(side: 'start' \| 'end', value: DateValue \| undefined) => void` <br/> Sets one side's value.                                 |
 
 ## Rendered elements
 
@@ -424,7 +459,7 @@ The root and each input are `group`s. Each input is labelled by the field label 
 | Key                                          | Description                                                                                                                        |
 | :------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
 | <kbd>Tab</kbd> / <kbd>Shift+Tab</kbd>        | Moves to the next or previous segment, across both sides and out of the field.                                                     |
-| <kbd>ArrowRight</kbd> / <kbd>ArrowLeft</kbd> | Moves to the next or previous segment, crossing between start and end. Reversed in right-to-left locales.                          |
+| <kbd>ArrowRight</kbd> / <kbd>ArrowLeft</kbd> | Moves to the next or previous segment, crossing between start and end. Follows the nearest `dir` attribute or the locale direction in right-to-left layouts. |
 | <kbd>ArrowUp</kbd> / <kbd>ArrowDown</kbd>    | Increments or decrements the segment, wrapping at its limits.                                                                      |
 | <kbd>PageUp</kbd> / <kbd>PageDown</kbd>      | Steps the segment by a larger amount (5 years, 2 months, 7 days, 2 hours, 15 minutes or seconds).                                  |
 | <kbd>Home</kbd> / <kbd>End</kbd>             | Sets the segment to its minimum or maximum.                                                                                        |

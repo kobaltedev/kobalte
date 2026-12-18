@@ -1,5 +1,5 @@
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { type Accessor, omit, type Ref } from "solid-js";
+import { type Accessor, omit, type Ref, untrack } from "solid-js";
 import type { FormControlDataSet } from "../form-control/index.ts";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { TimeFieldContext } from "../time-field/time-field-context.tsx";
@@ -66,8 +66,9 @@ export function TimeRangeFieldInput<T extends ValidComponent = "div">(
 			: context.translations().startTime;
 
 	return (
-		<TimeFieldContext value={context.side(props.type)}>
+		<TimeFieldContext value={context.side(untrack(() => props.type))}>
 			<TimeFieldInput
+				{...others}
 				role="group"
 				data-range-field-input=""
 				data-type={props.type}
@@ -76,7 +77,6 @@ export function TimeRangeFieldInput<T extends ValidComponent = "div">(
 				}
 				aria-label={props["aria-label"] ?? defaultLabel()}
 				aria-labelledby={props["aria-labelledby"] ?? context.rootLabelledBy()}
-				{...others}
 			/>
 		</TimeFieldContext>
 	);

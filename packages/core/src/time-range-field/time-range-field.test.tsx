@@ -1,7 +1,10 @@
+import { captureReactivityDiagnostics } from "@kobalte/tests";
 import type { RangeValue } from "@kobalte/utils";
 import { fireEvent, render } from "@solidjs/testing-library";
 import { createSignal, flush } from "solid-js";
 import { afterEach, vi } from "vitest";
+import { InheritedFormStateContext } from "../form-control/inherited-form-state-context.ts";
+import { I18nProvider } from "../i18n/index.tsx";
 import type { Time } from "../time-field/types.ts";
 import {
 	isTimeComplete,
@@ -167,6 +170,59 @@ describe("TimeRangeField", () => {
 	it("crosses the boundary with the arrow keys", () => {
 		const { container } = render(() => (
 			<TimeRangeFieldExample hourCycle={24} />
+		));
+
+		const { start, end } = getSides(container);
+
+		start[1]!.focus();
+		pressKey(start[1]!, "ArrowRight");
+		expect(document.activeElement).toBe(end[0]);
+
+		pressKey(end[0]!, "ArrowLeft");
+		expect(document.activeElement).toBe(start[1]);
+	});
+
+	it("reverses the arrow keys in an RTL locale", () => {
+		const { container } = render(() => (
+			<I18nProvider locale="he">
+				<TimeRangeFieldExample hourCycle={24} />
+			</I18nProvider>
+		));
+
+		const { start, end } = getSides(container);
+
+		start[1]!.focus();
+		pressKey(start[1]!, "ArrowLeft");
+		expect(document.activeElement).toBe(end[0]);
+
+		pressKey(end[0]!, "ArrowRight");
+		expect(document.activeElement).toBe(start[1]);
+	});
+
+	it('follows dir="rtl" even under an LTR locale', () => {
+		const { container } = render(() => (
+			<div dir="rtl">
+				<TimeRangeFieldExample hourCycle={24} />
+			</div>
+		));
+
+		const { start, end } = getSides(container);
+
+		start[1]!.focus();
+		pressKey(start[1]!, "ArrowLeft");
+		expect(document.activeElement).toBe(end[0]);
+
+		pressKey(end[0]!, "ArrowRight");
+		expect(document.activeElement).toBe(start[1]);
+	});
+
+	it('follows dir="ltr" over an RTL locale', () => {
+		const { container } = render(() => (
+			<I18nProvider locale="he">
+				<div dir="ltr">
+					<TimeRangeFieldExample hourCycle={24} />
+				</div>
+			</I18nProvider>
 		));
 
 		const { start, end } = getSides(container);
@@ -538,6 +594,205 @@ describe("TimeRangeField", () => {
 				start: { hour: 8, minute: 15, second: 0 },
 				end: { hour: 17, minute: 0 },
 			});
+		});
+
+		it("composes HiddenInputs startProps/endProps onChange with autofill", () => {
+			const onChange = vi.fn();
+			const onStartInputChange = vi.fn();
+
+			const { container } = render(() => (
+				<TimeRangeField.Root
+					hourCycle={24}
+					startName="opens"
+					endName="closes"
+					defaultValue={range({ hour: 9, minute: 0 }, { hour: 17, minute: 0 })}
+					onChange={onChange}
+				>
+					<TimeRangeField.Input type="start">
+						{(segment) => <TimeRangeField.Segment segment={segment()} />}
+					</TimeRangeField.Input>
+					<TimeRangeField.Input type="end">
+						{(segment) => <TimeRangeField.Segment segment={segment()} />}
+					</TimeRangeField.Input>
+					<TimeRangeField.HiddenInputs
+						startProps={{
+							"data-testid": "start-hidden",
+							onChange: onStartInputChange,
+						}}
+					/>
+				</TimeRangeField.Root>
+			));
+
+			const opens = container.querySelector<HTMLInputElement>(
+				'[data-testid="start-hidden"]',
+			)!;
+			fireEvent.change(opens, { target: { value: "08:15" } });
+			flush();
+
+			expect(onStartInputChange).toHaveBeenCalledTimes(1);
+			expect(onChange).toHaveBeenLastCalledWith({
+				start: { hour: 8, minute: 15, second: 0 },
+				end: { hour: 17, minute: 0 },
+			});
+		});
+
+		it("propagates disabled and readOnly from InheritedFormStateContext", () => {
+			const onChange = vi.fn();
+			const [isDisabled, setDisabled] = createSignal(true);
+			const [isReadOnly, setReadOnly] = createSignal(false);
+
+			const { container } = render(() => (
+				<InheritedFormStateContext value={{ isDisabled, isReadOnly }}>
+					<TimeRangeFieldExample
+						hourCycle={24}
+						startName="opens"
+						endName="closes"
+						hiddenInputs
+						onChange={onChange}
+						defaultValue={range(
+							{ hour: 9, minute: 0 },
+							{ hour: 17, minute: 0 },
+						)}
+					/>
+				</InheritedFormStateContext>
+			));
+
+			const root = getRoot(container);
+			const hiddenInputs = container.querySelectorAll("input");
+			const { start, end } = getSides(container);
+
+			expect(root).toHaveAttribute("aria-disabled", "true");
+			expect(root).toHaveAttribute("data-disabled");
+			expect(hiddenInputs[0]).toBeDisabled();
+			expect(hiddenInputs[1]).toBeDisabled();
+			for (const segment of [...start, ...end]) {
+				expect(segment).toHaveAttribute("aria-disabled", "true");
+				expect(segment).toHaveAttribute("data-disabled");
+			}
+
+			setDisabled(false);
+			setReadOnly(true);
+			flush();
+
+			expect(root).not.toHaveAttribute("aria-disabled");
+			expect(root).toHaveAttribute("aria-readonly", "true");
+			expect(root).toHaveAttribute("data-readonly");
+			expect(hiddenInputs[0]).toHaveAttribute("readonly");
+			expect(hiddenInputs[1]).toHaveAttribute("readonly");
+
+			start[0]!.focus();
+			pressKey(start[0]!, "ArrowUp");
+			expect(onChange).not.toHaveBeenCalled();
+		});
+	});
+
+	describe("accessibility and reactivity", () => {
+		it("references only existing ids in aria-describedby", () => {
+			const { container } = render(() => (
+				<TimeRangeField.Root
+					hourCycle={24}
+					defaultValue={range({ hour: 9, minute: 0 }, { hour: 17, minute: 30 })}
+				>
+					<TimeRangeField.Label>Opening hours</TimeRangeField.Label>
+					<TimeRangeField.Input type="start">
+						{(segment) => <TimeRangeField.Segment segment={segment()} />}
+					</TimeRangeField.Input>
+					<TimeRangeField.Input type="end">
+						{(segment) => <TimeRangeField.Segment segment={segment()} />}
+					</TimeRangeField.Input>
+					<TimeRangeField.Description>Daily hours</TimeRangeField.Description>
+				</TimeRangeField.Root>
+			));
+
+			const elements = [
+				getRoot(container),
+				...getInputs(container),
+				...getSides(container).start,
+				...getSides(container).end,
+			];
+
+			for (const el of elements) {
+				const describedBy = el.getAttribute("aria-describedby");
+				if (!describedBy) continue;
+				for (const id of describedBy.split(/\s+/).filter(Boolean)) {
+					expect(document.getElementById(id)).not.toBeNull();
+				}
+			}
+		});
+
+		it("updates value description in the same flush without diagnostics", () => {
+			const diagnostics = captureReactivityDiagnostics();
+
+			try {
+				const [value, setValue] = createSignal<RangeValue<Time> | null>(null);
+
+				const { container } = render(() => (
+					<TimeRangeFieldExample
+						hourCycle={24}
+						value={value()}
+						onChange={setValue}
+					/>
+				));
+				flush();
+
+				const root = getRoot(container);
+				expect(root.getAttribute("aria-describedby")).toBeNull();
+
+				setValue(range({ hour: 9, minute: 0 }, { hour: 17, minute: 30 }));
+				flush();
+
+				const descId = root.getAttribute("aria-describedby");
+				expect(descId).toBeTruthy();
+				expect(document.getElementById(descId!)).toHaveTextContent(
+					"Selected Range: 9:00 to 17:30",
+				);
+
+				setValue(null);
+				flush();
+
+				expect(root.getAttribute("aria-describedby")).toBeNull();
+				expect(diagnostics.messages()).toEqual([]);
+			} finally {
+				diagnostics.stop();
+			}
+		});
+
+		it("does not log STRICT_READ_UNTRACKED for function spreads on parts", () => {
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+			const extra = () => ({ "data-extra": "" });
+
+			try {
+				const { container } = render(() => (
+					<TimeRangeField.Root hourCycle={24}>
+						<TimeRangeField.Label {...extra}>
+							Opening hours
+						</TimeRangeField.Label>
+						<TimeRangeField.Input type="start" {...extra}>
+							{(segment) => (
+								<TimeRangeField.Segment segment={segment()} {...extra} />
+							)}
+						</TimeRangeField.Input>
+						<TimeRangeField.Separator {...extra} />
+						<TimeRangeField.Input type="end" {...extra}>
+							{(segment) => (
+								<TimeRangeField.Segment segment={segment()} {...extra} />
+							)}
+						</TimeRangeField.Input>
+					</TimeRangeField.Root>
+				));
+				flush();
+
+				const strict = warn.mock.calls
+					.map((c) => String(c[0]).split("\n")[0])
+					.filter((m) => m.includes("STRICT_READ_UNTRACKED"));
+
+				expect(strict).toEqual([]);
+				expect(
+					container.querySelectorAll("[data-extra]").length,
+				).toBeGreaterThan(4);
+			} finally {
+				warn.mockRestore();
+			}
 		});
 	});
 

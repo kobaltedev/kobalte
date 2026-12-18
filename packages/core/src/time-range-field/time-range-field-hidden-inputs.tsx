@@ -1,5 +1,5 @@
-import { visuallyHiddenStyles } from "@kobalte/utils";
-import type { ComponentProps } from "@solidjs/web";
+import { callHandler, visuallyHiddenStyles } from "@kobalte/utils";
+import type { ComponentProps, JSX } from "@solidjs/web";
 import { Show } from "solid-js";
 import { useFormControlContext } from "../form-control/index.ts";
 import { parseTime, serializeTime } from "../time-field/utils.ts";
@@ -61,8 +61,22 @@ function TimeRangeFieldHiddenInput(props: {
 			: "";
 	};
 
+	const onChange: JSX.ChangeEventHandlerUnion<HTMLInputElement, Event> = (
+		e,
+	) => {
+		callHandler(
+			e,
+			props.inputProps?.onChange as
+				| JSX.EventHandlerUnion<HTMLInputElement, Event>
+				| undefined,
+		);
+		const parsed = parseTime(e.currentTarget.value);
+		if (parsed) context.setSide(props.side, parsed);
+	};
+
 	return (
 		<input
+			{...props.inputProps}
 			type="text"
 			tabindex={-1}
 			style={visuallyHiddenStyles}
@@ -72,11 +86,7 @@ function TimeRangeFieldHiddenInput(props: {
 			disabled={formControlContext.isDisabled()}
 			readonly={formControlContext.isReadOnly()}
 			aria-hidden="true"
-			onChange={(e) => {
-				const parsed = parseTime(e.currentTarget.value);
-				if (parsed) context.setSide(props.side, parsed);
-			}}
-			{...props.inputProps}
+			onChange={onChange}
 		/>
 	);
 }

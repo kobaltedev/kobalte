@@ -1,5 +1,5 @@
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { type Accessor, omit, type Ref } from "solid-js";
+import { type Accessor, omit, type Ref, untrack } from "solid-js";
 import { DateFieldContext } from "../date-field/date-field-context.tsx";
 import { DateFieldInput } from "../date-field/date-field-input.tsx";
 import type { DateSegment } from "../date-field/types.ts";
@@ -66,8 +66,9 @@ export function DateRangeFieldInput<T extends ValidComponent = "div">(
 			: context.translations().startDate;
 
 	return (
-		<DateFieldContext value={context.side(props.type)}>
+		<DateFieldContext value={context.side(untrack(() => props.type))}>
 			<DateFieldInput
+				{...others}
 				role="group"
 				data-range-field-input=""
 				data-type={props.type}
@@ -76,7 +77,6 @@ export function DateRangeFieldInput<T extends ValidComponent = "div">(
 				}
 				aria-label={props["aria-label"] ?? defaultLabel()}
 				aria-labelledby={props["aria-labelledby"] ?? context.rootLabelledBy()}
-				{...others}
 			/>
 		</DateFieldContext>
 	);

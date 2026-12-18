@@ -43,7 +43,7 @@ export interface DateRangeFieldContextValue {
 	setSide: (side: RangeSide, value: DateValue | undefined) => void;
 
 	generateId: (part: string) => string;
-	registerValueDescriptionId: (id: string) => () => void;
+	valueDescriptionId: Accessor<string | undefined>;
 }
 
 export const DateRangeFieldContext =

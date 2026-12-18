@@ -50,7 +50,7 @@ export interface TimeRangeFieldContextValue {
 	setSide: (side: RangeSide, value: Time | undefined) => void;
 
 	generateId: (part: string) => string;
-	registerValueDescriptionId: (id: string) => () => void;
+	valueDescriptionId: Accessor<string | undefined>;
 }
 
 export const TimeRangeFieldContext =

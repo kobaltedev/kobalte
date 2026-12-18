@@ -1,4 +1,5 @@
 import type { JSX, ValidComponent } from "@solidjs/web";
+import { omit } from "solid-js";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -28,11 +29,13 @@ export type DateRangeFieldSeparatorProps<
 export function DateRangeFieldSeparator<T extends ValidComponent = "span">(
 	props: PolymorphicProps<T, DateRangeFieldSeparatorProps<T>>,
 ) {
+	const others = omit(props as DateRangeFieldSeparatorProps, "children");
+
 	return (
 		<Polymorphic<DateRangeFieldSeparatorRenderProps>
 			as="span"
+			{...others}
 			aria-hidden="true"
-			{...(props as DateRangeFieldSeparatorProps)}
 		>
 			{(props as DateRangeFieldSeparatorProps).children ?? "–"}
 		</Polymorphic>

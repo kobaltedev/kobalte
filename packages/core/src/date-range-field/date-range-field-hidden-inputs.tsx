@@ -1,5 +1,5 @@
-import { visuallyHiddenStyles } from "@kobalte/utils";
-import type { ComponentProps } from "@solidjs/web";
+import { callHandler, visuallyHiddenStyles } from "@kobalte/utils";
+import type { ComponentProps, JSX } from "@solidjs/web";
 import { Show } from "solid-js";
 import {
 	parseLocalISOString,
@@ -60,8 +60,22 @@ function DateRangeFieldHiddenInput(props: {
 		return value ? toLocalISOString(value, context.granularity()) : "";
 	};
 
+	const onChange: JSX.ChangeEventHandlerUnion<HTMLInputElement, Event> = (
+		e,
+	) => {
+		callHandler(
+			e,
+			props.inputProps?.onChange as
+				| JSX.EventHandlerUnion<HTMLInputElement, Event>
+				| undefined,
+		);
+		const parsed = parseLocalISOString(e.currentTarget.value);
+		if (parsed) context.setSide(props.side, parsed);
+	};
+
 	return (
 		<input
+			{...props.inputProps}
 			type="text"
 			tabindex={-1}
 			style={visuallyHiddenStyles}
@@ -71,11 +85,7 @@ function DateRangeFieldHiddenInput(props: {
 			disabled={formControlContext.isDisabled()}
 			readonly={formControlContext.isReadOnly()}
 			aria-hidden="true"
-			onChange={(e) => {
-				const parsed = parseLocalISOString(e.currentTarget.value);
-				if (parsed) context.setSide(props.side, parsed);
-			}}
-			{...props.inputProps}
+			onChange={onChange}
 		/>
 	);
 }

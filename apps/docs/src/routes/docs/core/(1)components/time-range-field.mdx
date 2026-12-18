@@ -186,6 +186,8 @@ function RangeErrorMessage() {
 
 ### Right-to-left
 
+Arrow-key navigation follows the nearest `dir` attribute (`dir="rtl"` / `dir="ltr"`) and falls back to the ambient `I18nProvider` locale direction.
+
 :::preview
 
 <RtlExample />
@@ -261,7 +263,19 @@ Set `startName` and `endName` and render `TimeRangeField.HiddenInputs`. A form r
 | readOnly          | `boolean` <br/> Whether the field is read only.                                                                                       |
 | translations      | `TimeRangeFieldIntlTranslations` <br/> The localized strings, including `startTime`, `endTime` and `selectedRangeDescription`.        |
 
-The root and its parts share the `data-valid`, `data-invalid`, `data-required`, `data-disabled` and `data-readonly` attributes.
+| Data attribute | Description                          |
+| :------------- | :----------------------------------- |
+| data-valid     | Present when the range is valid.     |
+| data-invalid   | Present when the range is invalid.   |
+| data-required  | Present when the field is required.  |
+| data-disabled  | Present when the field is disabled.  |
+| data-readonly  | Present when the field is read only. |
+
+`TimeRangeField.Label`, `TimeRangeField.Input`, `TimeRangeField.Segment`, `TimeRangeField.Description` and `TimeRangeField.ErrorMessage` share the same data-attributes.
+
+### TimeRangeField.Label
+
+The accessible label of the range field. Renders a `span` by default and associates itself with the root group, both inputs, and each segment.
 
 ### TimeRangeField.Input
 
@@ -280,9 +294,18 @@ The root and its parts share the `data-valid`, `data-invalid`, `data-required`, 
 
 The same component as `TimeField.Segment`.
 
+| Prop    | Description                                                                                                |
+| :------ | :--------------------------------------------------------------------------------------------------------- |
+| segment | `SegmentType` <br/> A segment of the side, obtained from the render-prop child of `TimeRangeField.Input`. |
+
+| Data attribute   | Description                                                                         |
+| :--------------- | :---------------------------------------------------------------------------------- |
+| data-type        | The segment's type (`hour`, `minute`, `second`, or `dayPeriod`). Always present.    |
+| data-placeholder | Present when the segment's value is a placeholder.                                  |
+
 ### TimeRangeField.Separator
 
-Renders an en dash ("–") by default. Pass children to change it.
+Renders an en dash ("–") by default with `aria-hidden="true"`. Pass children to change it.
 
 ### TimeRangeField.HiddenInputs
 
@@ -291,9 +314,35 @@ Renders an en dash ("–") by default. Pass children to change it.
 | startProps | `ComponentProps<"input">` <br/> Props spread onto the start input. |
 | endProps   | `ComponentProps<"input">` <br/> Props spread onto the end input.   |
 
+### TimeRangeField.Description
+
+A description associated with the range field via `aria-describedby`.
+
+### TimeRangeField.ErrorMessage
+
+An error message associated with the range field via `aria-describedby`, rendered only when the field is invalid unless `forceMount` is set.
+
+| Prop       | Description                                                                                                                             |
+| :--------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
+| forceMount | `boolean` <br/> Used to force mounting when more control is needed. Useful when controlling animation with SolidJS animation libraries. |
+
 ### useTimeRangeFieldContext
 
-Returns the field's context. `validity()` returns `{ badRange, rangeUnderflow, rangeOverflow }` for the committed range.
+Returns the field's context (`TimeRangeFieldContextValue`):
+
+| Property        | Description                                                                                                      |
+| :-------------- | :--------------------------------------------------------------------------------------------------------------- |
+| value           | `Accessor<RangeValue<Time> \| null \| undefined>` <br/> The committed range (set only when both sides are complete). |
+| draft           | `Accessor<RangeDraft<Time>>` <br/> The value of each side, which may be partly entered.                          |
+| side            | `(type: 'start' \| 'end') => TimeFieldContextValue` <br/> Returns the underlying `TimeField` context for one side. |
+| validity        | `Accessor<TimeRangeValidity>` <br/> Returns `{ badRange, rangeUnderflow, rangeOverflow }` for the committed range. |
+| validationState | `Accessor<ValidationState \| undefined>` <br/> The resolved validation state of the field.                       |
+| formattedValue  | `Accessor<string \| undefined>` <br/> The formatted range string, e.g. `"9:00 – 17:30"`.                         |
+| granularity     | `Accessor<ResolvedTimeGranularity>` <br/> The resolved granularity shared by both sides.                         |
+| isDisabled      | `Accessor<boolean>` <br/> Whether the field is disabled.                                                         |
+| isSideComplete  | `(type: 'start' \| 'end') => boolean` <br/> Whether a side has every unit the granularity enables.               |
+| translations    | `Accessor<TimeRangeFieldIntlTranslations>` <br/> The localized strings of the component.                         |
+| setSide         | `(side: 'start' \| 'end', value: Time \| undefined) => void` <br/> Sets one side's value.                        |
 
 ## Rendered elements
 
@@ -317,7 +366,7 @@ The root and each input are `group`s. Each input is labelled by the field label 
 | Key                                          | Description                                                                                                      |
 | :------------------------------------------- | :--------------------------------------------------------------------------------------------------------------- |
 | <kbd>Tab</kbd> / <kbd>Shift+Tab</kbd>        | Moves to the next or previous segment, across both sides and out of the field.                                   |
-| <kbd>ArrowRight</kbd> / <kbd>ArrowLeft</kbd> | Moves to the next or previous segment, crossing between start and end. Reversed in right-to-left locales.        |
+| <kbd>ArrowRight</kbd> / <kbd>ArrowLeft</kbd> | Moves to the next or previous segment, crossing between start and end. Follows the nearest `dir` attribute or the locale direction in right-to-left layouts. |
 | <kbd>ArrowUp</kbd> / <kbd>ArrowDown</kbd>    | Increments or decrements the segment, wrapping at its limits.                                                    |
 | <kbd>0-9</kbd>                               | Types into the segment. Focus advances once no further digit fits, including from the start to the end.          |
 | <kbd>A</kbd> / <kbd>P</kbd>                  | Sets AM or PM on the day period segment.                                                                         |

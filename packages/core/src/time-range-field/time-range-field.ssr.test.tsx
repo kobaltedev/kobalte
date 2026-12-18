@@ -39,30 +39,7 @@ afterEach(() => {
 });
 
 describe("TimeRangeField (SSR)", () => {
-	it("renders the hidden inputs with their values", () => {
-		const html = renderExample();
-
-		expect(attr(html, "name")).toEqual(["opens", "closes"]);
-		expect(attr(html, "value")).toEqual(["09:00", "17:30"]);
-	});
-
-	it("labels the root with the label", () => {
-		const html = renderExample();
-
-		const labelId = attr(html, "id").find((id) => id.endsWith("-label"));
-		expect(labelId).toBeDefined();
-
-		// The inputs and segments add the label to their own `aria-labelledby` in an effect,
-		// as DateField and TimeField do, so only the root carries it in the server HTML.
-		expect(attr(html, "aria-labelledby")[0]).toBe(labelId);
-	});
-
-	it("labels both inputs as start and end time", () => {
-		expect(attr(renderExample(), "aria-label")).toEqual(
-			expect.arrayContaining(["Start time", "End time"]),
-		);
-	});
-
+	// Keep first so Solid's deduplicated SERVER_WRITE warning is always captured on first render.
 	it("does not write signals on the server", () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		const error = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -72,5 +49,42 @@ describe("TimeRangeField (SSR)", () => {
 		const output = [...warn.mock.calls, ...error.mock.calls].flat().join(" ");
 		expect(output).not.toContain("SERVER_WRITE");
 		expect(error).not.toHaveBeenCalled();
+	});
+
+	it("renders the hidden inputs with their values", () => {
+		const html = renderExample();
+
+		expect(attr(html, "name")).toEqual(["opens", "closes"]);
+		expect(attr(html, "value")).toEqual(["09:00", "17:30"]);
+	});
+
+	it("labels the root and inputs with the label and links the value description", () => {
+		const html = renderExample();
+
+		const ids = new Set(attr(html, "id"));
+		const labelId = [...ids].find((id) => id.endsWith("-label"));
+		const valueDescriptionId = [...ids].find((id) =>
+			id.endsWith("-value-description"),
+		);
+
+		expect(labelId).toBeDefined();
+		expect(valueDescriptionId).toBeDefined();
+		expect(attr(html, "aria-labelledby")[0]).toBe(labelId);
+		expect(attr(html, "aria-describedby")[0]).toContain(valueDescriptionId!);
+
+		// Every referenced value-description id must exist in the rendered HTML.
+		for (const describedBy of attr(html, "aria-describedby")) {
+			for (const id of describedBy.split(/\s+/).filter(Boolean)) {
+				if (id.endsWith("-value-description")) {
+					expect(ids.has(id)).toBe(true);
+				}
+			}
+		}
+	});
+
+	it("labels both inputs as start and end time", () => {
+		expect(attr(renderExample(), "aria-label")).toEqual(
+			expect.arrayContaining(["Start time", "End time"]),
+		);
 	});
 });
