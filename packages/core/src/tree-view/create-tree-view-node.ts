@@ -1,6 +1,6 @@
 import { callHandler } from "@kobalte/utils";
 import type { JSX } from "@solidjs/web";
-import { type Accessor, createMemo, flush } from "solid-js";
+import { type Accessor, createMemo } from "solid-js";
 
 import { createSelectableItem } from "../selection/index.ts";
 import {
@@ -171,8 +171,7 @@ export function createTreeViewNode<T>(
 	};
 
 	const onFocus: JSX.EventHandler<HTMLElement, FocusEvent> = (e) => {
-		// Flush so the tree's `focusin` handler, which runs right after, sees the focused key.
-		flush(() => selectableItem.onFocus(e));
+		callHandler(e, selectableItem.onFocus);
 	};
 
 	/* -----------------------------------------------------------------------------

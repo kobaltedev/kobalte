@@ -9,6 +9,7 @@ import {
 	untrack,
 } from "solid-js";
 
+import { getElementDirection } from "../i18n/get-element-direction.ts";
 import { createCollator, useLocale } from "../i18n/index.tsx";
 import { ListKeyboardDelegate } from "../list/index.ts";
 import {
@@ -82,7 +83,7 @@ export function TreeViewTree<T extends ValidComponent = "div">(
 		"onFocusOut",
 	);
 
-	const { direction } = useLocale();
+	const { direction: localeDirection } = useLocale();
 
 	const collator = createCollator({ usage: "search", sensitivity: "base" });
 
@@ -149,7 +150,9 @@ export function TreeViewTree<T extends ValidComponent = "div">(
 			return false;
 		}
 
-		const isRTL = direction() === "rtl";
+		// Arrow keys follow the visual layout, so a `dir` attribute on the tree
+		// or an ancestor wins over the locale's direction.
+		const isRTL = getElementDirection(ref(), localeDirection()) === "rtl";
 		const expandKey = isRTL ? "ArrowLeft" : "ArrowRight";
 		const collapseKey = isRTL ? "ArrowRight" : "ArrowLeft";
 

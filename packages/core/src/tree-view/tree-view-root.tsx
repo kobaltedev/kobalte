@@ -8,6 +8,7 @@ import {
 	merge,
 	omit,
 	onCleanup,
+	untrack,
 } from "solid-js";
 
 import { useLocale } from "../i18n/index.tsx";
@@ -156,7 +157,7 @@ export interface TreeViewRootCommonProps<_T extends HTMLElement = HTMLElement> {
 }
 
 export interface TreeViewRootRenderProps extends TreeViewRootCommonProps {
-	dir: "ltr" | "rtl";
+	dir: "ltr" | "rtl" | undefined;
 	children?: JSX.Element;
 }
 
@@ -610,7 +611,7 @@ export function TreeViewRoot<TNode = any, T extends ValidComponent = "div">(
 		isTypeAheadActive: () => typeAheadActive?.() ?? false,
 		registerTypeAhead,
 		registerLabelId: createRegisterId(setLabelId),
-		generateId: (part: string) => `${id()}-${part}`,
+		generateId: (part: string) => `${untrack(id)}-${part}`,
 	};
 
 	return (
@@ -618,7 +619,7 @@ export function TreeViewRoot<TNode = any, T extends ValidComponent = "div">(
 			<Polymorphic<TreeViewRootRenderProps>
 				as="div"
 				id={id()}
-				dir={direction()}
+				dir={direction() === "rtl" ? "rtl" : undefined}
 				{...others}
 			/>
 		</TreeViewContext>

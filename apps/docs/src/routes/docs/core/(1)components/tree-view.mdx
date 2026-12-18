@@ -24,7 +24,12 @@ Displays hierarchical data, such as a file system, as nested nodes that can be e
 ## Import
 
 ```ts
-import { TreeView, createTreeCollection } from "@kobalte/core/tree-view";
+import {
+	TreeView,
+	createTreeCollection,
+	useTreeViewContext,
+	useTreeViewNodeContext,
+} from "@kobalte/core/tree-view";
 // or
 import {
 	Root,
@@ -52,7 +57,7 @@ import {
 - Checkboxes with propagation to descendants and an indeterminate state on parents.
 - Lazy loading of the children of a branch the first time it is expanded.
 - Expand/collapse animations through CSS variables.
-- Supports right-to-left locales.
+- Supports right-to-left locales and `dir` attributes.
 - Controlled and uncontrolled selection, expansion and checked state.
 
 ## Anatomy
@@ -349,23 +354,118 @@ Every node part has a `--kb-tree-view-depth` CSS variable and a `data-depth` att
 | onLoadChildrenComplete | `(details: { value, children, collection }) => void` <br/> Event handler called when the children of a branch are loaded.                                           |
 | onLoadChildrenError    | `(error: unknown, details: { value, node }) => void` <br/> Event handler called when `loadChildren` rejects.                                                        |
 | forceMount             | `boolean` <br/> Used to force mounting the content of every branch when more control is needed. Useful when controlling animation with SolidJS animation libraries. |
+| id                     | `string` <br/> A unique identifier for the tree view. Auto-generated if not provided.                                                                               |
 
-| Data attribute | Description                                                                      |
-| :------------- | :------------------------------------------------------------------------------- |
-| dir            | The reading direction of the locale, `ltr` or `rtl`, set as the `dir` attribute. |
+| Attribute | Description                                                                                                                                    |
+| :-------- | :--------------------------------------------------------------------------------------------------------------------------------------------- |
+| dir       | Set to `rtl` when the locale is right-to-left. Omitted in left-to-right locales so ancestor `dir` attributes are inherited; can be overridden. |
+
+### TreeView.Label
+
+The visible label of the tree. Its `id` is registered to set `aria-labelledby` on `TreeView.Tree`.
+
+| Prop | Description                                                                                     |
+| :--- | :---------------------------------------------------------------------------------------------- |
+| id   | `string` <br/> A unique identifier for the label. Auto-generated if not provided.               |
+
+### TreeView.Tree
+
+The `role="tree"` container that holds the top-level nodes, manages the single roving tab stop, handles arrow-key and `*` navigation (following the nearest `dir` attribute or locale direction), and runs typeahead search. Sets `aria-multiselectable="true"` when `selectionMode` is `"multiple"`.
+
+| Prop            | Description                                                                                                                                      |
+| :-------------- | :----------------------------------------------------------------------------------------------------------------------------------------------- |
+| id              | `string` <br/> A unique identifier for the tree element. Auto-generated if not provided.                                                         |
+| aria-labelledby | `string` <br/> Identifies the element that labels the tree. Defaults to the `id` of `TreeView.Label` when rendered.                              |
 
 ### TreeView.Item
 
-| Prop | Description                                     |
-| :--- | :---------------------------------------------- |
-| node | `T` <br/> The node of the collection to render. |
+A focusable leaf node (`role="treeitem"`). Sets the `--kb-tree-view-depth` CSS variable to the 1-based depth of the node.
+
+| Prop | Description                                                                       |
+| :--- | :-------------------------------------------------------------------------------- |
+| node | `T` <br/> The node of the collection to render.                                   |
+| id   | `string` <br/> A unique identifier for the item. Auto-generated if not provided.  |
+
+### TreeView.ItemText
+
+The text label of a `TreeView.Item` or `TreeView.BranchControl`.
+
+No props beyond the common polymorphic/HTML ones. Shares the node data attributes listed below.
+
+### TreeView.ItemIndicator
+
+A visual indicator rendered when the node is selected. Hidden from assistive technologies (`aria-hidden="true"`). Shares the node data attributes listed below.
+
+| Prop       | Description                                                                                                                             |
+| :--------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
+| forceMount | `boolean` <br/> Used to force mounting when more control is needed. Useful when controlling animation with SolidJS animation libraries. |
 
 ### TreeView.Branch
+
+`TreeView.Branch` consists of [Collapsible](/docs/core/components/collapsible). It renders the focusable `role="treeitem"` for a node with children, sets `aria-expanded`, `aria-labelledby` (pointing to its `TreeView.BranchControl`) and `aria-busy` while loading, and sets the `--kb-tree-view-depth` CSS variable to the 1-based depth of the node.
 
 | Prop       | Description                                                                                                                                                       |
 | :--------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | node       | `T` <br/> The node of the collection to render.                                                                                                                   |
 | forceMount | `boolean` <br/> Used to force mounting the content of the branch when more control is needed. Useful when controlling animation with SolidJS animation libraries. |
+| id         | `string` <br/> A unique identifier for the branch. Auto-generated if not provided.                                                                                |
+
+### TreeView.BranchControl
+
+The clickable row of a `TreeView.Branch`. Clicking it focuses and selects the branch, and toggles its expansion when `expandOnClick` is `true`. Its `id` is registered as `aria-labelledby` on its parent `TreeView.Branch`. Shares the node data attributes listed below.
+
+| Prop | Description                                                                                     |
+| :--- | :---------------------------------------------------------------------------------------------- |
+| id   | `string` <br/> A unique identifier for the branch control. Auto-generated if not provided.      |
+
+### TreeView.BranchTrigger
+
+Toggles the expansion of its `TreeView.Branch` on click without selecting it, e.g. a chevron button. Hidden from assistive technologies (`aria-hidden="true"`), since keyboard users expand and collapse with the arrow keys.
+
+No props beyond the common polymorphic/HTML ones. Shares the node data attributes listed below.
+
+### TreeView.BranchIndicator
+
+A visual indicator of the expanded or loading state of a `TreeView.Branch`, e.g. a chevron or spinner. Hidden from assistive technologies (`aria-hidden="true"`). Style it with `data-expanded`, `data-closed` and `data-loading`.
+
+No props beyond the common polymorphic/HTML ones. Shares the node data attributes listed below.
+
+### TreeView.BranchContent
+
+`TreeView.BranchContent` consists of [Collapsible.Content](/docs/core/components/collapsible). It renders a `role="group"` container for the branch's child nodes when expanded (or when `forceMount` is set) and unmounts after its exit animation. Shares the node data attributes listed below.
+
+| Prop | Description                                                                                     |
+| :--- | :---------------------------------------------------------------------------------------------- |
+| id   | `string` <br/> A unique identifier for the branch content. Auto-generated if not provided.      |
+
+| CSS variable                   | Description                                                      |
+| :----------------------------- | :--------------------------------------------------------------- |
+| --kb-tree-view-content-height  | The measured height of the branch content, for expand/collapse animations. |
+| --kb-tree-view-content-width   | The measured width of the branch content, for expand/collapse animations.  |
+
+### TreeView.BranchIndentGuide
+
+A decorative vertical guide rendered inside `TreeView.BranchContent` along the children of a branch. Hidden from assistive technologies (`aria-hidden="true"`).
+
+No props beyond the common polymorphic/HTML ones.
+
+| Data attribute | Description                      |
+| :------------- | :------------------------------- |
+| data-depth     | The 1-based depth of its branch. |
+
+### TreeView.NodeCheckbox
+
+A visual checkbox for a node in a `checkable` tree. Clicking it toggles the node's checked state without selecting it. Hidden from assistive technologies (`aria-hidden="true"`), since the treeitem carries `aria-checked`. Shares the node data attributes listed below.
+
+No props beyond the common polymorphic/HTML ones.
+
+| Data attribute             | Description                             |
+| :------------------------- | :-------------------------------------- |
+| data-state='checked'       | Present when the node is checked.       |
+| data-state='unchecked'     | Present when the node is not checked.   |
+| data-state='indeterminate' | Present when the node is indeterminate. |
+
+### Shared node data attributes
 
 `TreeView.Item`, `TreeView.Branch`, `TreeView.BranchControl`, `TreeView.ItemText`, `TreeView.ItemIndicator`, `TreeView.BranchTrigger`, `TreeView.BranchIndicator`, `TreeView.BranchContent` and `TreeView.NodeCheckbox` share these data attributes:
 
@@ -383,25 +483,45 @@ Every node part has a `--kb-tree-view-depth` CSS variable and a `data-depth` att
 | data-checked       | Present when the node is checked.                          |
 | data-indeterminate | Present when some of the leaves of the branch are checked. |
 
-### TreeView.ItemIndicator
+### useTreeViewContext
 
-| Prop       | Description                                                                                                                             |
-| :--------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
-| forceMount | `boolean` <br/> Used to force mounting when more control is needed. Useful when controlling animation with SolidJS animation libraries. |
+Returns the `TreeViewContextValue<T>` object. Must be called inside a `TreeView`.
 
-### TreeView.NodeCheckbox
+| Property          | Type                                                    | Description                                                                             |
+| :---------------- | :------------------------------------------------------ | :-------------------------------------------------------------------------------------- |
+| collection        | `Accessor<TreeCollection<T>>`                           | The current collection, including lazily loaded children.                               |
+| visibleCollection | `Accessor<TreeVisibleCollection<T>>`                    | The visible nodes in depth-first pre-order.                                             |
+| selectionManager  | `Accessor<SelectionManager>`                            | The selection and focus manager of the tree.                                            |
+| selectionMode     | `Accessor<SelectionMode>`                               | The active selection mode (`'none'`, `'single'`, or `'multiple'`).                      |
+| checkable         | `Accessor<boolean>`                                     | Whether the nodes have a checked state.                                                 |
+| expandOnClick     | `Accessor<boolean>`                                     | Whether clicking a branch control or pressing Enter toggles expansion.                  |
+| typeahead         | `Accessor<boolean>`                                     | Whether typeahead search is enabled.                                                    |
+| forceMount        | `Accessor<boolean>`                                     | Whether branch contents are force-mounted by default.                                   |
+| labelId           | `Accessor<string \| undefined>`                         | The `id` of the registered `TreeView.Label`, if any.                                    |
+| isExpanded        | `(value: string) => boolean`                            | Returns whether a branch is expanded.                                                   |
+| expand            | `(...values: string[]) => void`                         | Expands the given branches, loading their children if needed.                           |
+| collapse          | `(value: string) => void`                               | Collapses a branch. Moves focus to it if the focused node is inside.                    |
+| toggleExpanded    | `(value: string) => void`                               | Expands or collapses a branch.                                                          |
+| expandSiblings    | `(value: string) => void`                               | Expands every non-disabled branch among the siblings of a node, including itself.       |
+| isLoading         | `(value: string) => boolean`                            | Returns whether the children of a branch are currently loading.                         |
+| getCheckedState   | `(value: string) => TreeCheckedState`                   | Returns the checked state (`boolean \| 'indeterminate'`) of a node.                     |
+| toggleChecked     | `(value: string) => void`                               | Toggles the checked state of a node and its descendants.                                |
+| getNodeState      | `(node: T) => TreeViewNodeState<T> \| undefined`        | Returns the state of a node, or `undefined` if it is not in the collection.             |
+| focusNode         | `(value: string) => void`                               | Focuses a visible node.                                                                 |
 
-| Data attribute             | Description                             |
-| :------------------------- | :-------------------------------------- |
-| data-state='checked'       | Present when the node is checked.       |
-| data-state='unchecked'     | Present when the node is not checked.   |
-| data-state='indeterminate' | Present when the node is indeterminate. |
+### useTreeViewNodeContext
 
-### TreeView.BranchIndentGuide
+Returns the `TreeViewNodeContextValue<T>` object. Must be called inside a `TreeView.Item` or `TreeView.Branch`.
 
-| Data attribute | Description                      |
-| :------------- | :------------------------------- |
-| data-depth     | The 1-based depth of its branch. |
+| Property   | Type                            | Description                                                                              |
+| :--------- | :------------------------------ | :--------------------------------------------------------------------------------------- |
+| value      | `Accessor<string>`              | The unique value of the node.                                                            |
+| node       | `Accessor<T>`                   | The source node passed to `TreeView.Item` or `TreeView.Branch`.                          |
+| isBranch   | `Accessor<boolean>`             | Whether the node is a `TreeView.Branch`.                                                 |
+| state      | `Accessor<TreeViewNodeState<T>>`| The current state of the node (`value`, `depth`, `selected`, `expanded`, `checked`, ...). |
+| childNodes | `Accessor<T[]>`                 | The children of the node in the current collection, including lazily loaded ones.        |
+| controlId  | `Accessor<string \| undefined>` | The `id` of the `TreeView.BranchControl` that labels the branch, or `undefined`.         |
+| dataset    | `Accessor<TreeViewNodeDataSet>` | The shared `data-*` attributes of the node.                                              |
 
 ### createTreeCollection
 

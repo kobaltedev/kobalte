@@ -118,6 +118,7 @@ function TopLevelNodes() {
 
 type ExampleProps = Partial<TreeViewRootOptions<Node>> & {
 	children?: SolidElement;
+	dir?: "ltr" | "rtl" | "auto";
 };
 
 function TreeExample(props: ExampleProps) {
@@ -145,6 +146,7 @@ const tabStops = (tree: HTMLElement) =>
 
 describe("TreeView", () => {
 	afterEach(() => {
+		document.documentElement.removeAttribute("dir");
 		vi.useRealTimers();
 		vi.restoreAllMocks();
 	});
@@ -614,6 +616,100 @@ describe("TreeView", () => {
 			expect(node(getByTestId, "docs")).toHaveAttribute(
 				"aria-expanded",
 				"false",
+			);
+		});
+
+		it("follows dir=rtl on an ancestor or the document when the locale is LTR", () => {
+			document.documentElement.setAttribute("dir", "rtl");
+
+			const { getByTestId, getByRole, unmount } = render(() => <TreeExample />);
+
+			expect(getByTestId("root")).not.toHaveAttribute("dir");
+
+			fireEvent.focusIn(getByRole("tree"));
+			flush();
+
+			fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" });
+			flush();
+			expect(node(getByTestId, "docs")).toHaveAttribute(
+				"aria-expanded",
+				"true",
+			);
+
+			fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
+			flush();
+			expect(node(getByTestId, "docs")).toHaveAttribute(
+				"aria-expanded",
+				"false",
+			);
+
+			unmount();
+			document.documentElement.removeAttribute("dir");
+
+			const ancestor = render(() => (
+				<div dir="rtl">
+					<TreeExample />
+				</div>
+			));
+
+			fireEvent.focusIn(ancestor.getByRole("tree"));
+			flush();
+
+			fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" });
+			flush();
+			expect(node(ancestor.getByTestId, "docs")).toHaveAttribute(
+				"aria-expanded",
+				"true",
+			);
+		});
+
+		it("follows dir on TreeView or TreeView.Tree and falls back for dir=auto", () => {
+			const rtlRoot = render(() => <TreeExample dir="rtl" />);
+
+			expect(rtlRoot.getByTestId("root")).toHaveAttribute("dir", "rtl");
+			fireEvent.focusIn(rtlRoot.getByRole("tree"));
+			flush();
+
+			fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" });
+			flush();
+			expect(node(rtlRoot.getByTestId, "docs")).toHaveAttribute(
+				"aria-expanded",
+				"true",
+			);
+			rtlRoot.unmount();
+
+			const ltrOverride = render(() => (
+				<I18nProvider locale="ar">
+					<TreeExample dir="ltr" />
+				</I18nProvider>
+			));
+
+			expect(ltrOverride.getByTestId("root")).toHaveAttribute("dir", "ltr");
+			fireEvent.focusIn(ltrOverride.getByRole("tree"));
+			flush();
+
+			fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
+			flush();
+			expect(node(ltrOverride.getByTestId, "docs")).toHaveAttribute(
+				"aria-expanded",
+				"true",
+			);
+			ltrOverride.unmount();
+
+			const autoDir = render(() => (
+				<I18nProvider locale="ar">
+					<TreeExample dir="auto" />
+				</I18nProvider>
+			));
+
+			fireEvent.focusIn(autoDir.getByRole("tree"));
+			flush();
+
+			fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" });
+			flush();
+			expect(node(autoDir.getByTestId, "docs")).toHaveAttribute(
+				"aria-expanded",
+				"true",
 			);
 		});
 

@@ -2,6 +2,7 @@ import { renderToString } from "@solidjs/web";
 import { For, Show } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { I18nProvider } from "../i18n/index.tsx";
 import {
 	createTreeCollection,
 	TreeView,
@@ -48,6 +49,7 @@ function TreeNode(props: { node: Node }) {
 			fallback={
 				<TreeView.Item node={props.node} data-node={props.node.id}>
 					<TreeView.ItemText>{props.node.label}</TreeView.ItemText>
+					<TreeView.ItemIndicator data-indicator={props.node.id} />
 				</TreeView.Item>
 			}
 		>
@@ -171,5 +173,32 @@ describe("TreeView (SSR)", () => {
 			.join("\n");
 
 		expect(messages).not.toContain("SERVER_WRITE");
+	});
+
+	it("labels branches, supports multiple selection, forceMount, item indicator and RTL on the server", () => {
+		const html = renderToString(() => (
+			<I18nProvider locale="ar">
+				<TreeExample
+					selectionMode="multiple"
+					defaultSelectedValue={["readme"]}
+					forceMount
+				/>
+			</I18nProvider>
+		));
+
+		expect(html).toContain('dir="rtl"');
+		expect(html).toContain('aria-multiselectable="true"');
+		expect(html).toContain('data-indicator="readme"');
+		expect(html).not.toContain('data-indicator="report"');
+		// Collapsed branch children are still rendered when forceMount is true.
+		expect(html).toContain("Beach");
+
+		const docs = tagOf(html, "docs");
+		const labelledBy = docs.match(/aria-labelledby="([^"]+)"/)?.[1];
+		expect(labelledBy).toBeTruthy();
+		expect(html).toContain(`id="${labelledBy}"`);
+
+		const ltrHtml = renderToString(() => <TreeExample />);
+		expect(ltrHtml).not.toContain('dir="ltr"');
 	});
 });
