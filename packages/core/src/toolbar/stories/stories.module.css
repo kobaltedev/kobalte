@@ -1,0 +1,93 @@
+.toolbar {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: 4px;
+	border: 1px solid hsl(240 6% 90%);
+	border-radius: 8px;
+	background-color: white;
+}
+
+[data-theme*="dark"] .toolbar {
+	border-color: hsl(240 5% 26%);
+	background-color: hsl(240 4% 16%);
+}
+
+.toolbar[data-orientation="vertical"] {
+	flex-direction: column;
+	align-items: stretch;
+	width: max-content;
+}
+
+.button,
+.link {
+	appearance: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	height: 32px;
+	min-width: 32px;
+	padding: 0 8px;
+	border: none;
+	border-radius: 6px;
+	background-color: transparent;
+	color: inherit;
+	font-size: 14px;
+	text-decoration: none;
+	outline: none;
+	cursor: pointer;
+	user-select: none;
+	transition: background-color 150ms ease-in-out;
+}
+
+.button:hover,
+.link:hover {
+	background-color: hsl(240 5% 96%);
+}
+
+[data-theme*="dark"] .button:hover,
+[data-theme*="dark"] .link:hover {
+	background-color: hsl(240 5% 26%);
+}
+
+.button:focus-visible,
+.link:focus-visible {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: 2px;
+}
+
+.button[data-disabled],
+.link[data-disabled] {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.link {
+	color: hsl(200 98% 39%);
+}
+
+.separator {
+	align-self: stretch;
+	margin: 0 4px;
+	border: none;
+	border-left: 1px solid hsl(240 6% 90%);
+}
+
+.separator[data-orientation="horizontal"] {
+	margin: 4px 0;
+	border-left: none;
+	border-top: 1px solid hsl(240 6% 90%);
+}
+
+[data-theme*="dark"] .separator {
+	border-color: hsl(240 5% 26%);
+}
+
+.output {
+	margin-top: 8px;
+	font-size: 14px;
+}
+
+.wrapper {
+	font-family: sans-serif;
+}
