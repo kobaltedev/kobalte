@@ -1,10 +1,12 @@
-import { render } from "@solidjs/testing-library";
+import { cleanup, render } from "@solidjs/testing-library";
 import { createSignal, flush } from "solid-js";
 
 import * as Presence from ".";
 
 describe("Presence", () => {
 	afterEach(() => {
+		cleanup();
+		vi.clearAllTimers();
 		vi.useRealTimers();
 	});
 
@@ -120,5 +122,40 @@ describe("Presence", () => {
 		flush();
 
 		expect(queryByTestId("content")).toBeInTheDocument();
+	});
+
+	it("reports 'isEntering' while transitioning in", async () => {
+		vi.useFakeTimers();
+		const [present, setPresent] = createSignal(false);
+
+		const { getByTestId } = render(() => (
+			<Presence.Root present={present()} transitionDuration={200}>
+				{(state) => (
+					<div
+						data-testid="content"
+						data-visible={state.isVisible() ? "" : undefined}
+						data-entering={state.isEntering() ? "" : undefined}
+					/>
+				)}
+			</Presence.Root>
+		));
+
+		setPresent(true);
+		flush();
+
+		expect(getByTestId("content")).not.toHaveAttribute("data-visible");
+		expect(getByTestId("content")).toHaveAttribute("data-entering");
+
+		await vi.advanceTimersByTimeAsync(50);
+		flush();
+
+		expect(getByTestId("content")).toHaveAttribute("data-visible");
+		expect(getByTestId("content")).toHaveAttribute("data-entering");
+
+		await vi.advanceTimersByTimeAsync(200);
+		flush();
+
+		expect(getByTestId("content")).toHaveAttribute("data-visible");
+		expect(getByTestId("content")).not.toHaveAttribute("data-entering");
 	});
 });
