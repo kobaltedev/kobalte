@@ -23,17 +23,18 @@ import {
 	untrack,
 } from "solid-js";
 import { useFormControlContext } from "../form-control/index.ts";
-import {
-	createDateFormatter,
-	createFilter,
-	useLocale,
-} from "../i18n/index.tsx";
+import { createDateFormatter } from "../i18n/create-date-formatter.ts";
+import { createFilter } from "../i18n/create-filter.ts";
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
-import * as SpinButton from "../spin-button/index.tsx";
+import {
+	SpinButtonRoot,
+	type SpinButtonRootRenderProps,
+} from "../spin-button/spin-button-root.tsx";
 import { useDateFieldContext } from "./date-field-context.tsx";
 import type { DateSegment } from "./types.ts";
 
@@ -55,7 +56,7 @@ export interface DateFieldSegmentCommonProps<
 
 export interface DateFieldSegmentRenderProps
 	extends DateFieldSegmentCommonProps,
-		SpinButton.SpinButtonRootRenderProps {
+		SpinButtonRootRenderProps {
 	tabindex: string | number | false | undefined;
 	contenteditable: boolean | undefined;
 	inputmode: string | false | undefined;
@@ -519,7 +520,7 @@ export function DateFieldSegment<T extends ValidComponent = "div">(
 				</Polymorphic>
 			}
 		>
-			<SpinButton.Root
+			<SpinButtonRoot
 				ref={[setRef, untrack(() => mergedProps.ref)]}
 				tabindex={formControlContext.isDisabled() ? undefined : 0}
 				value={mergedProps.segment.value}
@@ -564,7 +565,7 @@ export function DateFieldSegment<T extends ValidComponent = "div">(
 				<Show when={resolvedChildren()} fallback={mergedProps.segment.text}>
 					{resolvedChildren()}
 				</Show>
-			</SpinButton.Root>
+			</SpinButtonRoot>
 		</Show>
 	);
 }

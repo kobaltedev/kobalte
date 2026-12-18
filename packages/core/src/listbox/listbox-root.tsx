@@ -34,7 +34,10 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
-import type { Collection, CollectionNode } from "../primitives/index.ts";
+import type {
+	Collection,
+	CollectionNode,
+} from "../primitives/create-collection/index.ts";
 import type {
 	FocusStrategy,
 	KeyboardDelegate,

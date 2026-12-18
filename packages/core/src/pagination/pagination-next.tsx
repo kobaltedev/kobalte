@@ -2,7 +2,10 @@ import { composeEventHandlers } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, omit } from "solid-js";
 
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { usePaginationContext } from "./pagination-context.tsx";
 
@@ -16,7 +19,7 @@ export interface PaginationNextCommonProps<
 
 export interface PaginationNextRenderProps
 	extends PaginationNextCommonProps,
-		Button.ButtonRootRenderProps {}
+		ButtonRootRenderProps {}
 
 export type PaginationNextProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
@@ -37,10 +40,8 @@ export function PaginationNext<T extends ValidComponent = "button">(
 
 	return (
 		<li>
-			<Button.Root<
-				Component<
-					Omit<PaginationNextRenderProps, keyof Button.ButtonRootRenderProps>
-				>
+			<ButtonRoot<
+				Component<Omit<PaginationNextRenderProps, keyof ButtonRootRenderProps>>
 			>
 				tabindex={
 					isDisabled() || context.page() === context.count() ? -1 : undefined

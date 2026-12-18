@@ -21,7 +21,7 @@ import {
 	untrack,
 } from "solid-js";
 
-import { createDateFormatter } from "../i18n/index.tsx";
+import { createDateFormatter } from "../i18n/create-date-formatter.ts";
 import {
 	type ElementOf,
 	Polymorphic,

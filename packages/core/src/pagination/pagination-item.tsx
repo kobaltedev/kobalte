@@ -2,7 +2,10 @@ import { composeEventHandlers } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, omit } from "solid-js";
 
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { usePaginationContext } from "./pagination-context.tsx";
 
@@ -19,7 +22,7 @@ export interface PaginationItemCommonProps<
 
 export interface PaginationItemRenderProps
 	extends PaginationItemCommonProps,
-		Button.ButtonRootRenderProps {
+		ButtonRootRenderProps {
 	"aria-current": "page" | undefined;
 	"data-current": "" | undefined;
 }
@@ -45,10 +48,8 @@ export function PaginationItem<T extends ValidComponent = "button">(
 
 	return (
 		<li>
-			<Button.Root<
-				Component<
-					Omit<PaginationItemRenderProps, keyof Button.ButtonRootRenderProps>
-				>
+			<ButtonRoot<
+				Component<Omit<PaginationItemRenderProps, keyof ButtonRootRenderProps>>
 			>
 				aria-current={isCurrent() ? "page" : undefined}
 				data-current={isCurrent() ? "" : undefined}

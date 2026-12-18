@@ -9,7 +9,7 @@
 import type { ValidComponent } from "@solidjs/web";
 import { type Component, omit } from "solid-js";
 
-import * as Link from "../link/index.tsx";
+import { LinkRoot, type LinkRootRenderProps } from "../link/link-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 
 export interface BreadcrumbsLinkOptions {
@@ -55,10 +55,8 @@ export function BreadcrumbsLink<T extends ValidComponent = "a">(
 	};
 
 	return (
-		<Link.Root<
-			Component<
-				Omit<BreadcrumbsLinkRenderProps, keyof Link.LinkRootRenderProps>
-			>
+		<LinkRoot<
+			Component<Omit<BreadcrumbsLinkRenderProps, keyof LinkRootRenderProps>>
 		>
 			disabled={props.disabled || props.current}
 			aria-current={ariaCurrent()}

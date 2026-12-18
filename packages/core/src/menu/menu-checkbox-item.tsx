@@ -2,7 +2,7 @@ import type { ValidComponent } from "@solidjs/web";
 import { type Component, merge, omit } from "solid-js";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 
-import { createToggleState } from "../primitives/index.ts";
+import { createToggleState } from "../primitives/create-toggle-state/index.ts";
 import {
 	MenuItemBase,
 	type MenuItemBaseCommonProps,

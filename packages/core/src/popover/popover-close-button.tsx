@@ -2,7 +2,10 @@ import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, omit } from "solid-js";
 
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { type PopoverDataSet, usePopoverContext } from "./popover-context.tsx";
 
@@ -17,7 +20,7 @@ export interface PopoverCloseButtonCommonProps<
 
 export interface PopoverCloseButtonRenderProps
 	extends PopoverCloseButtonCommonProps,
-		Button.ButtonRootRenderProps,
+		ButtonRootRenderProps,
 		PopoverDataSet {}
 
 export type PopoverCloseButtonProps<
@@ -42,9 +45,9 @@ export function PopoverCloseButton<T extends ValidComponent = "button">(
 	};
 
 	return (
-		<Button.Root<
+		<ButtonRoot<
 			Component<
-				Omit<PopoverCloseButtonRenderProps, keyof Button.ButtonRootRenderProps>
+				Omit<PopoverCloseButtonRenderProps, keyof ButtonRootRenderProps>
 			>
 		>
 			aria-label={p["aria-label"] || context.translations().dismiss}

@@ -2,10 +2,14 @@ import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, createMemo, omit } from "solid-js";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
-import * as Slider from "../slider/index.tsx";
+import {
+	SliderThumb,
+	type SliderThumbOptions,
+	type SliderThumbRenderProps,
+} from "../slider/slider-thumb.tsx";
 import { useColorSliderContext } from "./color-slider-context.tsx";
 
-export interface ColorSliderThumbOptions extends Slider.SliderThumbOptions {}
+export interface ColorSliderThumbOptions extends SliderThumbOptions {}
 
 export interface ColorSliderThumbCommonProps<
 	_T extends HTMLElement = HTMLElement,
@@ -15,7 +19,7 @@ export interface ColorSliderThumbCommonProps<
 
 export interface ColorSliderThumbRenderProps
 	extends ColorSliderThumbCommonProps,
-		Slider.SliderThumbRenderProps {}
+		SliderThumbRenderProps {}
 
 export type ColorSliderThumbProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
@@ -44,10 +48,8 @@ export function ColorSliderThumb<T extends ValidComponent = "span">(
 	});
 
 	return (
-		<Slider.Thumb<
-			Component<
-				Omit<ColorSliderThumbRenderProps, keyof Slider.SliderThumbRenderProps>
-			>
+		<SliderThumb<
+			Component<Omit<ColorSliderThumbRenderProps, keyof SliderThumbRenderProps>>
 		>
 			style={combineStyle(
 				{

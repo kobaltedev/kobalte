@@ -7,7 +7,7 @@ import { fireEvent, render, screen } from "@solidjs/testing-library";
 import { Portal } from "@solidjs/web";
 import { flush } from "solid-js";
 import { vi } from "vitest";
-import { I18nProvider } from "../i18n/index.tsx";
+import { I18nProvider } from "../i18n/i18n-provider.tsx";
 import * as Toast from ".";
 import { toaster } from "./toaster.ts";
 import type { ShowToastOptions } from "./types.ts";

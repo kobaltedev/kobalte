@@ -1,3 +1,4 @@
+import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import { createFormResetListener } from "@solid-primitives/form";
 import { parseColor } from "@solid-primitives/utils/colors";
 import type { JSX, ValidComponent } from "@solidjs/web";
@@ -14,14 +15,17 @@ import {
 } from "solid-js";
 import { ColorPickerContext } from "../color-picker/color-picker-context.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
-import { createControllableSignal } from "../primitives/index.ts";
-import * as TextField from "../text-field/index.tsx";
+import {
+	TextFieldRoot,
+	type TextFieldRootOptions,
+	type TextFieldRootRenderProps,
+} from "../text-field/text-field-root.tsx";
 import {
 	ColorFieldContext,
 	type ColorFieldContextValue,
 } from "./color-field-context.tsx";
 
-export interface ColorFieldRootOptions extends TextField.TextFieldRootOptions {}
+export interface ColorFieldRootOptions extends TextFieldRootOptions {}
 
 export interface ColorFieldRootCommonProps<
 	T extends HTMLElement = HTMLElement,
@@ -32,7 +36,7 @@ export interface ColorFieldRootCommonProps<
 
 export interface ColorFieldRootRenderProps
 	extends ColorFieldRootCommonProps,
-		TextField.TextFieldRootRenderProps {}
+		TextFieldRootRenderProps {}
 
 export type ColorFieldRootProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
@@ -170,12 +174,9 @@ export function ColorFieldRoot<T extends ValidComponent = "div">(
 
 	return (
 		<ColorFieldContext value={context}>
-			<TextField.Root<
+			<TextFieldRoot<
 				Component<
-					Omit<
-						ColorFieldRootRenderProps,
-						keyof TextField.TextFieldRootRenderProps
-					>
+					Omit<ColorFieldRootRenderProps, keyof TextFieldRootRenderProps>
 				>
 			>
 				ref={[setRef, untrack(() => mergedProps.ref)]}

@@ -28,17 +28,15 @@ import {
 	untrack,
 } from "solid-js";
 import { Popper, type PopperRootOptions } from "../popper/index.tsx";
+import { getSafeAreaPolygon } from "../popper/safe-area-polygon.ts";
 import type { Placement } from "../popper/utils.ts";
-import {
-	createDisclosureState,
-	createRegisterId,
-} from "../primitives/index.ts";
+import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
+import { createRegisterId } from "../primitives/create-register-id/index.ts";
 import {
 	TooltipContext,
 	type TooltipContextValue,
 	type TooltipDataSet,
 } from "./tooltip-context.tsx";
-import { getTooltipSafeArea } from "./utils.ts";
 
 const tooltips: any = {};
 let tooltipsCounter = 0;
@@ -307,7 +305,7 @@ export function TooltipRoot(props: TooltipRootProps) {
 			return;
 		}
 
-		return getTooltipSafeArea(placement, triggerEl, contentEl);
+		return getSafeAreaPolygon(placement, triggerEl, contentEl);
 	};
 
 	const onHoverOutside = (event: PointerEvent) => {

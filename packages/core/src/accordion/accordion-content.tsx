@@ -9,7 +9,11 @@
 import { combineStyle } from "@solid-primitives/props";
 import type { ValidComponent } from "@solidjs/web";
 import { type Component, createEffect, merge, omit } from "solid-js";
-import * as Collapsible from "../collapsible/index.tsx";
+import {
+	CollapsibleContent,
+	type CollapsibleContentCommonProps,
+	type CollapsibleContentRenderProps,
+} from "../collapsible/collapsible-content.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { useAccordionItemContext } from "./accordion-item-context.tsx";
 
@@ -17,13 +21,13 @@ export interface AccordionContentOptions {}
 
 export interface AccordionContentCommonProps<
 	T extends HTMLElement = HTMLElement,
-> extends Collapsible.CollapsibleContentCommonProps<T> {
+> extends CollapsibleContentCommonProps<T> {
 	id: string;
 }
 
 export interface AccordionContentRenderProps
 	extends AccordionContentCommonProps,
-		Collapsible.CollapsibleContentRenderProps {
+		CollapsibleContentRenderProps {
 	role: "region";
 	"aria-labelledby": string | undefined;
 }
@@ -54,12 +58,9 @@ export function AccordionContent<T extends ValidComponent = "div">(
 	);
 
 	return (
-		<Collapsible.Content<
+		<CollapsibleContent<
 			Component<
-				Omit<
-					AccordionContentRenderProps,
-					keyof Collapsible.CollapsibleContentRenderProps
-				>
+				Omit<AccordionContentRenderProps, keyof CollapsibleContentRenderProps>
 			>
 		>
 			role="region"

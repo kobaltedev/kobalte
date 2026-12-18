@@ -10,7 +10,10 @@ import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, omit, type Ref, untrack } from "solid-js";
 
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { type PopoverDataSet, usePopoverContext } from "./popover-context.tsx";
 
@@ -26,7 +29,7 @@ export interface PopoverTriggerCommonProps<
 
 export interface PopoverTriggerRenderProps
 	extends PopoverTriggerCommonProps,
-		Button.ButtonRootRenderProps,
+		ButtonRootRenderProps,
 		PopoverDataSet {
 	"aria-haspopup": "dialog";
 	"aria-expanded": "true" | "false";
@@ -63,10 +66,8 @@ export function PopoverTrigger<T extends ValidComponent = "button">(
 	};
 
 	return (
-		<Button.Root<
-			Component<
-				Omit<PopoverTriggerRenderProps, keyof Button.ButtonRootRenderProps>
-			>
+		<ButtonRoot<
+			Component<Omit<PopoverTriggerRenderProps, keyof ButtonRootRenderProps>>
 		>
 			ref={[context.setTriggerRef, untrack(() => p.ref)]}
 			aria-haspopup="dialog"

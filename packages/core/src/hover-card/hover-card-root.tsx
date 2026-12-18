@@ -22,14 +22,14 @@ import {
 	untrack,
 } from "solid-js";
 import { Popper, type PopperRootOptions } from "../popper/index.tsx";
+import { getSafeAreaPolygon } from "../popper/safe-area-polygon.ts";
 import type { Placement } from "../popper/utils.ts";
-import { createDisclosureState } from "../primitives/index.ts";
+import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
 import {
 	HoverCardContext,
 	type HoverCardContextValue,
 	type HoverCardDataSet,
 } from "./hover-card-context.tsx";
-import { getHoverCardSafeArea } from "./utils.ts";
 
 export interface HoverCardRootOptions
 	extends Omit<
@@ -182,7 +182,7 @@ export function HoverCardRoot(props: HoverCardRootProps) {
 			return;
 		}
 
-		return getHoverCardSafeArea(placement, triggerEl, contentEl);
+		return getSafeAreaPolygon(placement, triggerEl, contentEl);
 	};
 
 	const onHoverOutside = (event: PointerEvent) => {

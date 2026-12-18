@@ -56,15 +56,6 @@
 		"test": "vitest run",
 		"typecheck": "tsc --noEmit"
 	},
-	"dependencies": {
-		"@solid-primitives/event-listener": "catalog:",
-		"@solid-primitives/keyed": "catalog:",
-		"@solid-primitives/map": "catalog:",
-		"@solid-primitives/media": "catalog:",
-		"@solid-primitives/props": "catalog:",
-		"@solid-primitives/refs": "catalog:",
-		"@solid-primitives/utils": "catalog:"
-	},
 	"peerDependencies": {
 		"@solidjs/web": "^2.0.0",
 		"solid-js": "^2.0.0"

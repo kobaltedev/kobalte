@@ -21,17 +21,11 @@ catalog:
   "@solid-primitives/form": 1.0.2
   "@solid-primitives/i18n": 3.0.1
   "@solid-primitives/interaction": 1.2.3
-  "@solid-primitives/keyboard": 2.1.1
-  "@solid-primitives/keyed": 3.0.1
-  "@solid-primitives/map": 1.0.0
-  "@solid-primitives/media": 4.0.1
   "@solid-primitives/platform": 1.0.0
   "@solid-primitives/presence": 1.1.1
   "@solid-primitives/props": 4.0.0
-  "@solid-primitives/refs": 3.0.1
   "@solid-primitives/resize-observer": 4.1.2
   "@solid-primitives/scroll": 3.1.2
-  "@solid-primitives/upload": 1.0.1
   "@solid-primitives/utils": 7.1.1
 overrides:
   # Keep signals in lockstep with the catalog (overrides can't use catalog:)

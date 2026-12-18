@@ -3,7 +3,7 @@ import { fireEvent, render } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
 import { createSignal, flush } from "solid-js";
 import { expect, vi } from "vitest";
-import { I18nProvider } from "../i18n/index.tsx";
+import { I18nProvider } from "../i18n/i18n-provider.tsx";
 import * as NumberField from ".";
 
 describe("NumberField", () => {

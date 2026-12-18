@@ -9,13 +9,17 @@ import {
 } from "solid-js";
 
 import { useFormControlContext } from "../form-control/index.ts";
-import * as Listbox from "../listbox/index.tsx";
+import {
+	ListboxRoot,
+	type ListboxRootOptions,
+	type ListboxRootRenderProps,
+} from "../listbox/listbox-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { useComboboxContext } from "./combobox-context.tsx";
 
 export interface ComboboxListboxOptions<Option, OptGroup = never>
 	extends Pick<
-		Listbox.ListboxRootOptions<Option, OptGroup>,
+		ListboxRootOptions<Option, OptGroup>,
 		"scrollRef" | "scrollToItem" | "children"
 	> {}
 
@@ -28,7 +32,7 @@ export interface ComboboxListboxCommonProps<
 
 export interface ComboboxListboxRenderProps
 	extends ComboboxListboxCommonProps,
-		Listbox.ListboxRootRenderProps {
+		ListboxRootRenderProps {
 	"aria-label": string | undefined;
 	"aria-labelledby": string | undefined;
 }
@@ -74,12 +78,10 @@ export function ComboboxListbox<
 	);
 
 	return (
-		<Listbox.Root<
+		<ListboxRoot<
 			Option,
 			OptGroup,
-			Component<
-				Omit<ComboboxListboxRenderProps, keyof Listbox.ListboxRootRenderProps>
-			>
+			Component<Omit<ComboboxListboxRenderProps, keyof ListboxRootRenderProps>>
 		>
 			ref={[context.setListboxRef, untrack(() => mergedProps.ref)]}
 			state={context.listState()}

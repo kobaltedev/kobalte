@@ -1,7 +1,10 @@
 import { composeEventHandlers } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, omit } from "solid-js";
-import * as Button from "../button";
+import {
+	ButtonRoot,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic";
 import { useStepsContext } from "./steps-context";
 
@@ -15,7 +18,7 @@ export interface StepsPrevTriggerCommonProps<
 
 export interface StepsPrevTriggerRenderProps
 	extends StepsPrevTriggerCommonProps,
-		Button.ButtonRootRenderProps {
+		ButtonRootRenderProps {
 	disabled: boolean | undefined;
 }
 
@@ -35,10 +38,8 @@ export function StepsPrevTrigger<T extends ValidComponent = "button">(
 	const others = omit(props as StepsPrevTriggerProps, "onClick");
 
 	return (
-		<Button.Root<
-			Component<
-				Omit<StepsPrevTriggerRenderProps, keyof Button.ButtonRootRenderProps>
-			>
+		<ButtonRoot<
+			Component<Omit<StepsPrevTriggerRenderProps, keyof ButtonRootRenderProps>>
 		>
 			onClick={composeEventHandlers([props.onClick, context.goToPrevStep])}
 			disabled={!context.hasPrevStep()}

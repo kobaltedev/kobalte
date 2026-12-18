@@ -7,7 +7,7 @@ import {
 } from "solid-js";
 
 import type { ListState } from "../list/index.ts";
-import type { CollectionNode } from "../primitives/index.ts";
+import type { CollectionNode } from "../primitives/create-collection/index.ts";
 import type { FocusStrategy, KeyboardDelegate } from "../selection/index.ts";
 
 export interface SelectDataSet {

@@ -1,5 +1,4 @@
 import type { ValidationState } from "@kobalte/utils";
-import type { UploadFile } from "@solid-primitives/upload";
 import type { ValidComponent } from "@solidjs/web";
 import {
 	createSignal,
@@ -27,6 +26,7 @@ import {
 import {
 	FileFieldContext,
 	type FileFieldContextValue,
+	type UploadFile,
 } from "./file-field-context.tsx";
 import type { Accept, Details, FileError, FileRejection } from "./types.ts";
 import { getFiles, parseAcceptedTypes } from "./util.ts";

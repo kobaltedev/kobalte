@@ -10,20 +10,24 @@ import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, omit, untrack } from "solid-js";
 
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootCommonProps,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { useDialogContext } from "./dialog-context.tsx";
 
 export interface DialogTriggerOptions {}
 
 export interface DialogTriggerCommonProps<T extends HTMLElement = HTMLElement>
-	extends Button.ButtonRootCommonProps<T> {
+	extends ButtonRootCommonProps<T> {
 	onClick: JSX.EventHandlerUnion<T, MouseEvent>;
 }
 
 export interface DialogTriggerRenderProps
 	extends DialogTriggerCommonProps,
-		Button.ButtonRootRenderProps {
+		ButtonRootRenderProps {
 	"aria-haspopup": "dialog";
 	"aria-expanded": "true" | "false";
 	"aria-controls": string | undefined;
@@ -52,10 +56,8 @@ export function DialogTrigger<T extends ValidComponent = "button">(
 	};
 
 	return (
-		<Button.Root<
-			Component<
-				Omit<DialogTriggerRenderProps, keyof Button.ButtonRootRenderProps>
-			>
+		<ButtonRoot<
+			Component<Omit<DialogTriggerRenderProps, keyof ButtonRootRenderProps>>
 		>
 			ref={[context.setTriggerRef, untrack(() => p.ref)]}
 			aria-haspopup="dialog"
