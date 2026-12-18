@@ -1,6 +1,7 @@
 import { type Accessor, createContext, useContext } from "solid-js";
 
 import type { ListState } from "../list/index.ts";
+import type { Collection, CollectionNode } from "../primitives/index.ts";
 import type { TagsInputIntlTranslations } from "./tags-input.intl.ts";
 
 export interface TagsInputContextValue {
@@ -99,4 +100,38 @@ export function useTagsInputContext() {
 	}
 
 	return context;
+}
+
+export function isTagItemDisabled(
+	collection: Collection<CollectionNode>,
+	index: number,
+): boolean {
+	return collection.getItem(String(index))?.disabled ?? false;
+}
+
+export function findPreviousEnabledTagIndex(
+	collection: Collection<CollectionNode>,
+	fromIndex: number,
+): number | undefined {
+	for (let i = fromIndex - 1; i >= 0; i--) {
+		if (!isTagItemDisabled(collection, i)) {
+			return i;
+		}
+	}
+
+	return undefined;
+}
+
+export function findNextEnabledTagIndex(
+	collection: Collection<CollectionNode>,
+	length: number,
+	fromIndex: number,
+): number | undefined {
+	for (let i = fromIndex + 1; i < length; i++) {
+		if (!isTagItemDisabled(collection, i)) {
+			return i;
+		}
+	}
+
+	return undefined;
 }

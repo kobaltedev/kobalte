@@ -31,6 +31,7 @@ import {
 	type TagsInputIntlTranslations,
 } from "./tags-input.intl.ts";
 import {
+	isTagItemDisabled,
 	TagsInputContext,
 	type TagsInputContextValue,
 } from "./tags-input-context.tsx";
@@ -312,6 +313,12 @@ export function TagsInputRoot<T extends ValidComponent = "div">(
 	const isInteractive = () =>
 		!formControlContext.isDisabled() && !formControlContext.isReadOnly();
 
+	const {
+		DomCollectionProvider,
+		listState,
+		focusItemAt: focusRovingKey,
+	} = createRovingCollection();
+
 	const sanitize = (raw: string) => {
 		let candidate = mergedProps.sanitizeValue
 			? mergedProps.sanitizeValue(raw)
@@ -402,7 +409,11 @@ export function TagsInputRoot<T extends ValidComponent = "div">(
 
 		const current = tags();
 
-		if (index < 0 || index >= current.length) {
+		if (
+			index < 0 ||
+			index >= current.length ||
+			isTagItemDisabled(listState().collection(), index)
+		) {
 			return;
 		}
 
@@ -429,7 +440,11 @@ export function TagsInputRoot<T extends ValidComponent = "div">(
 
 		const current = tags();
 
-		if (index < 0 || index >= current.length) {
+		if (
+			index < 0 ||
+			index >= current.length ||
+			isTagItemDisabled(listState().collection(), index)
+		) {
 			return false;
 		}
 
@@ -469,12 +484,6 @@ export function TagsInputRoot<T extends ValidComponent = "div">(
 		announce(translations().tagsCleared, "polite");
 	};
 
-	const {
-		DomCollectionProvider,
-		listState,
-		focusItemAt: focusRovingKey,
-	} = createRovingCollection();
-
 	const [ref, setRef] = createSignal<HTMLElement>();
 	const [inputRef, setInputRef] = createSignal<HTMLInputElement>();
 
@@ -501,6 +510,10 @@ export function TagsInputRoot<T extends ValidComponent = "div">(
 		isAtMax: () => tags().length >= max(),
 		editingIndex,
 		setEditingIndex: (index) => {
+			if (index != null && isTagItemDisabled(listState().collection(), index)) {
+				return;
+			}
+
 			setEditingIndex(index);
 
 			if (index != null) {

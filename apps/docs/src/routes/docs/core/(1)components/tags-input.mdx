@@ -51,7 +51,7 @@ import {
 - Add tags with <kbd>Enter</kbd>, or by typing a delimiter (a character or a `RegExp`).
 - Optional paste splitting: paste a delimited list and each value becomes its own tag.
 - Remove the last tag with <kbd>Backspace</kbd> from an empty input, a focused tag with <kbd>Backspace</kbd> or <kbd>Delete</kbd>, or any tag with its delete trigger.
-- Roving focus between tags and the input with the arrow keys.
+- Roving focus between tags and the input with the arrow keys, following the `dir` attribute or the locale direction in RTL layouts.
 - Edit a tag in place (double click, or focus it and press <kbd>Enter</kbd>).
 - Duplicates rejected by default, a `max` tag count (optionally overflowable), a `maxLength` per tag, a `sanitizeValue` function and a custom `validate` function, with an `onValueInvalid` callback that says why a tag was rejected.
 - Leftover input text can be added or cleared when the input loses focus.
@@ -453,6 +453,6 @@ Returns the state of the closest `TagsInput`, for building custom parts.
 | <kbd>Escape</kbd>                                     | While editing a tag, cancels the change.                                                                     |
 | <kbd>Backspace</kbd>                                  | In an empty input, removes the last tag. On a focused tag, removes it.                                       |
 | <kbd>Delete</kbd>                                     | On a focused tag, removes it.                                                                                |
-| <kbd>ArrowLeft</kbd>                                  | With the caret at the start of the input, focuses the last tag. On a tag, focuses the previous tag.         |
-| <kbd>ArrowRight</kbd>                                 | On a tag, focuses the next tag, or the input after the last one.                                             |
+| <kbd>ArrowLeft</kbd>                                  | With the caret at the start of the input, focuses the last tag. On a tag, focuses the previous tag. (Reversed in RTL.) |
+| <kbd>ArrowRight</kbd>                                 | On a tag, focuses the next tag, or the input after the last one. (Reversed in RTL.)                                    |
 | <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>V</kbd>         | With `addOnPaste`, adds every pasted value as a tag.                                                         |

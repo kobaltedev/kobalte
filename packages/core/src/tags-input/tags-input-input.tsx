@@ -7,12 +7,17 @@ import {
 	type FormControlDataSet,
 	useFormControlContext,
 } from "../form-control/index.ts";
+import { getElementDirection } from "../i18n/get-element-direction.ts";
+import { useLocale } from "../i18n/index.tsx";
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
-import { useTagsInputContext } from "./tags-input-context.tsx";
+import {
+	findPreviousEnabledTagIndex,
+	useTagsInputContext,
+} from "./tags-input-context.tsx";
 
 export interface TagsInputInputOptions {}
 
@@ -53,6 +58,7 @@ export function TagsInputInput<T extends ValidComponent = "input">(
 ) {
 	const formControlContext = useFormControlContext();
 	const context = useTagsInputContext();
+	const { direction: localeDirection } = useLocale();
 
 	const mergedProps = merge(
 		{ id: context.generateId("input") },
@@ -142,6 +148,8 @@ export function TagsInputInput<T extends ValidComponent = "input">(
 		}
 
 		const target = e.currentTarget;
+		const isRtl = getElementDirection(target, localeDirection()) === "rtl";
+		const prevKey = isRtl ? "ArrowRight" : "ArrowLeft";
 
 		switch (e.key) {
 			case "Enter": {
@@ -167,14 +175,17 @@ export function TagsInputInput<T extends ValidComponent = "input">(
 
 				break;
 			}
-			case "ArrowLeft": {
-				if (
-					context.value().length > 0 &&
-					target.selectionStart === 0 &&
-					target.selectionEnd === 0
-				) {
-					e.preventDefault();
-					context.focusItemAt(context.value().length - 1);
+			case prevKey: {
+				if (target.selectionStart === 0 && target.selectionEnd === 0) {
+					const prevIndex = findPreviousEnabledTagIndex(
+						context.listState().collection(),
+						context.value().length,
+					);
+
+					if (prevIndex !== undefined) {
+						e.preventDefault();
+						context.focusItemAt(prevIndex);
+					}
 				}
 
 				break;

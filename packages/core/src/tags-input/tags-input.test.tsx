@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render } from "@solidjs/testing-library";
 import { createSignal, For, flush } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { I18nProvider } from "../i18n/index.tsx";
 import { destroyAnnouncer } from "../live-announcer/index.ts";
 import type { TagsInputRootProps } from ".";
 import * as TagsInput from ".";
@@ -50,6 +51,7 @@ function TagsExample(props: TagsInputRootProps) {
 
 describe("TagsInput", () => {
 	afterEach(() => {
+		document.documentElement.removeAttribute("dir");
 		cleanup();
 		destroyAnnouncer();
 		vi.restoreAllMocks();
@@ -674,14 +676,174 @@ describe("TagsInput", () => {
 
 		const item = getAllByTestId("item")[0];
 		expect(item).toHaveAttribute("data-disabled", "");
+		expect(item).toHaveAttribute("aria-disabled", "true");
 		expect(getAllByTestId("item-delete")[0]).toBeDisabled();
 
 		fireEvent.keyDown(item, { key: "Backspace" });
+		fireEvent.keyDown(item, { key: "Delete" });
+		fireEvent.keyDown(item, { key: "Enter" });
 		fireEvent.dblClick(item);
 		flush();
 
 		expect(queryAllByTestId("item-text")).toHaveLength(1);
 		expect(queryAllByTestId("item-input")).toHaveLength(0);
+	});
+
+	it("skips disabled tags during arrow navigation and Backspace from the input", () => {
+		const { getByTestId, getAllByTestId, queryAllByTestId } = render(() => (
+			<TagsInput.Root defaultValue={["a", "b", "c", "d"]}>
+				{(state) => (
+					<>
+						<TagsInput.Control>
+							<For each={state.value()} keyed={false}>
+								{(value, index) => (
+									<TagsInput.Item
+										data-testid="item"
+										value={value()}
+										index={index}
+										disabled={value() === "b" || value() === "d"}
+									>
+										<TagsInput.ItemText data-testid="item-text" />
+									</TagsInput.Item>
+								)}
+							</For>
+							<TagsInput.Input data-testid="input" />
+						</TagsInput.Control>
+					</>
+				)}
+			</TagsInput.Root>
+		));
+
+		const input = getByTestId("input") as HTMLInputElement;
+		const items = getAllByTestId("item");
+
+		expect(items[0]).not.toHaveAttribute("aria-disabled");
+		expect(items[1]).toHaveAttribute("aria-disabled", "true");
+		expect(items[2]).not.toHaveAttribute("aria-disabled");
+		expect(items[3]).toHaveAttribute("aria-disabled", "true");
+
+		// Backspace from empty input must not remove trailing disabled tag "d".
+		input.focus();
+		flush();
+		fireEvent.keyDown(input, { key: "Backspace" });
+		flush();
+		expect(queryAllByTestId("item-text").map((el) => el.textContent)).toEqual([
+			"a",
+			"b",
+			"c",
+			"d",
+		]);
+
+		// ArrowLeft from input skips disabled "d" and lands on "c".
+		fireEvent.keyDown(input, { key: "ArrowLeft" });
+		flush();
+		expect(document.activeElement).toBe(items[2]);
+
+		// ArrowLeft from "c" skips disabled "b" and lands on "a".
+		fireEvent.keyDown(items[2], { key: "ArrowLeft" });
+		flush();
+		expect(document.activeElement).toBe(items[0]);
+
+		// ArrowRight from "a" skips disabled "b" and lands on "c".
+		fireEvent.keyDown(items[0], { key: "ArrowRight" });
+		flush();
+		expect(document.activeElement).toBe(items[2]);
+
+		// ArrowRight from "c" skips trailing disabled "d" and exits to input.
+		fireEvent.keyDown(items[2], { key: "ArrowRight" });
+		flush();
+		expect(document.activeElement).toBe(input);
+
+		// Deleting "c" skips disabled "b" and focuses "a".
+		items[2].focus();
+		flush();
+		fireEvent.keyDown(items[2], { key: "Backspace" });
+		flush();
+		expect(queryAllByTestId("item-text").map((el) => el.textContent)).toEqual([
+			"a",
+			"b",
+			"d",
+		]);
+		expect(document.activeElement).toBe(getAllByTestId("item")[0]);
+
+		// Deleting "a" leaves only disabled tags, so focus moves to the input.
+		fireEvent.keyDown(getAllByTestId("item")[0], { key: "Delete" });
+		flush();
+		expect(queryAllByTestId("item-text").map((el) => el.textContent)).toEqual([
+			"b",
+			"d",
+		]);
+		expect(document.activeElement).toBe(input);
+	});
+
+	it("a focused disabled tag allows arrow keys to move focus off it without editing or deleting", () => {
+		const [disableMiddle, setDisableMiddle] = createSignal(false);
+
+		const { getByTestId, getAllByTestId, queryAllByTestId } = render(() => (
+			<TagsInput.Root defaultValue={["a", "b", "c"]}>
+				{(state) => (
+					<TagsInput.Control>
+						<For each={state.value()} keyed={false}>
+							{(value, index) => (
+								<TagsInput.Item
+									data-testid="item"
+									value={value()}
+									index={index}
+									disabled={value() === "b" && disableMiddle()}
+								>
+									<TagsInput.ItemPreview>
+										<TagsInput.ItemText data-testid="item-text" />
+									</TagsInput.ItemPreview>
+									<TagsInput.ItemInput data-testid="item-input" />
+								</TagsInput.Item>
+							)}
+						</For>
+						<TagsInput.Input data-testid="input" />
+					</TagsInput.Control>
+				)}
+			</TagsInput.Root>
+		));
+
+		const items = getAllByTestId("item");
+
+		// Focus tag "b" while enabled, then disable it while focused.
+		items[1].focus();
+		flush();
+		setDisableMiddle(true);
+		flush();
+
+		expect(items[1]).toHaveAttribute("aria-disabled", "true");
+		expect(document.activeElement).toBe(items[1]);
+
+		// Backspace, Delete, and Enter do not delete or edit the disabled tag.
+		fireEvent.keyDown(items[1], { key: "Backspace" });
+		fireEvent.keyDown(items[1], { key: "Delete" });
+		fireEvent.keyDown(items[1], { key: "Enter" });
+		flush();
+		expect(queryAllByTestId("item-text")).toHaveLength(3);
+		expect(queryAllByTestId("item-input")).toHaveLength(0);
+
+		// ArrowLeft moves focus off the disabled tag to "a".
+		fireEvent.keyDown(items[1], { key: "ArrowLeft" });
+		flush();
+		expect(document.activeElement).toBe(items[0]);
+
+		// Re-focus "b" (by enabling briefly, focusing, disabling) and test ArrowRight.
+		setDisableMiddle(false);
+		flush();
+		items[1].focus();
+		flush();
+		setDisableMiddle(true);
+		flush();
+
+		fireEvent.keyDown(items[1], { key: "ArrowRight" });
+		flush();
+		expect(document.activeElement).toBe(items[2]);
+
+		// ArrowRight from "c" moves to input.
+		fireEvent.keyDown(items[2], { key: "ArrowRight" });
+		flush();
+		expect(document.activeElement).toBe(getByTestId("input"));
 	});
 
 	it("labels the delete and clear triggers, and lets translations override them", () => {
@@ -733,6 +895,11 @@ describe("TagsInput", () => {
 		flush();
 
 		expect(politeLog).toHaveTextContent("Removed tag b");
+
+		fireEvent.input(input, { target: { value: "c,d," } });
+		flush();
+
+		expect(politeLog).toHaveTextContent("Added 2 tags");
 	});
 
 	it("clear trigger moves focus to the input", () => {
@@ -970,5 +1137,147 @@ describe("TagsInput", () => {
 			"aria-labelledby",
 			`external ${getByText("Tags").id}`,
 		);
+	});
+
+	describe("arrow key direction (RTL / dir)", () => {
+		it("follows dir=rtl on the document when the locale is LTR", () => {
+			document.documentElement.setAttribute("dir", "rtl");
+
+			const { getByTestId, getAllByTestId } = render(() => (
+				<TagsExample defaultValue={["a", "b", "c"]} />
+			));
+
+			const input = getByTestId("input") as HTMLInputElement;
+			const items = getAllByTestId("item");
+
+			input.focus();
+			flush();
+
+			// ArrowLeft does not enter tags in RTL.
+			fireEvent.keyDown(input, { key: "ArrowLeft" });
+			flush();
+			expect(document.activeElement).toBe(input);
+
+			// ArrowRight enters the last tag ("c").
+			fireEvent.keyDown(input, { key: "ArrowRight" });
+			flush();
+			expect(document.activeElement).toBe(items[2]);
+
+			// ArrowRight moves to previous tags ("b", then "a").
+			fireEvent.keyDown(items[2], { key: "ArrowRight" });
+			flush();
+			expect(document.activeElement).toBe(items[1]);
+
+			fireEvent.keyDown(items[1], { key: "ArrowRight" });
+			flush();
+			expect(document.activeElement).toBe(items[0]);
+
+			// ArrowLeft moves to next tags ("b", "c"), then back to input.
+			fireEvent.keyDown(items[0], { key: "ArrowLeft" });
+			flush();
+			expect(document.activeElement).toBe(items[1]);
+
+			fireEvent.keyDown(items[1], { key: "ArrowLeft" });
+			flush();
+			expect(document.activeElement).toBe(items[2]);
+
+			fireEvent.keyDown(items[2], { key: "ArrowLeft" });
+			flush();
+			expect(document.activeElement).toBe(input);
+		});
+
+		it("follows dir=rtl on an ancestor element", () => {
+			const { getByTestId, getAllByTestId } = render(() => (
+				<div dir="rtl">
+					<TagsExample defaultValue={["a", "b"]} />
+				</div>
+			));
+
+			const input = getByTestId("input") as HTMLInputElement;
+			const items = getAllByTestId("item");
+
+			input.focus();
+			flush();
+
+			fireEvent.keyDown(input, { key: "ArrowRight" });
+			flush();
+			expect(document.activeElement).toBe(items[1]);
+
+			fireEvent.keyDown(items[1], { key: "ArrowRight" });
+			flush();
+			expect(document.activeElement).toBe(items[0]);
+
+			fireEvent.keyDown(items[0], { key: "ArrowLeft" });
+			flush();
+			expect(document.activeElement).toBe(items[1]);
+
+			fireEvent.keyDown(items[1], { key: "ArrowLeft" });
+			flush();
+			expect(document.activeElement).toBe(input);
+		});
+
+		it("falls back to the locale direction without a dir attribute", () => {
+			const { getByTestId, getAllByTestId } = render(() => (
+				<I18nProvider locale="ar">
+					<TagsExample defaultValue={["a", "b"]} />
+				</I18nProvider>
+			));
+
+			const input = getByTestId("input") as HTMLInputElement;
+			const items = getAllByTestId("item");
+
+			input.focus();
+			flush();
+
+			fireEvent.keyDown(input, { key: "ArrowRight" });
+			flush();
+			expect(document.activeElement).toBe(items[1]);
+
+			fireEvent.keyDown(items[1], { key: "ArrowLeft" });
+			flush();
+			expect(document.activeElement).toBe(input);
+		});
+
+		it("lets dir=ltr win over an RTL locale", () => {
+			const { getByTestId, getAllByTestId } = render(() => (
+				<I18nProvider locale="ar">
+					<div dir="ltr">
+						<TagsExample defaultValue={["a", "b"]} />
+					</div>
+				</I18nProvider>
+			));
+
+			const input = getByTestId("input") as HTMLInputElement;
+			const items = getAllByTestId("item");
+
+			input.focus();
+			flush();
+
+			fireEvent.keyDown(input, { key: "ArrowLeft" });
+			flush();
+			expect(document.activeElement).toBe(items[1]);
+
+			fireEvent.keyDown(items[1], { key: "ArrowRight" });
+			flush();
+			expect(document.activeElement).toBe(input);
+		});
+
+		it("falls back to the locale direction for dir=auto", () => {
+			const { getByTestId, getAllByTestId } = render(() => (
+				<div dir="auto">
+					<TagsExample defaultValue={["a", "b"]} />
+				</div>
+			));
+
+			const input = getByTestId("input") as HTMLInputElement;
+			const items = getAllByTestId("item");
+
+			input.focus();
+			flush();
+
+			fireEvent.keyDown(input, { key: "ArrowLeft" });
+			flush();
+			expect(document.activeElement).toBe(items[1]);
+		});
 	});
 });

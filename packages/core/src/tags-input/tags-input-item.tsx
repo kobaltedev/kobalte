@@ -9,13 +9,19 @@ import {
 	untrack,
 } from "solid-js";
 import { useFormControlContext } from "../form-control/index.ts";
+import { getElementDirection } from "../i18n/get-element-direction.ts";
+import { useLocale } from "../i18n/index.tsx";
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
 import { createRovingCollectionItem } from "../primitives/create-roving-collection/index.ts";
-import { useTagsInputContext } from "./tags-input-context.tsx";
+import {
+	findNextEnabledTagIndex,
+	findPreviousEnabledTagIndex,
+	useTagsInputContext,
+} from "./tags-input-context.tsx";
 import { TagsInputItemContext } from "./tags-input-item-context.tsx";
 
 export interface TagsInputItemOptions {
@@ -40,6 +46,7 @@ export interface TagsInputItemCommonProps<T extends HTMLElement = HTMLElement> {
 
 export interface TagsInputItemRenderProps extends TagsInputItemCommonProps {
 	tabindex: number | undefined;
+	"aria-disabled": "true" | undefined;
 	"data-highlighted": "" | undefined;
 	"data-disabled": "" | undefined;
 	"data-value": string;
@@ -61,6 +68,7 @@ export function TagsInputItem<T extends ValidComponent = "div">(
 
 	const formControlContext = useFormControlContext();
 	const context = useTagsInputContext();
+	const { direction: localeDirection } = useLocale();
 
 	const defaultId = context.generateId(`item-${createUniqueId()}`);
 
@@ -113,10 +121,6 @@ export function TagsInputItem<T extends ValidComponent = "div">(
 	const onKeyDown: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent> = (e) => {
 		callHandler(e, mergedProps.onKeyDown as typeof onKeyDown);
 
-		if (isDisabled()) {
-			return;
-		}
-
 		// While this tag is being edited, its `TagsInput.ItemInput` owns all
 		// keyboard handling (typing, cursor movement, commit/cancel) — don't
 		// also interpret the same keys as tag-level shortcuts.
@@ -124,49 +128,76 @@ export function TagsInputItem<T extends ValidComponent = "div">(
 			return;
 		}
 
+		const isRtl =
+			getElementDirection(e.currentTarget, localeDirection()) === "rtl";
+		const prevKey = isRtl ? "ArrowRight" : "ArrowLeft";
+		const nextKey = isRtl ? "ArrowLeft" : "ArrowRight";
+
 		switch (e.key) {
 			case "Enter":
+				if (isDisabled()) {
+					break;
+				}
+
 				e.preventDefault();
 				startEditing();
 				break;
 			case "Backspace":
 			case "Delete": {
-				if (formControlContext.isReadOnly()) {
+				if (isDisabled() || formControlContext.isReadOnly()) {
 					break;
 				}
 
 				e.preventDefault();
 
 				const index = mergedProps.index;
-				const remaining = context.value().length - 1;
+				const collection = context.listState().collection();
+				const length = context.value().length;
+				const nextIndex = findNextEnabledTagIndex(collection, length, index);
+				const prevIndex = findPreviousEnabledTagIndex(collection, index);
 
 				context.removeTagAt(index);
 
-				if (remaining <= 0) {
-					context.focusInput();
+				if (nextIndex !== undefined) {
+					context.focusItemAt(nextIndex - 1);
+				} else if (prevIndex !== undefined) {
+					context.focusItemAt(prevIndex);
 				} else {
-					context.focusItemAt(Math.min(index, remaining - 1));
+					context.focusInput();
 				}
 
 				break;
 			}
-			case "ArrowLeft":
-				if (mergedProps.index > 0) {
+			case prevKey: {
+				const prevIndex = findPreviousEnabledTagIndex(
+					context.listState().collection(),
+					mergedProps.index,
+				);
+
+				if (prevIndex !== undefined) {
 					e.preventDefault();
-					context.focusItemAt(mergedProps.index - 1);
+					context.focusItemAt(prevIndex);
 				}
 
 				break;
-			case "ArrowRight":
+			}
+			case nextKey: {
 				e.preventDefault();
 
-				if (mergedProps.index < context.value().length - 1) {
-					context.focusItemAt(mergedProps.index + 1);
+				const nextIndex = findNextEnabledTagIndex(
+					context.listState().collection(),
+					context.value().length,
+					mergedProps.index,
+				);
+
+				if (nextIndex !== undefined) {
+					context.focusItemAt(nextIndex);
 				} else {
 					context.focusInput();
 				}
 
 				break;
+			}
 		}
 	};
 
@@ -189,6 +220,7 @@ export function TagsInputItem<T extends ValidComponent = "div">(
 				ref={[(el) => (ref = el), untrack(() => mergedProps.ref)]}
 				id={mergedProps.id}
 				tabindex={selectableItem.tabIndex()}
+				aria-disabled={isDisabled() ? "true" : undefined}
 				data-highlighted={isHighlighted() ? "" : undefined}
 				data-disabled={isDisabled() ? "" : undefined}
 				data-value={mergedProps.value}

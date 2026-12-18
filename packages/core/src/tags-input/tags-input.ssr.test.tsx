@@ -85,4 +85,19 @@ describe("TagsInput (SSR)", () => {
 			error.mockRestore();
 		}
 	});
+
+	it("renders aria-disabled on disabled items", () => {
+		const html = renderToString(() => (
+			<TagsInput.Root defaultValue={["a", "b"]}>
+				<TagsInput.Item value="a" index={0} disabled>
+					<TagsInput.ItemText />
+				</TagsInput.Item>
+				<TagsInput.Item value="b" index={1}>
+					<TagsInput.ItemText />
+				</TagsInput.Item>
+			</TagsInput.Root>
+		));
+
+		expect(attr(html, "aria-disabled")).toEqual(["true"]);
+	});
 });

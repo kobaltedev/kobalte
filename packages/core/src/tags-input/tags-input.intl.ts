@@ -1,7 +1,5 @@
 export const TAGS_INPUT_INTL_TRANSLATIONS = {
-	// Announced to screen readers when a tag is added.
-	tagAdded: (value: string) => `Added tag ${value}`,
-	// Announced to screen readers when several tags are added at once (paste, delimiter).
+	// Announced to screen readers when one or more tags are added.
 	tagsAdded: (values: string[]) =>
 		values.length === 1
 			? `Added tag ${values[0]}`
