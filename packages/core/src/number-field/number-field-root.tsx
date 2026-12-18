@@ -255,10 +255,11 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 		},
 	});
 
-	// The text the input shows.
+	// The parsed numeric value and the text the input shows.
+	const rawValue = createMemo(() => parseRawValue(value()));
 	const displayText = (raw: number) =>
 		Number.isNaN(raw) ? "" : formatNumber(raw);
-	const displayValue = () => displayText(parseRawValue(value()));
+	const displayValue = createMemo(() => displayText(rawValue()));
 
 	function isAllowedInput(char: string): boolean {
 		if (mergedProps.allowedInput !== undefined)
@@ -351,10 +352,16 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 	// the input handler returns the value from before the write, which would put
 	// the previous text back for the rest of the task.
 	createEffect(
-		() => ({
-			...getInputValues(value()),
-			inputEventCount: inputEventCount(),
-		}),
+		() => {
+			const raw = rawValue();
+			return {
+				input: inputRef(),
+				hidden: hiddenInputRef(),
+				text: displayValue(),
+				raw: Number.isNaN(raw) ? "" : String(raw),
+				inputEventCount: inputEventCount(),
+			};
+		},
 		(values) => {
 			// A reset button can also flush a parent's value or format change
 			// before native reset, so keep the defaults in sync with the result.
@@ -374,7 +381,7 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 	const context: NumberFieldContextValue = {
 		value,
 		setValue,
-		rawValue: () => parseRawValue(value()),
+		rawValue,
 		generateId: (suffix: string) =>
 			`${untrack(() => access(formControlProps.id))}-${suffix}`,
 		formatNumber,
@@ -481,13 +488,10 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 	// callback is owned by `<NumberField>`'s scope there, and writing state
 	// from it throws `REACTIVE_WRITE_IN_OWNED_SCOPE` and halts reactivity.
 	createEffect(
-		() => {
-			const text = value();
-			return text === undefined ? undefined : parseRawValue(text);
-		},
-		(rawValue) => {
-			if (rawValue === undefined) return;
-			untrack(() => mergedProps.onRawValueChange)?.(rawValue);
+		() => (value() === undefined ? undefined : rawValue()),
+		(raw) => {
+			if (raw === undefined) return;
+			untrack(() => mergedProps.onRawValueChange)?.(raw);
 		},
 	);
 

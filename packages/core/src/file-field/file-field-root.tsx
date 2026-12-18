@@ -7,7 +7,9 @@ import {
 	createUniqueId,
 	merge,
 	omit,
+	onCleanup,
 	snapshot,
+	untrack,
 } from "solid-js";
 import {
 	createFormControl,
@@ -170,6 +172,9 @@ export function FileField<T extends ValidComponent = "div">(
 			setRejectedFilesState(() => rejectedFiles);
 		} else {
 			if (acceptedFiles.length > 0 && acceptedFiles.length === 1) {
+				for (const prevFile of snapshot(acceptedFilesState)) {
+					URL.revokeObjectURL(prevFile.source);
+				}
 				setAcceptedFilesState(() => [uploadAcceptedFiles[0]]);
 				setRejectedFilesState(() => rejectedFiles);
 			} else if (rejectedFiles.length > 0 && rejectedFiles.length === 1) {
@@ -224,6 +229,12 @@ export function FileField<T extends ValidComponent = "div">(
 			rejectedFiles: [...snapshot(rejectedFilesState)],
 		});
 	};
+
+	onCleanup(() => {
+		for (const file of untrack(() => snapshot(acceptedFilesState))) {
+			URL.revokeObjectURL(file.source);
+		}
+	});
 
 	// `merge` treats an explicit `undefined` as a value, so fall back to the default when reading.
 	const id = () => mergedProps.id ?? defaultId;

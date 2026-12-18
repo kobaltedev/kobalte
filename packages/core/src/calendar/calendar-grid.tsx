@@ -25,6 +25,7 @@ import {
 	addDuration,
 	type DateDuration,
 	endOfMonth,
+	isSameDay,
 	startOfWeek,
 } from "./date-math.ts";
 import { getVisibleRangeDescription } from "./utils.ts";
@@ -114,11 +115,21 @@ export function CalendarGrid<T extends ValidComponent = "table">(
 	});
 
 	const visibleRangeDescription = createMemo(() => {
+		const gridStart = startDate();
+		const gridEnd = endDate();
+		if (
+			!mergedProps.offset &&
+			isSameDay(gridStart, rootContext.startDate()) &&
+			isSameDay(gridEnd, rootContext.endDate())
+		) {
+			return rootContext.visibleRangeDescription();
+		}
+
 		return getVisibleRangeDescription(
 			rootContext.locale(),
 			rootContext.translations(),
-			startDate(),
-			endDate(),
+			gridStart,
+			gridEnd,
 			true,
 		);
 	});

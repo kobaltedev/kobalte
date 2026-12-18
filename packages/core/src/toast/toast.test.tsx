@@ -863,6 +863,73 @@ describe("Toast", () => {
 			expect(list).toHaveFocus();
 		});
 	});
+
+	describe("Timer and progress fill cleanup", () => {
+		it("does not double-start close timers on mount and clears them on unmount", async () => {
+			const onResume = vi.fn();
+
+			const { unmount } = render(() => (
+				<Toast.Region duration={5000}>
+					<Toast.List />
+				</Toast.Region>
+			));
+
+			toaster.show((props) => (
+				<Toast.Root toastId={props.toastId} onResume={onResume}>
+					<Toast.Title>Hello</Toast.Title>
+				</Toast.Root>
+			));
+			await Promise.resolve();
+			flush();
+
+			expect(onResume).not.toHaveBeenCalled();
+			expect(vi.getTimerCount()).toBe(1);
+
+			unmount();
+			expect(vi.getTimerCount()).toBe(0);
+		});
+
+		it("throttles Toast.ProgressFill interval instead of 0ms busy loop and clears on unmount", async () => {
+			const { getByTestId, unmount } = render(() => (
+				<Toast.Region duration={5000}>
+					<Toast.List />
+				</Toast.Region>
+			));
+
+			toaster.show((props) => (
+				<Toast.Root toastId={props.toastId}>
+					<Toast.ProgressTrack>
+						<Toast.ProgressFill data-testid="fill" />
+					</Toast.ProgressTrack>
+				</Toast.Root>
+			));
+			await Promise.resolve();
+			flush();
+
+			const fill = getByTestId("fill");
+			expect(
+				fill.style.getPropertyValue("--kb-toast-progress-fill-width"),
+			).toBe("100%");
+			// 1 close timeout + 1 progress interval
+			expect(vi.getTimerCount()).toBe(2);
+
+			// Interval is Math.max(16, Math.floor(5000 / 100)) = 50ms, not a 0ms busy loop.
+			vi.advanceTimersByTime(49);
+			flush();
+			expect(
+				fill.style.getPropertyValue("--kb-toast-progress-fill-width"),
+			).toBe("100%");
+
+			vi.advanceTimersByTime(1);
+			flush();
+			expect(
+				fill.style.getPropertyValue("--kb-toast-progress-fill-width"),
+			).toBe("99%");
+
+			unmount();
+			expect(vi.getTimerCount()).toBe(0);
+		});
+	});
 });
 
 describe("Toast exit animation", () => {

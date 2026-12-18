@@ -8,13 +8,11 @@
  */
 
 import { callHandler, visuallyHiddenStyles } from "@kobalte/utils";
-import { createFormResetListener } from "@solid-primitives/form";
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
 	createEffect,
 	createSignal,
-	flush,
 	merge,
 	omit,
 	type Ref,
@@ -164,20 +162,6 @@ export function CheckboxInput<T extends ValidComponent = "input">(
 		},
 		{ defer: true },
 	);
-
-	// The `reset` event fires before the browser resets the form controls, which
-	// sets every input's `checked` to its `defaultChecked` (always false, since
-	// `checked` is set as a property). An input whose state the reset does not
-	// change is never re-rendered, so sync it once the native reset is done.
-	createFormResetListener(ref, () => {
-		queueMicrotask(() => {
-			flush();
-			const el = untrack(ref);
-			if (el) {
-				el.checked = untrack(() => context.checked());
-			}
-		});
-	});
 
 	// indeterminate is a property, but it can only be set via javascript
 	// https://css-tricks.com/indeterminate-checkboxes/

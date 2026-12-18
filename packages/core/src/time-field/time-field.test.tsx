@@ -375,4 +375,19 @@ describe("TimeField", () => {
 			diagnostics.stop();
 		}
 	});
+
+	it("auto-advances to the next segment after typing two digits in a two-digit segment", () => {
+		const onChangeSpy = vi.fn();
+		const { getAllByRole } = render(() => (
+			<TimeFieldExample onChange={onChangeSpy} />
+		));
+
+		const [hour, minute] = getAllByRole("spinbutton");
+
+		hour!.focus();
+		typeText("05");
+
+		expect(onChangeSpy).toHaveBeenLastCalledWith({ hour: 5 });
+		expect(document.activeElement).toBe(minute);
+	});
 });

@@ -46,22 +46,33 @@ export const RTL_LANGS = new Set([
 	"yi",
 ]);
 
+const rtlCache = new Map<string, boolean>();
+
 /**
  * Determines if a locale is read right to left using [Intl.Locale]
  * {@link https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale}.
  */
 export function isRTL(locale: string) {
+	const cached = rtlCache.get(locale);
+	if (cached !== undefined) {
+		return cached;
+	}
+
+	let rtl: boolean;
 	// If the Intl.Locale API is available, use it to get the script for the locale.
 	// This is more accurate than guessing by language, since languages can be written in multiple scripts.
 	if (Intl.Locale) {
 		const script = new Intl.Locale(locale).maximize().script ?? "";
 
-		return RTL_SCRIPTS.has(script);
+		rtl = RTL_SCRIPTS.has(script);
+	} else {
+		// If not, just guess by the language (first part of the locale)
+		const lang = locale.split("-")[0];
+		rtl = RTL_LANGS.has(lang);
 	}
 
-	// If not, just guess by the language (first part of the locale)
-	const lang = locale.split("-")[0];
-	return RTL_LANGS.has(lang);
+	rtlCache.set(locale, rtl);
+	return rtl;
 }
 
 export function getReadingDirection(locale: string): Direction {

@@ -15,8 +15,10 @@ import {
 	createUniqueId,
 	merge,
 	omit,
+	untrack,
 } from "solid-js";
 import { createColorPickerBinding } from "../color-picker/create-color-picker-binding.ts";
+import { formatColorChannelValue } from "../colors/format-channel-value.ts";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import * as Slider from "../slider/index.tsx";
 import {
@@ -155,17 +157,21 @@ export function ColorSliderRoot<T extends ValidComponent = "div">(
 		);
 	};
 
-	const channelRange = createMemo(() =>
-		color()!.getChannelRange(mergedProps.channel),
-	);
+	const colorSpace = createMemo(() => color()!.getColorSpace());
 
-	const getValueLabel = createMemo(() => {
+	const channelRange = createMemo(() => {
+		colorSpace();
+		const channel = mergedProps.channel;
+		return untrack(color)!.getChannelRange(channel);
+	});
+
+	const getValueLabel = () => {
 		if (mergedProps.getValueLabel) {
 			return mergedProps.getValueLabel(color()!);
 		}
 
-		return color()!.formatChannelValue(mergedProps.channel);
-	});
+		return formatColorChannelValue(color()!, mergedProps.channel);
+	};
 
 	const getDisplayColor = createMemo(() => {
 		switch (mergedProps.channel) {

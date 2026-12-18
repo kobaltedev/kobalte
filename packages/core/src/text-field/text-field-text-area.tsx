@@ -88,10 +88,11 @@ export function TextFieldTextArea<T extends ValidComponent = "textarea">(
 	const id = () => mergedProps.id ?? defaultId;
 
 	createEffect(
-		() => ({ autoResize: mergedProps.autoResize, value: context.value() }),
-		({ autoResize }) => {
+		() => (mergedProps.autoResize ? (context.value() ?? "") : undefined),
+		(value) => {
+			if (value === undefined) return;
 			const el = untrack(ref);
-			if (!el || !autoResize) return;
+			if (!el) return;
 			adjustHeight(el);
 		},
 	);
