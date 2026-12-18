@@ -9,6 +9,8 @@ import {
 	untrack,
 } from "solid-js";
 import { useFormControlContext } from "../form-control/index.ts";
+import { getElementDirection } from "../i18n/get-element-direction.ts";
+import { useLocale } from "../i18n/index.tsx";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -35,6 +37,7 @@ export interface ComboboxControlItemCommonProps<
 	id: string;
 	ref: Ref<T>;
 	onKeyDown: JSX.EventHandlerUnion<T, KeyboardEvent>;
+	onMouseDown: JSX.EventHandlerUnion<T, MouseEvent>;
 	onFocus: JSX.EventHandlerUnion<T, FocusEvent>;
 	onBlur: JSX.EventHandlerUnion<T, FocusEvent>;
 }
@@ -42,6 +45,7 @@ export interface ComboboxControlItemCommonProps<
 export interface ComboboxControlItemRenderProps
 	extends ComboboxControlItemCommonProps {
 	tabindex: number | undefined;
+	"aria-disabled": "true" | undefined;
 	"data-highlighted": "" | undefined;
 	"data-disabled": "" | undefined;
 }
@@ -69,11 +73,14 @@ export type ComboboxControlItemProps<
 export function ComboboxControlItem<Option, T extends ValidComponent = "div">(
 	props: PolymorphicProps<T, ComboboxControlItemProps<Option, T>>,
 ) {
-	let ref: HTMLElement | undefined;
+	const [ref, setRef] = createSignal<HTMLElement | undefined>(undefined, {
+		ownedWrite: true,
+	});
 
 	const formControlContext = useFormControlContext();
 	const context = useComboboxContext();
 	const controlContext = useComboboxControlContext();
+	const { direction: localeDirection } = useLocale();
 
 	const defaultId = context.generateId(`control-item-${createUniqueId()}`);
 
@@ -90,6 +97,7 @@ export function ComboboxControlItem<Option, T extends ValidComponent = "div">(
 		"textValue",
 		"id",
 		"onKeyDown",
+		"onMouseDown",
 		"onFocus",
 		"onBlur",
 	);
@@ -105,7 +113,7 @@ export function ComboboxControlItem<Option, T extends ValidComponent = "div">(
 			textValue: () => mergedProps.textValue,
 			disabled: isDisabled,
 		},
-		() => ref,
+		ref,
 	);
 
 	// Highlighted while the element itself has focus. The roving focused key
@@ -116,16 +124,24 @@ export function ComboboxControlItem<Option, T extends ValidComponent = "div">(
 	const onKeyDown: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent> = (e) => {
 		callHandler(e, mergedProps.onKeyDown as typeof onKeyDown);
 
-		if (isDisabled()) {
+		if (e.defaultPrevented || isDisabled()) {
 			return;
 		}
 
 		const selectedCount = context.selectedOptions().length;
+		const isRtl =
+			getElementDirection(e.currentTarget, localeDirection()) === "rtl";
+		const prevKey = isRtl ? "ArrowRight" : "ArrowLeft";
+		const nextKey = isRtl ? "ArrowLeft" : "ArrowRight";
 
 		switch (e.key) {
 			case "Backspace":
 			case "Delete": {
-				if (formControlContext.isReadOnly()) {
+				if (
+					formControlContext.isReadOnly() ||
+					(context.listState().selectionManager().disallowEmptySelection() &&
+						selectedCount <= 1)
+				) {
 					break;
 				}
 
@@ -144,14 +160,14 @@ export function ComboboxControlItem<Option, T extends ValidComponent = "div">(
 
 				break;
 			}
-			case "ArrowLeft":
+			case prevKey:
 				if (mergedProps.index > 0) {
 					e.preventDefault();
 					controlContext.focusItemAt(String(mergedProps.index - 1));
 				}
 
 				break;
-			case "ArrowRight":
+			case nextKey:
 				e.preventDefault();
 
 				if (mergedProps.index < selectedCount - 1) {
@@ -167,16 +183,25 @@ export function ComboboxControlItem<Option, T extends ValidComponent = "div">(
 	return (
 		<Polymorphic<ComboboxControlItemRenderProps>
 			as="div"
-			ref={[(el) => (ref = el), untrack(() => mergedProps.ref)]}
+			ref={[setRef, untrack(() => mergedProps.ref)]}
 			id={mergedProps.id}
 			tabindex={selectableItem.tabIndex()}
-			data-highlighted={isHighlighted() ? "" : undefined}
+			aria-disabled={isDisabled() ? "true" : undefined}
+			data-highlighted={isHighlighted() && !isDisabled() ? "" : undefined}
 			data-disabled={isDisabled() ? "" : undefined}
 			onKeyDown={onKeyDown}
+			onMouseDown={composeEventHandlers([
+				mergedProps.onMouseDown,
+				selectableItem.onMouseDown,
+			])}
 			onFocus={composeEventHandlers([
 				mergedProps.onFocus,
 				selectableItem.onFocus,
-				() => setIsHighlighted(true),
+				() => {
+					if (!isDisabled()) {
+						setIsHighlighted(true);
+					}
+				},
 			])}
 			onBlur={composeEventHandlers([
 				mergedProps.onBlur,

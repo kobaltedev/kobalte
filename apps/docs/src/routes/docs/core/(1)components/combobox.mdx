@@ -691,7 +691,7 @@ function MultipleSelectionExample() {
 
 #### Keyboard-navigable chips
 
-Rendering selected options with `Combobox.ControlItem` instead of a plain element turns them into a roving-tabindex chip list: <kbd>ArrowLeft</kbd> at the start of `Combobox.Input` focuses the last chip, <kbd>ArrowLeft</kbd>/<kbd>ArrowRight</kbd> move focus between chips (and back to `Combobox.Input` after the last one), and <kbd>Backspace</kbd>/<kbd>Delete</kbd> remove the focused chip and move focus to a neighbor. This is opt-in — the plain `state.selectedOptions()` + `state.remove(option)` pattern above still works without it.
+Rendering selected options with `Combobox.ControlItem` instead of a plain element turns them into a roving-tabindex chip list: <kbd>ArrowLeft</kbd> (<kbd>ArrowRight</kbd> in RTL) at the start of `Combobox.Input` focuses the last chip, <kbd>ArrowLeft</kbd>/<kbd>ArrowRight</kbd> move focus between chips following the layout direction (and back to `Combobox.Input` after the last one), and <kbd>Backspace</kbd>/<kbd>Delete</kbd> remove the focused chip and move focus to a neighbor. This is opt-in — the plain `state.selectedOptions()` + `state.remove(option)` pattern above still works without it.
 
 `Combobox.ControlItem` requires `option`, `index`, and `textValue` props, and **must** be rendered with `<For each={state.selectedOptions()} keyed={false}>`, not the default keyed `<For>` — keeping the same chip DOM node across removals (rather than remounting it) is what lets roving focus land on the correct neighbor.
 

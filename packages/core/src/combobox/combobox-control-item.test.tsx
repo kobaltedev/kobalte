@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render } from "@solidjs/testing-library";
 import { createSignal, For, flush } from "solid-js";
+import { I18nProvider } from "../i18n/index.tsx";
 import * as Combobox from ".";
 
 interface DataSourceItem {
@@ -13,13 +14,24 @@ const DATA_SOURCE: DataSourceItem[] = [
 	{ key: "cherry", label: "Cherry" },
 ];
 
-function ComboboxExample(props: { readOnly?: boolean }) {
-	const [value, setValue] = createSignal<DataSourceItem[]>([...DATA_SOURCE]);
+function ComboboxExample(props: {
+	readOnly?: boolean;
+	disabled?: boolean;
+	disallowEmptySelection?: boolean;
+	dir?: "ltr" | "rtl";
+	initialValue?: DataSourceItem[];
+}) {
+	const [value, setValue] = createSignal<DataSourceItem[]>(
+		props.initialValue ?? [...DATA_SOURCE],
+	);
 
 	return (
 		<Combobox.Root<DataSourceItem>
+			dir={props.dir}
 			multiple
 			readOnly={props.readOnly}
+			disabled={props.disabled}
+			disallowEmptySelection={props.disallowEmptySelection}
 			value={value()}
 			onChange={(v) => setValue(v)}
 			options={DATA_SOURCE}
@@ -186,5 +198,106 @@ describe("Combobox.ControlItem", () => {
 		flush();
 
 		expect(getAllByTestId("chip")).toHaveLength(3);
+	});
+
+	it("marks chips aria-disabled and non-tabbable when the combobox is disabled", () => {
+		const { getAllByTestId } = render(() => <ComboboxExample disabled />);
+
+		const chips = getAllByTestId("chip");
+
+		for (const chip of chips) {
+			expect(chip).toHaveAttribute("aria-disabled", "true");
+			expect(chip).toHaveAttribute("data-disabled", "");
+			expect(chip).not.toHaveAttribute("tabindex");
+			expect(chip).not.toHaveAttribute("data-highlighted");
+		}
+
+		fireEvent.keyDown(chips[1], { key: "Backspace" });
+		flush();
+		expect(getAllByTestId("chip")).toHaveLength(3);
+	});
+
+	it("follows dir='rtl' for arrow-key navigation between chips and the input", () => {
+		const { getByTestId, getAllByTestId } = render(() => (
+			<ComboboxExample dir="rtl" />
+		));
+
+		const input = getByTestId("input") as HTMLInputElement;
+		const chips = getAllByTestId("chip");
+
+		// In RTL, ArrowRight at the start of the input moves into the last chip,
+		// while ArrowLeft stays in the input.
+		input.focus();
+		input.setSelectionRange(0, 0);
+		flush();
+
+		fireEvent.keyDown(input, { key: "ArrowLeft" });
+		flush();
+		expect(document.activeElement).toBe(input);
+
+		fireEvent.keyDown(input, { key: "ArrowRight" });
+		flush();
+		expect(document.activeElement).toBe(chips[2]);
+
+		// In RTL, ArrowRight moves toward earlier chips (index - 1).
+		fireEvent.keyDown(chips[2], { key: "ArrowRight" });
+		flush();
+		expect(document.activeElement).toBe(chips[1]);
+
+		fireEvent.keyDown(chips[1], { key: "ArrowRight" });
+		flush();
+		expect(document.activeElement).toBe(chips[0]);
+
+		// In RTL, ArrowLeft moves toward later chips (index + 1) and exits to input.
+		fireEvent.keyDown(chips[0], { key: "ArrowLeft" });
+		flush();
+		expect(document.activeElement).toBe(chips[1]);
+
+		fireEvent.keyDown(chips[1], { key: "ArrowLeft" });
+		flush();
+		expect(document.activeElement).toBe(chips[2]);
+
+		fireEvent.keyDown(chips[2], { key: "ArrowLeft" });
+		flush();
+		expect(document.activeElement).toBe(input);
+	});
+
+	it("falls back to locale direction when no dir attribute is set", () => {
+		const { getByTestId, getAllByTestId } = render(() => (
+			<I18nProvider locale="ar-AE">
+				<ComboboxExample />
+			</I18nProvider>
+		));
+
+		const input = getByTestId("input") as HTMLInputElement;
+		const chips = getAllByTestId("chip");
+
+		input.focus();
+		input.setSelectionRange(0, 0);
+		flush();
+
+		fireEvent.keyDown(input, { key: "ArrowRight" });
+		flush();
+		expect(document.activeElement).toBe(chips[2]);
+
+		fireEvent.keyDown(chips[2], { key: "ArrowLeft" });
+		flush();
+		expect(document.activeElement).toBe(input);
+	});
+
+	it("keeps focus on the chip when disallowEmptySelection blocks removing the last chip", () => {
+		const { getAllByTestId } = render(() => (
+			<ComboboxExample disallowEmptySelection initialValue={[DATA_SOURCE[0]]} />
+		));
+
+		const chip = getAllByTestId("chip")[0];
+		chip.focus();
+		flush();
+
+		fireEvent.keyDown(chip, { key: "Backspace" });
+		flush();
+
+		expect(getAllByTestId("chip")).toHaveLength(1);
+		expect(document.activeElement).toBe(chip);
 	});
 });

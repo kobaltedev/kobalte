@@ -655,7 +655,11 @@ export function ComboboxBase<
 			suppressInputFocusOnSelectionChange = true;
 		}
 
-		listState.selectionManager().toggleSelection(getOptionValue(option));
+		try {
+			listState.selectionManager().toggleSelection(getOptionValue(option));
+		} finally {
+			suppressInputFocusOnSelectionChange = false;
+		}
 	};
 
 	const open = (
