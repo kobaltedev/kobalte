@@ -114,8 +114,8 @@ export function DateFieldSegment<T extends ValidComponent = "div">(
 	let composition: string | null = "";
 
 	// spin buttons cannot be focused with VoiceOver on iOS.
-	const touchPropOverrides = createMemo(() => {
-		return (
+	const touchPropOverrides = createMemo<ComponentProps<"div">>(
+		() =>
 			isIOS
 				? {
 						role: "textbox",
@@ -124,9 +124,9 @@ export function DateFieldSegment<T extends ValidComponent = "div">(
 						"aria-valuetext": undefined,
 						"aria-valuenow": undefined,
 					}
-				: {}
-		) as ComponentProps<"div">;
-	});
+				: {},
+		{ ssrSource: "client", loadingValue: {} },
+	);
 
 	const firstSegment = createMemo(() =>
 		context.segments().find((s) => s.isEditable),
@@ -211,23 +211,17 @@ export function DateFieldSegment<T extends ValidComponent = "div">(
 	});
 
 	const am = createMemo(() => {
-		const date = new Date();
-		date.setHours(0);
-
 		return (
 			amPmFormatter()
-				.formatToParts(date)
+				.formatToParts(new Date(2024, 0, 1, 0, 0, 0))
 				.find((part) => part.type === "dayPeriod")?.value ?? ""
 		);
 	});
 
 	const pm = createMemo(() => {
-		const date = new Date();
-		date.setHours(12);
-
 		return (
 			amPmFormatter()
-				.formatToParts(date)
+				.formatToParts(new Date(2024, 0, 1, 12, 0, 0))
 				.find((part) => part.type === "dayPeriod")?.value ?? ""
 		);
 	});

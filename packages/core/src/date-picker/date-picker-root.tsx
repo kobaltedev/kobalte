@@ -224,8 +224,9 @@ export function DatePickerRoot<T extends ValidComponent = "div">(
 
 	const others = omit(mergedProps, ...nonGroupPropNames);
 
+	const defaultLocale = useLocale();
 	const locale = createMemo(() => {
-		return mergedProps.locale ?? useLocale().locale();
+		return mergedProps.locale ?? defaultLocale.locale();
 	});
 
 	const [value, setValue] = createControllableSignal<

@@ -365,7 +365,7 @@ export function ResizableHandle<T extends ValidComponent = "button">(
 		>
 			<Show when={activeStartIntersection()}>
 				{/* biome-ignore lint/a11y/noStaticElementInteractions: Draggable */}
-				<div
+				<span
 					data-kb-resizable-handle-start-intersection
 					onMouseEnter={() => setHovered("startIntersection")}
 					onMouseLeave={(e) => {
@@ -393,7 +393,7 @@ export function ResizableHandle<T extends ValidComponent = "button">(
 			{p.children}
 			<Show when={activeEndIntersection()}>
 				{/* biome-ignore lint/a11y/noStaticElementInteractions: Draggable */}
-				<div
+				<span
 					data-kb-resizable-handle-end-intersection
 					onMouseEnter={() => setHovered("endIntersection")}
 					onMouseLeave={(e) => {

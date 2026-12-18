@@ -7,6 +7,7 @@
  */
 
 import { visuallyHiddenStyles } from "@kobalte/utils";
+import { isServer } from "@solidjs/web";
 
 type Assertiveness = "assertive" | "polite";
 
@@ -25,6 +26,10 @@ export function announce(
 	assertiveness: Assertiveness = "assertive",
 	timeout = LIVEREGION_TIMEOUT_DELAY,
 ) {
+	if (isServer) {
+		return;
+	}
+
 	if (!liveAnnouncer) {
 		liveAnnouncer = new LiveAnnouncer();
 	}
@@ -36,6 +41,10 @@ export function announce(
  * Stops all queued announcements.
  */
 export function clearAnnouncer(assertiveness: Assertiveness) {
+	if (isServer) {
+		return;
+	}
+
 	if (liveAnnouncer) {
 		liveAnnouncer.clear(assertiveness);
 	}
@@ -45,6 +54,10 @@ export function clearAnnouncer(assertiveness: Assertiveness) {
  * Removes the announcer from the DOM.
  */
 export function destroyAnnouncer() {
+	if (isServer) {
+		return;
+	}
+
 	if (liveAnnouncer) {
 		liveAnnouncer.destroy();
 		liveAnnouncer = null;

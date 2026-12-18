@@ -20,7 +20,6 @@ import type {
 import {
 	addColorModeListener,
 	FALLBACK_COLOR_MODE_VALUE,
-	getInitialColorMode,
 	getSystemColorMode,
 	setColorModeDataset,
 } from "./utils.ts";
@@ -35,9 +34,27 @@ export function ColorModeProvider(props: ColorModeProviderProps) {
 	const colorModeManager = () => props.storageManager ?? localStorageManager;
 	let colorModeListenerCleanupFn: (() => unknown) | undefined;
 
-	// A one-time initial read: the effect below follows later manager changes.
-	const [colorMode, rawSetColorMode] = createSignal(
-		getInitialColorMode(untrack(colorModeManager)),
+	// Seed with a server-and-client-identical value so hydration always agrees.
+	// Storage and system-preference reads happen in the client effect below.
+	const resolveInitialColorMode = (
+		manager: ColorModeStorageManager,
+		fallback: ConfigColorMode,
+	): ColorMode => {
+		const resolvedFallback: ColorMode = fallback === "dark" ? "dark" : "light";
+
+		if (!manager.ssr) {
+			return resolvedFallback;
+		}
+
+		const stored = manager.get(resolvedFallback) ?? resolvedFallback;
+		return stored === "system" ? resolvedFallback : stored;
+	};
+
+	const [colorMode, rawSetColorMode] = createSignal<ColorMode>(
+		resolveInitialColorMode(
+			untrack(colorModeManager),
+			untrack(fallbackColorMode),
+		),
 	);
 
 	const applyColorModeWith = (
@@ -90,12 +107,12 @@ export function ColorModeProvider(props: ColorModeProviderProps) {
 		setColorMode(colorMode() === "dark" ? "light" : "dark");
 	};
 
+	// Only track reactive inputs in the compute function; read browser storage
+	// and matchMedia in the client-only effect body after hydration.
 	createEffect(
-		() => {
-			const manager = colorModeManager();
-			return { mode: manager.get() ?? fallbackColorMode(), manager };
-		},
-		({ mode, manager }) => {
+		() => [colorModeManager(), fallbackColorMode()] as const,
+		([manager, fallback]) => {
+			const mode = manager.get() ?? fallback;
 			// The transition flag is read untracked: a change to it alone must not
 			// re-apply the stored mode, which can be stale (a static SSR cookie)
 			// and would revert a user toggle.

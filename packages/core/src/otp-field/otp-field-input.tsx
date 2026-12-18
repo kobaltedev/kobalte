@@ -7,7 +7,7 @@
  */
 
 import { callHandler } from "@kobalte/utils";
-import { isServer, type JSX, type ValidComponent } from "@solidjs/web";
+import type { JSX, ValidComponent } from "@solidjs/web";
 import {
 	createMemo,
 	createRenderEffect,
@@ -488,10 +488,10 @@ export function OTPFieldInput<T extends ValidComponent = "input">(
 
 	return (
 		<>
-			<Show when={mergedProps.noScriptCSSFallback !== null && isServer}>
-				<noscript>
-					<style>{mergedProps.noScriptCSSFallback}</style>
-				</noscript>
+			<Show when={mergedProps.noScriptCSSFallback !== null}>
+				<noscript
+					innerHTML={`<style>${mergedProps.noScriptCSSFallback}</style>`}
+				/>
 			</Show>
 			<Polymorphic<OTPFieldInputRenderProps>
 				as="input"

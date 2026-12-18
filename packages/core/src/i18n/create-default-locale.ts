@@ -6,8 +6,7 @@
  * https://github.com/adobe/react-spectrum/blob/b35d5c02fe900badccd0cf1a8f23bb593419f238/packages/@react-aria/i18n/src/useDefaultLocale.ts
  */
 
-import { isServer } from "@solidjs/web";
-import { createMemo, createSignal, onSettled } from "solid-js";
+import { createSignal, onSettled } from "solid-js";
 
 import { type Direction, getReadingDirection } from "./utils.ts";
 
@@ -18,6 +17,11 @@ interface Locale {
 	/** The writing direction for the locale. */
 	direction: Direction;
 }
+
+const DEFAULT_SSR_LOCALE: Locale = {
+	locale: "en-US",
+	direction: "ltr",
+};
 
 /**
  * Gets the locale setting of the browser.
@@ -41,7 +45,7 @@ export function getDefaultLocale(): Locale {
 	};
 }
 
-let currentLocale = getDefaultLocale();
+let currentLocale: Locale | undefined;
 const listeners = new Set<(locale: Locale) => void>();
 
 function updateLocale() {
@@ -56,29 +60,28 @@ function updateLocale() {
  * Returns an accessor for the current browser/system language, and updates when it changes.
  */
 export function createDefaultLocale() {
-	// We cannot determine the browser's language on the server, so default to en-US.
-	// This will be updated after hydration on the client to the correct value.
-	const defaultSSRLocale: Locale = {
-		locale: "en-US",
-		direction: "ltr",
-	};
-
-	const [defaultClientLocale, setDefaultClientLocale] =
-		createSignal(currentLocale);
-
-	const defaultLocale = createMemo(() =>
-		isServer ? defaultSSRLocale : defaultClientLocale(),
+	// Seed with the server-safe locale on both sides, then read navigator.language
+	// and subscribe to languagechange in onSettled so SSR and hydration always agree.
+	const [defaultLocale, setDefaultLocale] = createSignal<Locale>(
+		DEFAULT_SSR_LOCALE,
+		{
+			equals: (prev, next) =>
+				prev.locale === next.locale && prev.direction === next.direction,
+		},
 	);
 
 	onSettled(() => {
+		currentLocale = getDefaultLocale();
+		setDefaultLocale(currentLocale);
+
 		if (listeners.size === 0) {
 			window.addEventListener("languagechange", updateLocale);
 		}
 
-		listeners.add(setDefaultClientLocale);
+		listeners.add(setDefaultLocale);
 
 		return () => {
-			listeners.delete(setDefaultClientLocale);
+			listeners.delete(setDefaultLocale);
 
 			if (listeners.size === 0) {
 				window.removeEventListener("languagechange", updateLocale);
