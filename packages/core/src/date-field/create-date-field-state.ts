@@ -24,7 +24,11 @@ import {
 	setSeconds,
 	setYear,
 } from "../calendar/date-math.ts";
-import { createDateFormatter, useLocale } from "../i18n/index.tsx";
+import {
+	createDateFormatter,
+	getCachedDateTimeFormat,
+	useLocale,
+} from "../i18n/index.tsx";
 import type { DateFieldIntlTranslations } from "./date-field.intl.ts";
 import type { DateFieldContextValue } from "./date-field-context.tsx";
 import type {
@@ -445,14 +449,21 @@ export function createDateFieldState(
 			return "";
 		}
 
+		if (Object.keys(fieldOptions).length === 0) {
+			return dateFormatter().format(resolvedDateValue);
+		}
+
 		const formatOptions = getDateFieldFormatOptions(fieldOptions, formatOpts());
-		const formatter = new Intl.DateTimeFormat(locale(), formatOptions);
+		const formatter = getCachedDateTimeFormat(locale(), formatOptions);
 		return formatter.format(resolvedDateValue);
 	};
 
-	const formattedValue = createMemo(() =>
-		value() ? formatValue({}) : undefined,
-	);
+	const formattedValue = createMemo(() => {
+		const resolvedDateValue = dateValue();
+		return value() && resolvedDateValue
+			? dateFormatter().format(resolvedDateValue)
+			: undefined;
+	});
 
 	const resetSegments = () => {
 		setSegmentState({ valid: {}, placeholderDate: freshPlaceholderDate() });

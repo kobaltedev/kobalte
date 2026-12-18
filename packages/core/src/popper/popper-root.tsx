@@ -169,6 +169,9 @@ export function PopperRoot(props: PopperRootProps) {
 
 	const contextBoundary = usePopperBoundary();
 
+	let lastOverflowPaddingEl: HTMLElement | undefined;
+	let lastOverflowPadding: number | undefined;
+
 	async function updatePosition() {
 		const referenceEl = anchorRef();
 		const floatingEl = positionerRef();
@@ -184,13 +187,24 @@ export function PopperRoot(props: PopperRootProps) {
 				? mergedProps.gutter + arrowOffset
 				: (mergedProps.gutter ?? arrowOffset);
 
-		floatingEl.style.setProperty(
-			"--kb-popper-content-overflow-padding",
-			`${mergedProps.overflowPadding}px`,
-		);
+		// Track reactive signals read by custom `getAnchorRect` (e.g. ContextMenu
+		// virtual anchor) before any style writes or async `computePosition`.
+		if (props.getAnchorRect) {
+			referenceEl.getBoundingClientRect();
+		}
 
-		// Virtual element doesn't work without this ¯\_(ツ)_/¯
-		referenceEl.getBoundingClientRect();
+		const overflowPadding = mergedProps.overflowPadding;
+		if (
+			floatingEl !== lastOverflowPaddingEl ||
+			overflowPadding !== lastOverflowPadding
+		) {
+			lastOverflowPaddingEl = floatingEl;
+			lastOverflowPadding = overflowPadding;
+			floatingEl.style.setProperty(
+				"--kb-popper-content-overflow-padding",
+				`${overflowPadding}px`,
+			);
+		}
 
 		// Read once per update, so flip, shift and size never see two different
 		// readings of a boundary that is moving. The prop wins over the context

@@ -1,5 +1,7 @@
+import { NumberParser } from "@internationalized/number";
 import { createFocusGroup, type FocusGroup } from "@solid-primitives/focus";
 import { type Accessor, createMemo, createSignal } from "solid-js";
+import { createFilter, useLocale } from "../i18n/index.tsx";
 import type { TimeFieldIntlTranslations } from "./time-field.intl.ts";
 import type {
 	FieldAriaSource,
@@ -150,6 +152,15 @@ export function createTimeFieldContextValue(
 	options: CreateTimeFieldContextValueOptions,
 ): TimeFieldContextValue {
 	const [inputRef, setInputRef] = createSignal<HTMLElement>();
+	const { locale } = useLocale();
+
+	// Shared across all segments in this field instead of allocating per segment.
+	const filter = createFilter({ sensitivity: "base" });
+	const numberParser = createMemo(() => {
+		return new NumberParser(locale(), {
+			maximumFractionDigits: 0,
+		});
+	});
 	// The hidden value description is rendered while there is a value, so its id is derived
 	// from the value rather than registered by an effect one flush after the value changes.
 	const valueDescriptionDefaultId = options.generateId("value-description");
@@ -194,6 +205,8 @@ export function createTimeFieldContextValue(
 		setInputRef,
 		valueDescriptionId,
 		generateId: options.generateId,
+		numberParser,
+		filter,
 		fieldAriaLabel,
 		fieldAriaLabelledBy,
 		fieldAriaDescribedBy,

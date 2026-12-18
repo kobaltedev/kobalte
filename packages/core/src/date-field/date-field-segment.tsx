@@ -6,7 +6,6 @@
  * https://github.com/adobe/react-spectrum/blob/99ca82e87ba2d7fdd54f5b49326fd242320b4b51/packages/@react-aria/datepicker/src/useDateSegment.ts
  */
 
-import { NumberParser } from "@internationalized/number";
 import { callHandler } from "@kobalte/utils";
 import { isIOS, isMac } from "@solid-primitives/platform";
 import type { ComponentProps, JSX, ValidComponent } from "@solidjs/web";
@@ -23,11 +22,6 @@ import {
 	untrack,
 } from "solid-js";
 import { useFormControlContext } from "../form-control/index.ts";
-import {
-	createDateFormatter,
-	createFilter,
-	useLocale,
-} from "../i18n/index.tsx";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -83,11 +77,6 @@ const TYPE_MAPPING = {
 export function DateFieldSegment<T extends ValidComponent = "div">(
 	props: PolymorphicProps<T, DateFieldSegmentProps<T>>,
 ) {
-	const [ref, setRef] = createSignal<HTMLElement | undefined>(undefined, {
-		ownedWrite: true,
-	});
-
-	const formControlContext = useFormControlContext();
 	const context = useDateFieldContext();
 
 	const mergedProps = merge(
@@ -107,6 +96,34 @@ export function DateFieldSegment<T extends ValidComponent = "div">(
 		"onInput",
 		"onFocus",
 	);
+
+	return (
+		<Show
+			when={mergedProps.segment.type !== "literal"}
+			fallback={
+				<Polymorphic as="div" aria-hidden={true} data-separator="" {...others}>
+					{mergedProps.segment.text}
+				</Polymorphic>
+			}
+		>
+			<DateFieldEditableSegment mergedProps={mergedProps} others={others} />
+		</Show>
+	);
+}
+
+function DateFieldEditableSegment(props: {
+	mergedProps: DateFieldSegmentProps & { id: string };
+	others: Record<string, any>;
+}) {
+	const mergedProps = props.mergedProps;
+	const others = props.others;
+
+	const [ref, setRef] = createSignal<HTMLElement | undefined>(undefined, {
+		ownedWrite: true,
+	});
+
+	const formControlContext = useFormControlContext();
+	const context = useDateFieldContext();
 
 	const resolvedChildren = children(() => mergedProps.children);
 
@@ -187,54 +204,14 @@ export function DateFieldSegment<T extends ValidComponent = "div">(
 			: "numeric";
 	});
 
-	// Safari dayPeriod option doesn't work...
-	const filter = createFilter({ sensitivity: "base" });
-
-	const options = createMemo(() => context.dateFormatterResolvedOptions());
-
-	const { locale } = useLocale();
-
-	const monthDateFormatter = createDateFormatter(() => ({
-		month: "long",
-		timeZone: options().timeZone,
-	}));
-
-	const hourDateFormatter = createDateFormatter(() => ({
-		hour: "numeric",
-		hour12: options().hour12,
-		timeZone: options().timeZone,
-	}));
-
-	const amPmFormatter = createDateFormatter({
-		hour: "numeric",
-		hour12: true,
-	});
-
-	const am = createMemo(() => {
-		const date = new Date();
-		date.setHours(0);
-
-		return (
-			amPmFormatter()
-				.formatToParts(date)
-				.find((part) => part.type === "dayPeriod")?.value ?? ""
-		);
-	});
-
-	const pm = createMemo(() => {
-		const date = new Date();
-		date.setHours(12);
-
-		return (
-			amPmFormatter()
-				.formatToParts(date)
-				.find((part) => part.type === "dayPeriod")?.value ?? ""
-		);
-	});
-
-	const numberParser = createMemo(() => {
-		return new NumberParser(locale(), { maximumFractionDigits: 0 });
-	});
+	const {
+		filter,
+		numberParser,
+		monthDateFormatter,
+		hourDateFormatter,
+		am,
+		pm,
+	} = context;
 
 	const onBackspaceKeyDown = () => {
 		if (
@@ -517,60 +494,51 @@ export function DateFieldSegment<T extends ValidComponent = "div">(
 	);
 
 	return (
-		<Show
-			when={mergedProps.segment.type !== "literal"}
-			fallback={
-				<Polymorphic as="div" aria-hidden={true} data-separator="" {...others}>
-					{mergedProps.segment.text}
-				</Polymorphic>
+		<SpinButton.Root
+			ref={[setRef, untrack(() => mergedProps.ref)]}
+			tabindex={formControlContext.isDisabled() ? undefined : 0}
+			value={mergedProps.segment.value}
+			textValue={textValue()}
+			minValue={mergedProps.segment.minValue}
+			maxValue={mergedProps.segment.maxValue}
+			validationState={formControlContext.validationState()}
+			required={formControlContext.isRequired()}
+			disabled={formControlContext.isDisabled()}
+			readonly={
+				formControlContext.isReadOnly() || !mergedProps.segment.isEditable
 			}
+			contenteditable={isEditable()}
+			inputmode={inputMode()}
+			autocorrect={isEditable() ? "off" : undefined}
+			autoCapitalize={isEditable() ? "off" : undefined}
+			spellcheck={isEditable() ? false : undefined}
+			enterkeyhint={isEditable() ? "next" : undefined}
+			style={{ "caret-color": "transparent" }}
+			aria-label={ariaLabel()}
+			aria-labelledby={ariaLabelledBy()}
+			aria-describedby={ariaDescribedBy()}
+			data-placeholder={mergedProps.segment.isPlaceholder ? "" : undefined}
+			data-type={
+				TYPE_MAPPING[mergedProps.segment.type as keyof typeof TYPE_MAPPING] ||
+				mergedProps.segment.type
+			}
+			{...formControlContext.dataset()}
+			{...others}
+			onKeyDown={onKeyDown}
+			onBeforeInput={onBeforeInput}
+			onInput={onInput}
+			onFocus={onFocus}
+			onIncrement={onIncrement}
+			onDecrement={onDecrement}
+			onIncrementPage={onIncrementPage}
+			onDecrementPage={onDecrementPage}
+			onDecrementToMin={onDecrementToMin}
+			onIncrementToMax={onIncrementToMax}
+			{...touchPropOverrides()}
 		>
-			<SpinButton.Root
-				ref={[setRef, untrack(() => mergedProps.ref)]}
-				tabindex={formControlContext.isDisabled() ? undefined : 0}
-				value={mergedProps.segment.value}
-				textValue={textValue()}
-				minValue={mergedProps.segment.minValue}
-				maxValue={mergedProps.segment.maxValue}
-				validationState={formControlContext.validationState()}
-				required={formControlContext.isRequired()}
-				disabled={formControlContext.isDisabled()}
-				readonly={
-					formControlContext.isReadOnly() || !mergedProps.segment.isEditable
-				}
-				contenteditable={isEditable()}
-				inputmode={inputMode()}
-				autocorrect={isEditable() ? "off" : undefined}
-				autoCapitalize={isEditable() ? "off" : undefined}
-				spellcheck={isEditable() ? false : undefined}
-				enterkeyhint={isEditable() ? "next" : undefined}
-				style={{ "caret-color": "transparent" }}
-				aria-label={ariaLabel()}
-				aria-labelledby={ariaLabelledBy()}
-				aria-describedby={ariaDescribedBy()}
-				data-placeholder={mergedProps.segment.isPlaceholder ? "" : undefined}
-				data-type={
-					TYPE_MAPPING[mergedProps.segment.type as keyof typeof TYPE_MAPPING] ||
-					mergedProps.segment.type
-				}
-				{...formControlContext.dataset()}
-				{...others}
-				onKeyDown={onKeyDown}
-				onBeforeInput={onBeforeInput}
-				onInput={onInput}
-				onFocus={onFocus}
-				onIncrement={onIncrement}
-				onDecrement={onDecrement}
-				onIncrementPage={onIncrementPage}
-				onDecrementPage={onDecrementPage}
-				onDecrementToMin={onDecrementToMin}
-				onIncrementToMax={onIncrementToMax}
-				{...touchPropOverrides()}
-			>
-				<Show when={resolvedChildren()} fallback={mergedProps.segment.text}>
-					{resolvedChildren()}
-				</Show>
-			</SpinButton.Root>
-		</Show>
+			<Show when={resolvedChildren()} fallback={mergedProps.segment.text}>
+				{resolvedChildren()}
+			</Show>
+		</SpinButton.Root>
 	);
 }

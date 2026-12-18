@@ -1,7 +1,7 @@
 import { callHandler } from "@kobalte/utils";
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createSignal, merge, omit, untrack } from "solid-js";
+import { createMemo, merge, omit, untrack } from "solid-js";
 import {
 	createFormControlField,
 	FORM_CONTROL_FIELD_PROP_NAMES,
@@ -84,10 +84,10 @@ export function ColorWheelThumb<T extends ValidComponent = "span">(
 		context.onStepKeyDown(e);
 	};
 
-	const [sRect, setRect] = createSignal<DOMRect>();
+	let sRect: DOMRect | undefined;
 	const getValueFromPointer = (pointerPosition: { x: number; y: number }) => {
-		const rect = sRect() || context.trackRef()!.getBoundingClientRect();
-		setRect(rect);
+		const rect = sRect || context.trackRef()!.getBoundingClientRect();
+		sRect = rect;
 		return [
 			pointerPosition.x - rect.left - rect.width / 2,
 			pointerPosition.y - rect.top - rect.height / 2,
@@ -138,9 +138,12 @@ export function ColorWheelThumb<T extends ValidComponent = "span">(
 
 		if (target.hasPointerCapture(e.pointerId)) {
 			target.releasePointerCapture(e.pointerId);
+			sRect = undefined;
 			context.onDragEnd?.();
 		}
 	};
+
+	const thumbPosition = createMemo(() => context.state.getThumbPosition());
 
 	return (
 		<Polymorphic<ColorWheelThumbRenderProps>
@@ -152,8 +155,8 @@ export function ColorWheelThumb<T extends ValidComponent = "span">(
 			style={combineStyle(
 				{
 					position: "absolute",
-					left: `${context.outerRadius()! + context.state.getThumbPosition().x}px`,
-					top: `${context.outerRadius()! + context.state.getThumbPosition().y}px`,
+					left: `${context.outerRadius()! + thumbPosition().x}px`,
+					top: `${context.outerRadius()! + thumbPosition().y}px`,
 					transform: "translate(-50%, -50%)",
 					"forced-color-adjust": "none",
 					"touch-action": "none",

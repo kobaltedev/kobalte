@@ -258,6 +258,55 @@ describe("FileField", () => {
 		}
 	});
 
+	it("revokes object URLs when replacing a file in single-file mode and on unmount", () => {
+		const createObjectURL = URL.createObjectURL;
+		const revokeObjectURL = URL.revokeObjectURL;
+		let nextUrl = 0;
+		const revoked: string[] = [];
+		URL.createObjectURL = () => `blob:file-${nextUrl++}`;
+		URL.revokeObjectURL = (url: string) => {
+			revoked.push(url);
+		};
+
+		try {
+			const { container, unmount } = render(() => (
+				<FileField.Root>
+					<FileField.HiddenInput />
+				</FileField.Root>
+			));
+
+			const input = container.querySelector(
+				'input[type="file"]',
+			) as HTMLInputElement;
+			const a = new File(["a"], "a.txt", { type: "text/plain" });
+			const b = new File(["b"], "b.txt", { type: "text/plain" });
+
+			Object.defineProperty(input, "files", {
+				value: [a],
+				configurable: true,
+			});
+			fireEvent.change(input);
+			flush();
+			expect(revoked).toEqual([]);
+
+			// Replacing the file in single-file mode revokes the previous Blob URL.
+			Object.defineProperty(input, "files", {
+				value: [b],
+				configurable: true,
+			});
+			fireEvent.change(input);
+			flush();
+			expect(revoked).toEqual(["blob:file-0"]);
+
+			// Unmounting revokes any remaining Blob URLs.
+			unmount();
+			expect(revoked).toEqual(["blob:file-0", "blob:file-1"]);
+		} finally {
+			URL.createObjectURL = createObjectURL;
+			URL.revokeObjectURL = revokeObjectURL;
+		}
+	});
+
 	describe("Dropzone", () => {
 		function renderAnatomy(
 			props: { allowDragAndDrop?: boolean; onFileChange?: () => void } = {},

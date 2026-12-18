@@ -9,13 +9,14 @@
 import {
 	type Accessor,
 	createContext,
+	createMemo,
 	type Element,
 	useContext,
 } from "solid-js";
 
 import {
 	createDefaultLocale,
-	getDefaultLocale,
+	getCurrentLocale,
 } from "./create-default-locale.ts";
 import { type Direction, getReadingDirection } from "./utils.ts";
 
@@ -36,8 +37,8 @@ interface I18nContextValue {
 }
 
 const I18nContext = createContext<I18nContextValue>({
-	locale: () => getDefaultLocale().locale,
-	direction: () => getDefaultLocale().direction,
+	locale: () => getCurrentLocale().locale,
+	direction: () => getCurrentLocale().direction,
 });
 
 /**
@@ -46,12 +47,15 @@ const I18nContext = createContext<I18nContextValue>({
 export function I18nProvider(props: I18nProviderProps) {
 	const defaultLocale = createDefaultLocale();
 
+	const direction = createMemo(() =>
+		props.locale
+			? getReadingDirection(props.locale)
+			: defaultLocale.direction(),
+	);
+
 	const context: I18nContextValue = {
 		locale: () => props.locale ?? defaultLocale.locale(),
-		direction: () =>
-			props.locale
-				? getReadingDirection(props.locale)
-				: defaultLocale.direction(),
+		direction,
 	};
 
 	return <I18nContext value={context}>{props.children}</I18nContext>;

@@ -1,6 +1,7 @@
 import { combineStyle } from "@solid-primitives/props";
+import { parseColor } from "@solid-primitives/utils/colors";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { type Component, createMemo, omit } from "solid-js";
+import { type Component, createMemo, omit, untrack } from "solid-js";
 import { useLocale } from "../i18n/index.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import * as Slider from "../slider/index.tsx";
@@ -34,6 +35,23 @@ export function ColorSliderTrack<T extends ValidComponent = "div">(
 
 	const { direction } = useLocale();
 
+	// Only depends on channels other than the dragged channel, so dragging the slider
+	// does not invalidate and rebuild the track gradient on every frame.
+	const fixedColorKey = createMemo(() => {
+		const channel = context.channel();
+		if (channel === "hue") return "hue";
+		const color = context.value();
+		const channels = color.getColorChannels();
+		let key = `${color.getColorSpace()}|${channel}`;
+		for (let i = 0; i < channels.length; i++) {
+			const name = channels[i];
+			if (name !== channel) {
+				key += `|${color.getChannelValue(name)}`;
+			}
+		}
+		return key;
+	});
+
 	const backgroundStyles = createMemo(() => {
 		let to: string;
 		if (sliderContext.state.orientation() === "vertical") {
@@ -43,33 +61,23 @@ export function ColorSliderTrack<T extends ValidComponent = "div">(
 		} else {
 			to = "left";
 		}
-		switch (context.channel()) {
+		const channel = context.channel();
+		fixedColorKey();
+		switch (channel) {
 			case "hue": {
-				const stops = [0, 60, 120, 180, 240, 300, 360]
-					.map((hue) =>
-						context
-							.getDisplayColor()
-							.withChannelValue("hue", hue)
-							.toString("css"),
-					)
-					.join(", ");
-				return `linear-gradient(to ${to}, ${stops})`;
+				return `linear-gradient(to ${to}, ${getHueGradientStops()})`;
 			}
 			case "lightness": {
 				const min = sliderContext.state.getThumbMinValue(0);
 				const max = sliderContext.state.getThumbMaxValue(0);
-				const start = context
-					.getDisplayColor()
-					.withChannelValue(context.channel(), min)
+				const displayColor = untrack(context.getDisplayColor);
+				const start = displayColor
+					.withChannelValue(channel, min)
 					.toString("css");
-				const middle = context
-					.getDisplayColor()
-					.withChannelValue(context.channel(), (max - min) / 2)
+				const middle = displayColor
+					.withChannelValue(channel, (max - min) / 2)
 					.toString("css");
-				const end = context
-					.getDisplayColor()
-					.withChannelValue(context.channel(), max)
-					.toString("css");
+				const end = displayColor.withChannelValue(channel, max).toString("css");
 				return `linear-gradient(to ${to}, ${start}, ${middle}, ${end})`;
 			}
 			case "saturation":
@@ -78,24 +86,17 @@ export function ColorSliderTrack<T extends ValidComponent = "div">(
 			case "green":
 			case "blue":
 			case "alpha": {
-				const start = context
-					.getDisplayColor()
-					.withChannelValue(
-						context.channel(),
-						sliderContext.state.getThumbMinValue(0),
-					)
+				const min = sliderContext.state.getThumbMinValue(0);
+				const max = sliderContext.state.getThumbMaxValue(0);
+				const displayColor = untrack(context.getDisplayColor);
+				const start = displayColor
+					.withChannelValue(channel, min)
 					.toString("css");
-				const end = context
-					.getDisplayColor()
-					.withChannelValue(
-						context.channel(),
-						sliderContext.state.getThumbMaxValue(0),
-					)
-					.toString("css");
+				const end = displayColor.withChannelValue(channel, max).toString("css");
 				return `linear-gradient(to ${to}, ${start}, ${end})`;
 			}
 			default:
-				throw new Error(`Unknown color channel: ${context.channel()}`);
+				throw new Error(`Unknown color channel: ${channel}`);
 		}
 	});
 	return (
@@ -114,4 +115,15 @@ export function ColorSliderTrack<T extends ValidComponent = "div">(
 			{...others}
 		/>
 	);
+}
+
+let cachedHueGradientStops: string | undefined;
+function getHueGradientStops(): string {
+	if (cachedHueGradientStops === undefined) {
+		const base = parseColor("hsl(0, 100%, 50%)");
+		cachedHueGradientStops = [0, 60, 120, 180, 240, 300, 360]
+			.map((hue) => base.withChannelValue("hue", hue).toString("css"))
+			.join(", ");
+	}
+	return cachedHueGradientStops;
 }

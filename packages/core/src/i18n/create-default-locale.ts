@@ -41,8 +41,26 @@ export function getDefaultLocale(): Locale {
 	};
 }
 
-let currentLocale = getDefaultLocale();
+const defaultSSRLocale: Locale = {
+	locale: "en-US",
+	direction: "ltr",
+};
+
+let currentLocale: Locale | undefined;
 const listeners = new Set<(locale: Locale) => void>();
+
+/**
+ * Returns the cached current locale, initializing it lazily on first access.
+ */
+export function getCurrentLocale(): Locale {
+	if (isServer) {
+		return defaultSSRLocale;
+	}
+	if (!currentLocale) {
+		currentLocale = getDefaultLocale();
+	}
+	return currentLocale;
+}
 
 function updateLocale() {
 	currentLocale = getDefaultLocale();
@@ -58,13 +76,9 @@ function updateLocale() {
 export function createDefaultLocale() {
 	// We cannot determine the browser's language on the server, so default to en-US.
 	// This will be updated after hydration on the client to the correct value.
-	const defaultSSRLocale: Locale = {
-		locale: "en-US",
-		direction: "ltr",
-	};
-
-	const [defaultClientLocale, setDefaultClientLocale] =
-		createSignal(currentLocale);
+	const [defaultClientLocale, setDefaultClientLocale] = createSignal(
+		getCurrentLocale(),
+	);
 
 	const defaultLocale = createMemo(() =>
 		isServer ? defaultSSRLocale : defaultClientLocale(),
