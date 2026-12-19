@@ -121,6 +121,12 @@ export interface CreateDateFieldStateProps {
 	hourCycle: Accessor<DateFieldHourCycle | undefined>;
 	shouldForceLeadingZeros: Accessor<boolean | undefined>;
 	translations: Accessor<DateFieldIntlTranslations>;
+
+	/**
+	 * Optional signal that increments when the owner re-seeds its value from outside
+	 * (e.g., `DateRangeField` clearing partial segments on an external write).
+	 */
+	resetTrigger?: Accessor<unknown>;
 }
 
 /** The part of `DateFieldContextValue` that holds the segment state. */
@@ -207,12 +213,16 @@ export function createDateFieldState(
 	// complete value from outside resets the segments and the placeholder. Doing this in the
 	// derivation, rather than in effects that wrote back the state they read, means readers
 	// see the new value and its segments in the same flush.
+	let lastResetTrigger: unknown;
 	const [segmentState, setSegmentState] = createSignal<{
 		valid: ValidSegments;
 		placeholderDate: DateValue;
 	}>((prev) => {
 		const all = allSegments();
 		const hasValue = value() != null;
+		const resetTrigger = props.resetTrigger?.();
+		const didReset = prev !== undefined && resetTrigger !== lastResetTrigger;
+		lastResetTrigger = resetTrigger;
 
 		if (prev === undefined) {
 			return {
@@ -227,7 +237,7 @@ export function createDateFieldState(
 				: { ...prev, valid: { ...all } };
 		}
 
-		return isCompleteFor(prev.valid, all)
+		return didReset || isCompleteFor(prev.valid, all)
 			? { valid: {}, placeholderDate: freshPlaceholderDate() }
 			: prev;
 	});

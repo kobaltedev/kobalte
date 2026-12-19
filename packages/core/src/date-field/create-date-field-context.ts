@@ -1,4 +1,5 @@
 import { createFocusGroup, type FocusGroup } from "@solid-primitives/focus";
+import { isServer } from "@solidjs/web";
 import { type Accessor, createSignal } from "solid-js";
 import type { DateFieldState } from "./create-date-field-state.ts";
 import type {
@@ -16,6 +17,13 @@ export interface CreateDateFieldContextValueOptions {
 	/** Ids describing the field, appended after its value description. */
 	ariaDescribedBy: Accessor<string | undefined>;
 
+	/**
+	 * Whether this field renders its own hidden `DateFieldValueDescription` element.
+	 * Defaults to `true`. Range fields set this to `false` because the range root
+	 * renders a single range-level value description instead.
+	 */
+	hasValueDescription?: boolean;
+
 	generateId: (part: string) => string;
 	isDisabled: Accessor<boolean>;
 }
@@ -32,21 +40,33 @@ export function createDateFieldContextValue(
 	const [inputRef, setInputRef] = createSignal<HTMLElement>();
 	// The hidden value description is rendered while there is a value, so its id is derived
 	// from the value rather than registered by an effect one flush after the value changes.
+	const hasValueDescription = options.hasValueDescription ?? true;
 	const valueDescriptionDefaultId = options.generateId("value-description");
 	const valueDescriptionId = () =>
-		state.value() !== undefined ? valueDescriptionDefaultId : undefined;
+		hasValueDescription && state.value() !== undefined
+			? valueDescriptionDefaultId
+			: undefined;
 
 	// The Input registers accessors for its field-level ARIA values once, and the segments
 	// read through them, so a prop change reaches the segments in the same flush. Copying
-	// the values into signals from an effect left every reader one flush behind.
+	// the values into signals from an effect left every reader one flush behind. On the
+	// server a render is single-pass, so keep it in a local binding to avoid SERVER_WRITE.
+	let serverFieldAriaSource: FieldAriaSource | undefined;
 	const [fieldAriaSource, setFieldAriaSource] = createSignal<
 		FieldAriaSource | undefined
 	>(undefined, { ownedWrite: true });
 
-	const fieldAriaLabel = () => fieldAriaSource()?.label();
-	const fieldAriaLabelledBy = () => fieldAriaSource()?.labelledBy();
-	const fieldAriaDescribedBy = () => fieldAriaSource()?.describedBy();
+	const getFieldAriaSource = () =>
+		isServer ? serverFieldAriaSource : fieldAriaSource();
+
+	const fieldAriaLabel = () => getFieldAriaSource()?.label();
+	const fieldAriaLabelledBy = () => getFieldAriaSource()?.labelledBy();
+	const fieldAriaDescribedBy = () => getFieldAriaSource()?.describedBy();
 	const registerFieldAria = (source: FieldAriaSource) => {
+		if (isServer) {
+			serverFieldAriaSource = source;
+			return;
+		}
 		setFieldAriaSource(() => source);
 	};
 
