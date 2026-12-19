@@ -1735,5 +1735,95 @@ describe("TreeView", () => {
 			expect(onLoadChildrenComplete).not.toHaveBeenCalled();
 			expect(queryByTestId("node-a")).toBeNull();
 		});
+
+		it("loads children when a lazy branch is initially expanded via defaultExpandedValue", async () => {
+			const request = deferred<Node[]>();
+			const loadChildren = vi.fn(() => request.promise);
+
+			const { getByTestId, queryByTestId } = render(() => (
+				<TreeExample
+					collection={makeCollection(lazyTree())}
+					defaultExpandedValue={["remote"]}
+					loadChildren={loadChildren}
+				/>
+			));
+			flush();
+
+			expect(loadChildren).toHaveBeenCalledTimes(1);
+			expect(node(getByTestId, "remote")).toHaveAttribute("aria-busy", "true");
+			expect(queryByTestId("node-a")).toBeNull();
+
+			request.resolve(remoteChildren());
+			await settle();
+
+			expect(node(getByTestId, "remote")).not.toHaveAttribute("aria-busy");
+			expect(getByTestId("node-a")).toBeInTheDocument();
+			expect(getByTestId("node-b")).toBeInTheDocument();
+		});
+
+		it("loads children when a controlled expandedValue expands a lazy branch after mount", async () => {
+			const [expanded, setExpanded] = createSignal<string[]>([]);
+			const loadChildren = vi.fn(async () => remoteChildren());
+
+			const { getByTestId, queryByTestId } = render(() => (
+				<TreeExample
+					collection={makeCollection(lazyTree())}
+					expandedValue={expanded()}
+					onExpandedValueChange={setExpanded}
+					loadChildren={loadChildren}
+				/>
+			));
+			flush();
+
+			expect(loadChildren).not.toHaveBeenCalled();
+
+			setExpanded(["remote"]);
+			await settle();
+
+			expect(loadChildren).toHaveBeenCalledTimes(1);
+			expect(getByTestId("node-a")).toBeInTheDocument();
+			expect(queryByTestId("node-b")).toBeInTheDocument();
+		});
+
+		it("does not retry a rejected state-driven load in a loop, and retries after collapse and re-expand", async () => {
+			const [expanded, setExpanded] = createSignal<string[]>(["remote"]);
+			let shouldFail = true;
+			const loadChildren = vi.fn(async () => {
+				if (shouldFail) {
+					throw new Error("offline");
+				}
+				return remoteChildren();
+			});
+			const onLoadChildrenError = vi.fn();
+
+			const { getByTestId } = render(() => (
+				<TreeExample
+					collection={makeCollection(lazyTree())}
+					expandedValue={expanded()}
+					onExpandedValueChange={setExpanded}
+					loadChildren={loadChildren}
+					onLoadChildrenError={onLoadChildrenError}
+				/>
+			));
+			await settle();
+
+			expect(loadChildren).toHaveBeenCalledTimes(1);
+			expect(onLoadChildrenError).toHaveBeenCalledTimes(1);
+
+			// Unrelated expansion change does not re-trigger the failed branch.
+			setExpanded(["remote", "local"]);
+			await settle();
+			expect(loadChildren).toHaveBeenCalledTimes(1);
+
+			// Collapsing and re-expanding retries.
+			shouldFail = false;
+			setExpanded([]);
+			flush();
+			setExpanded(["remote"]);
+			await settle();
+
+			expect(loadChildren).toHaveBeenCalledTimes(2);
+			expect(getByTestId("node-a")).toBeInTheDocument();
+		});
 	});
 });

@@ -563,18 +563,18 @@ immutable update methods that return a new collection (`setChildren`, `replace`,
 
 | Key                                     | Description                                                                                          |
 | :-------------------------------------- | :--------------------------------------------------------------------------------------------------- |
-| <kbd>Tab</kbd>                          | Moves focus to the selected node, or the first node, of the tree. The tree is a single tab stop.     |
-| <kbd>ArrowDown</kbd>                    | Moves focus to the next visible node.                                                                |
-| <kbd>ArrowUp</kbd>                      | Moves focus to the previous visible node.                                                            |
-| <kbd>ArrowRight</kbd>                   | Expands a collapsed branch, or moves focus to the first child of an expanded branch. Swapped in RTL. |
-| <kbd>ArrowLeft</kbd>                    | Collapses an expanded branch, or moves focus to the parent of the node. Swapped in RTL.              |
-| <kbd>Home</kbd>                         | Moves focus to the first node.                                                                       |
-| <kbd>End</kbd>                          | Moves focus to the last visible node.                                                                |
-| <kbd>Enter</kbd>                        | Selects the focused node and toggles it if it is a branch.                                           |
-| <kbd>Space</kbd>                        | Selects the focused node, or toggles its checked state when the tree is `checkable`.                 |
-| <kbd>\*</kbd>                           | Expands all the sibling branches of the focused node.                                                |
-| <kbd>Shift</kbd> + <kbd>ArrowDown</kbd> | In multiple selection, moves focus to the next node and extends the selection.                       |
-| <kbd>Shift</kbd> + <kbd>ArrowUp</kbd>   | In multiple selection, moves focus to the previous node and extends the selection.                   |
-| <kbd>Ctrl</kbd> + <kbd>A</kbd>          | In multiple selection, selects all the visible nodes.                                                |
-| <kbd>Escape</kbd>                       | Clears the selection, unless `disallowEmptySelection` is set.                                        |
-| Type a character                        | Moves focus to the next visible node whose text starts with the typed characters.                    |
+| <kbd>Tab</kbd>                          | Moves focus to the selected node, or the first enabled node, of the tree. The tree is a single tab stop.                  |
+| <kbd>ArrowDown</kbd>                    | Moves focus to the next enabled visible node (disabled nodes are skipped).                                                |
+| <kbd>ArrowUp</kbd>                      | Moves focus to the previous enabled visible node (disabled nodes are skipped).                                            |
+| <kbd>ArrowRight</kbd>                   | Expands a collapsed branch, or moves focus to the first child of an expanded branch. Swapped in RTL.                      |
+| <kbd>ArrowLeft</kbd>                    | Collapses an expanded branch, or moves focus to the parent of the node. Swapped in RTL.                                   |
+| <kbd>Home</kbd>                         | Moves focus to the first enabled visible node.                                                                            |
+| <kbd>End</kbd>                          | Moves focus to the last enabled visible node (disabled nodes are skipped).                                                |
+| <kbd>Enter</kbd>                        | Selects the focused node and toggles it if it is a branch.                                                                |
+| <kbd>Space</kbd>                        | Selects the focused node, or toggles its checked state when the tree is `checkable`.                                      |
+| <kbd>\*</kbd>                           | Expands all the sibling branches of the focused node.                                                                     |
+| <kbd>Shift</kbd> + <kbd>ArrowDown</kbd> | In multiple selection, moves focus to the next enabled node and extends the selection.                                    |
+| <kbd>Shift</kbd> + <kbd>ArrowUp</kbd>   | In multiple selection, moves focus to the previous enabled node and extends the selection.                                |
+| <kbd>Ctrl</kbd> + <kbd>A</kbd>          | In multiple selection, selects all the visible enabled nodes.                                                             |
+| <kbd>Escape</kbd>                       | Clears the selection, unless `disallowEmptySelection` is set.                                                             |
+| Type a character                        | Moves focus to the next visible node whose text starts with the typed characters (keys typed within ~1s form one search). |

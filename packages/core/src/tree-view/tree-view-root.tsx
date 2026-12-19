@@ -331,6 +331,10 @@ export function TreeViewRoot<TNode = any, T extends ValidComponent = "div">(
 	// for the collection (`childrenCount` without children) but must not reload.
 	const emptyLoadedNodes = new WeakSet<object>();
 
+	// Branches whose state-driven load rejected while still in `expandedValue`, so
+	// unrelated state updates do not retry in a loop until collapsed or explicitly expanded.
+	const failedExpandedLoads = new Set<string>();
+
 	const [loading, setLoading] = createSignal<ReadonlySet<string>>(new Set());
 
 	const syncLoading = () => setLoading(new Set(pendingLoads.keys()));
@@ -346,7 +350,13 @@ export function TreeViewRoot<TNode = any, T extends ValidComponent = "div">(
 	onCleanup(abortPendingLoads);
 
 	createEffect(collectionProp, (current) => {
-		if (pendingLoads.size === 0 || loadedCollections.has(current)) {
+		if (loadedCollections.has(current)) {
+			return;
+		}
+
+		failedExpandedLoads.clear();
+
+		if (pendingLoads.size === 0) {
 			return;
 		}
 
@@ -354,13 +364,17 @@ export function TreeViewRoot<TNode = any, T extends ValidComponent = "div">(
 		syncLoading();
 	});
 
-	const needsLoad = (value: string) => {
-		const entry = collection().getEntry(value);
+	const needsLoad = (
+		value: string,
+		current: TreeCollection<TNode> = collection(),
+		load = mergedProps.loadChildren,
+	) => {
+		const entry = current.getEntry(value);
 
 		return (
 			entry != null &&
 			!entry.isLoaded &&
-			mergedProps.loadChildren != null &&
+			load != null &&
 			!(
 				typeof entry.node === "object" &&
 				entry.node !== null &&
@@ -369,9 +383,12 @@ export function TreeViewRoot<TNode = any, T extends ValidComponent = "div">(
 		);
 	};
 
-	const loadChildren = (value: string) => {
-		const load = mergedProps.loadChildren;
-		const entry = collection().getEntry(value);
+	const loadChildren = (
+		value: string,
+		current: TreeCollection<TNode> = collection(),
+		load = mergedProps.loadChildren,
+	) => {
+		const entry = current.getEntry(value);
 
 		if (!load || !entry || pendingLoads.has(value)) {
 			return;
@@ -395,7 +412,7 @@ export function TreeViewRoot<TNode = any, T extends ValidComponent = "div">(
 				load({
 					node: entry.node,
 					value,
-					valuePath: collection().getValuePath(value),
+					valuePath: current.getValuePath(value),
 					indexPath: [...entry.indexPath],
 					signal: controller.signal,
 				}),
@@ -469,12 +486,47 @@ export function TreeViewRoot<TNode = any, T extends ValidComponent = "div">(
 					return;
 				}
 
+				if (untrack(expandedSet).has(value)) {
+					failedExpandedLoads.add(value);
+				}
+
 				flush(() => finish());
 
 				mergedProps.onLoadChildrenError?.(error, { value, node: entry.node });
 			},
 		);
 	};
+
+	// Trigger lazy loading when an unloaded branch is expanded through state
+	// (`defaultExpandedValue` or controlled `expandedValue`), as well as after
+	// parent lazy loads resolve and reveal nested expanded branches.
+	createEffect(
+		() => ({
+			expanded: expandedSet(),
+			current: collection(),
+			load: mergedProps.loadChildren,
+		}),
+		({ expanded, current, load }) => {
+			for (const value of failedExpandedLoads) {
+				if (!expanded.has(value)) {
+					failedExpandedLoads.delete(value);
+				}
+			}
+
+			if (!load) {
+				return;
+			}
+
+			for (const value of expanded) {
+				if (
+					!failedExpandedLoads.has(value) &&
+					needsLoad(value, current, load)
+				) {
+					loadChildren(value, current, load);
+				}
+			}
+		},
+	);
 
 	/* -----------------------------------------------------------------------------
 	 * Expansion actions
@@ -500,6 +552,7 @@ export function TreeViewRoot<TNode = any, T extends ValidComponent = "div">(
 			}
 
 			if (needsLoad(value)) {
+				failedExpandedLoads.delete(value);
 				loadChildren(value);
 				continue;
 			}
