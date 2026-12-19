@@ -264,6 +264,32 @@ export function ChipRoot<T extends ValidComponent = "span">(
 
 	if (kind === "radio" || kind === "checkbox") {
 		let inputEl: HTMLInputElement | undefined;
+		let ignoreNextInputClick = false;
+
+		// Clicking a `<label>` dispatches a second synthetic click to its nested
+		// `<input>`, which bubbles back up to the `<label>`. Deduplicate that
+		// forwarded click so `onClick` runs once per user interaction.
+		const onClick: JSX.EventHandlerUnion<HTMLElement, MouseEvent> = (e) => {
+			if (e.target === inputEl && ignoreNextInputClick) {
+				ignoreNextInputClick = false;
+				return;
+			}
+
+			callHandler(e, mergedProps.onClick);
+
+			if (kind === "radio" && group?.isReadOnly()) {
+				// Prevent the browser from unchecking the selected sibling radio
+				// before `RadioGroup`'s read-only guard rejects the change.
+				e.preventDefault();
+			}
+
+			if (e.target !== inputEl && !e.defaultPrevented && !inputEl?.disabled) {
+				ignoreNextInputClick = true;
+				queueMicrotask(() => {
+					ignoreNextInputClick = false;
+				});
+			}
+		};
 
 		const onKeyDown: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent> = (
 			e,
@@ -274,16 +300,23 @@ export function ChipRoot<T extends ValidComponent = "span">(
 			}
 		};
 
+		const onRadioInputChange = () => {
+			if (group?.isReadOnly()) {
+				queueMicrotask(() => group.syncCheckedInputs?.());
+			}
+		};
+
 		// The whole chip is a `<label>` around a visually hidden native input,
 		// so a click anywhere on it toggles it and the input gets the chip's
 		// text as its accessible name.
-		const input = (Input: Component<any>) => (
+		const input = (Input: Component<any>, onChange?: () => void) => (
 			<Input
 				ref={(el: HTMLInputElement) => {
 					inputEl = el;
 				}}
 				data-kb-chip-input=""
 				aria-keyshortcuts={keyShortcuts()}
+				onChange={onChange}
 			/>
 		);
 
@@ -295,13 +328,13 @@ export function ChipRoot<T extends ValidComponent = "span">(
 					value={mergedProps.value ?? ""}
 					disabled={mergedProps.disabled}
 					data-clickable=""
-					onClick={mergedProps.onClick}
+					onClick={onClick}
 					onKeyDown={onKeyDown}
 					onKeyUp={mergedProps.onKeyUp}
 					{...NO_ROLE}
 					{...others}
 				>
-					{input(RadioGroup.ItemInput)}
+					{input(RadioGroup.ItemInput, onRadioInputChange)}
 					{content()}
 				</RadioItem>
 			);
@@ -318,7 +351,7 @@ export function ChipRoot<T extends ValidComponent = "span">(
 				name={group ? undefined : mergedProps.name}
 				disabled={mergedProps.disabled}
 				data-clickable=""
-				onClick={mergedProps.onClick}
+				onClick={onClick}
 				onKeyDown={onKeyDown}
 				onKeyUp={mergedProps.onKeyUp}
 				{...NO_ROLE}

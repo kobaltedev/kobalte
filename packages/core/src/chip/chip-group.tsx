@@ -138,6 +138,7 @@ export function ChipGroup<T extends ValidComponent = "div">(
 	const context: ChipGroupContextValue = {
 		isMultiple: () => isMultiple,
 		isDisabled: () => mergedProps.disabled ?? false,
+		isReadOnly: () => mergedProps.readOnly ?? false,
 		orientation: () => mergedProps.orientation,
 		ref,
 		removeValue: () => {},
@@ -191,6 +192,19 @@ export function ChipGroup<T extends ValidComponent = "div">(
 	context.removeValue = (removed) => {
 		if (untrack(value) === removed) {
 			setValue(null);
+		}
+	};
+
+	context.syncCheckedInputs = () => {
+		const root = untrack(ref);
+		if (root == null) {
+			return;
+		}
+		const current = untrack(value);
+		for (const input of root.querySelectorAll<HTMLInputElement>(
+			"input[data-kb-chip-input]",
+		)) {
+			input.checked = current != null && input.value === current;
 		}
 	};
 

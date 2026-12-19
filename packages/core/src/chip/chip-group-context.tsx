@@ -12,6 +12,15 @@ export interface ChipGroupContextValue {
 	/** Whether the whole group is disabled. */
 	isDisabled: Accessor<boolean>;
 
+	/** Whether the whole group is read only. */
+	isReadOnly: Accessor<boolean>;
+
+	/**
+	 * Restores the DOM `checked` state of radio inputs in a single-selection
+	 * group to match the group's committed value (for readOnly clicks).
+	 */
+	syncCheckedInputs?: () => void;
+
 	/** The axis the chips are laid out along. */
 	orientation: Accessor<Orientation>;
 

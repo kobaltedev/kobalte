@@ -692,4 +692,87 @@ describe("Chip", () => {
 			).toHaveLength(1);
 		});
 	});
+
+	describe("readOnly and onClick behavior", () => {
+		it("keeps the selected radio checked and submittable when clicking another chip in a readOnly single Chip.Group", async () => {
+			const onChange = vi.fn();
+			const { container, getByText } = render(() => (
+				<form>
+					<Chip.Group
+						readOnly
+						name="choice"
+						defaultValue="a"
+						onChange={onChange}
+						aria-label="Choice"
+					>
+						<Chip.Root value="a">Alpha</Chip.Root>
+						<Chip.Root value="b">Beta</Chip.Root>
+					</Chip.Group>
+				</form>
+			));
+			flush();
+
+			const inputs = Array.from(
+				container.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+			);
+			expect(inputs[0]!.checked).toBe(true);
+			expect(inputs[1]!.checked).toBe(false);
+
+			fireEvent.click(getByText("Beta"));
+			await Promise.resolve();
+			flush();
+
+			expect(onChange).not.toHaveBeenCalled();
+			expect(inputs[0]!.checked).toBe(true);
+			expect(inputs[1]!.checked).toBe(false);
+
+			const form = container.querySelector("form")!;
+			expect(new FormData(form).get("choice")).toBe("a");
+		});
+
+		it("calls onClick exactly once when clicking a standalone checkable chip", () => {
+			const onClick = vi.fn();
+			const onChange = vi.fn();
+			const { getByText, getByRole } = render(() => (
+				<Chip.Root onChange={onChange} onClick={onClick}>
+					<span>Tag</span>
+				</Chip.Root>
+			));
+			flush();
+
+			fireEvent.click(getByText("Tag"));
+			expect(onClick).toHaveBeenCalledTimes(1);
+			expect(onChange).toHaveBeenCalledTimes(1);
+
+			// Direct click on the input also fires onClick once.
+			fireEvent.click(getByRole("checkbox"));
+			expect(onClick).toHaveBeenCalledTimes(2);
+		});
+
+		it("calls onClick exactly once when clicking a chip in single and multiple Chip.Group", () => {
+			const singleClick = vi.fn();
+			const multiClick = vi.fn();
+			const { getByText } = render(() => (
+				<>
+					<Chip.Group aria-label="Single">
+						<Chip.Root value="a" onClick={singleClick}>
+							<span>Single A</span>
+						</Chip.Root>
+					</Chip.Group>
+					<Chip.Group multiple aria-label="Multiple">
+						<Chip.Root value="x" onClick={multiClick}>
+							<span>Multi X</span>
+						</Chip.Root>
+					</Chip.Group>
+				</>
+			));
+			flush();
+
+			fireEvent.click(getByText("Single A"));
+			expect(singleClick).toHaveBeenCalledTimes(1);
+
+			fireEvent.click(getByText("Multi X"));
+			expect(multiClick).toHaveBeenCalledTimes(1);
+		});
+	});
 });

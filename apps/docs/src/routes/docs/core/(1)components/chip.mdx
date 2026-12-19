@@ -86,7 +86,7 @@ The chip group consists of:
 
 ### Checkable chip
 
-Providing `checked`, `defaultChecked` or `onChange` turns a standalone chip into a [Checkbox](/docs/core/components/checkbox). Give it a `name` (and optionally a `value`) to submit it with a form. Use `defaultChecked` for an uncontrolled chip, or `checked` and `onChange` to control it. The chip gets a `data-checked` attribute when checked.
+Providing `checked`, `defaultChecked` or `onChange` turns a standalone chip into a [Checkbox](/docs/core/components/checkbox). Once checkable, give it a `name` (and optionally a `value`) to submit it with a form (`name` alone keeps the chip static). Use `defaultChecked` for an uncontrolled chip, or `checked` and `onChange` to control it. The chip gets a `data-checked` attribute when checked.
 
 ```tsx
 <Chip defaultChecked>Only show open issues</Chip>;
@@ -278,7 +278,7 @@ Inside a `Chip.Group`, `checked`, `defaultChecked` and `onChange` are ignored: t
 | disabled     | `boolean` <br/> Whether the whole group is disabled.                                                                                               |
 | orientation  | `'horizontal' \| 'vertical'` <br/> The axis the chips are laid out along. Defaults to `'horizontal'`.                                              |
 | name         | `string` <br/> The name of the group, used when submitting an HTML form. Each checked chip submits its `value` under it.                            |
-| readOnly     | `boolean` <br/> Whether the whole group is read only.                                                                                              |
+| readOnly     | `boolean` <br/> Whether the whole group is read only. Chips remain focusable and submittable, but user clicks and keystrokes cannot change the selection. |
 
 | Data attribute   | Description                         |
 | :--------------- | :---------------------------------- |
