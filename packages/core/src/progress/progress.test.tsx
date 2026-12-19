@@ -476,7 +476,7 @@ describe("Progress", () => {
 			).toBeCloseTo(circumferenceOf(48, 4) * 0.5);
 		});
 
-		it("renders an empty ring when minValue equals maxValue", () => {
+		it("renders a complete ring when minValue equals maxValue", () => {
 			const { getByTestId } = renderCircle({
 				value: 0,
 				minValue: 5,
@@ -485,19 +485,18 @@ describe("Progress", () => {
 				thickness: 10,
 			});
 
-			const circumference = circumferenceOf(100, 10);
 			const offset = Number(
 				getByTestId("range").getAttribute("stroke-dashoffset"),
 			);
 			expect(Number.isFinite(offset)).toBe(true);
-			expect(offset).toBeCloseTo(circumference);
+			expect(offset).toBeCloseTo(0);
 			expect(
 				Number.parseFloat(
 					getByTestId("circle").style.getPropertyValue(
 						"--kb-progress-circle-offset",
 					),
 				),
-			).toBeCloseTo(circumference);
+			).toBeCloseTo(0);
 		});
 	});
 });
