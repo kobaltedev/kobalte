@@ -16,12 +16,15 @@ import {
 	type FormControlDataSet,
 	useFormControlContext,
 } from "../form-control/index.ts";
+import { getElementDirection } from "../i18n/get-element-direction.ts";
+import { useLocale } from "../i18n/index.tsx";
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
 import { useComboboxContext } from "./combobox-context.tsx";
+import { useOptionalComboboxControlContext } from "./combobox-control-context.tsx";
 
 export interface ComboboxInputOptions {}
 
@@ -78,6 +81,8 @@ export function ComboboxInput<T extends ValidComponent = "input">(
 
 	const formControlContext = useFormControlContext();
 	const context = useComboboxContext();
+	const controlContext = useOptionalComboboxControlContext();
+	const { direction: localeDirection } = useLocale();
 
 	const mergedProps = merge(
 		{
@@ -220,9 +225,26 @@ export function ComboboxInput<T extends ValidComponent = "input">(
 				}
 				break;
 			case "ArrowLeft":
-			case "ArrowRight":
+			case "ArrowRight": {
 				selectionManager().setFocusedKey(undefined);
+
+				// With `Combobox.ControlItem` chips, moving toward the logical start at
+				// the very start of the input (ArrowLeft in LTR, ArrowRight in RTL)
+				// moves into the chips.
+				const isRtl =
+					getElementDirection(e.currentTarget, localeDirection()) === "rtl";
+				const enterChipsKey = isRtl ? "ArrowRight" : "ArrowLeft";
+
+				if (
+					e.key === enterChipsKey &&
+					e.currentTarget.selectionStart === 0 &&
+					e.currentTarget.selectionEnd === 0 &&
+					controlContext?.focusLastItem()
+				) {
+					e.preventDefault();
+				}
 				break;
+			}
 			case "Backspace":
 				// Remove last selection in multiple mode if input is empty.
 				if (
