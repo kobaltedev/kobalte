@@ -4045,6 +4045,362 @@ describe("Select", () => {
 			expect(onValueChange).toHaveBeenCalledTimes(2);
 			expect(trigger).toHaveTextContent("One");
 		});
+
+		it("keeps focus on the first matching option across multi-letter typing in an open listbox (#862)", async () => {
+			const rangeOptions: DataSourceItem[] = [
+				{ key: "today", label: "Today", textValue: "Today", disabled: false },
+				{
+					key: "week",
+					label: "This week",
+					textValue: "This week",
+					disabled: false,
+				},
+				{
+					key: "month",
+					label: "This month",
+					textValue: "This month",
+					disabled: false,
+				},
+			];
+
+			const { getByRole } = render(() => (
+				<Select.Root
+					options={rangeOptions}
+					optionValue="key"
+					optionTextValue="textValue"
+					optionDisabled="disabled"
+					placeholder="Placeholder"
+					onChange={onValueChange}
+					itemComponent={(props) => (
+						<Select.Item item={props.item}>
+							{props.item.rawValue.label}
+						</Select.Item>
+					)}
+				>
+					<Select.Label>Label</Select.Label>
+					<Select.Trigger>
+						<Select.Value<DataSourceItem>>
+							{(state) => state.selectedOption().label}
+						</Select.Value>
+					</Select.Trigger>
+					<Select.Portal>
+						<Select.Content>
+							<Select.Listbox />
+						</Select.Content>
+					</Select.Portal>
+				</Select.Root>
+			));
+
+			const trigger = getByRole("button");
+			fireEvent.keyDown(trigger, { key: "ArrowDown" });
+			await Promise.resolve();
+			vi.runAllTimers();
+			await Promise.resolve();
+
+			const listbox = within(document.body).getByRole("listbox");
+			const items = within(listbox).getAllByRole("option");
+			expect(document.activeElement).toBe(items[0]);
+
+			for (const key of ["t", "h", "i", "s"]) {
+				fireEvent.keyDown(document.activeElement!, { key });
+				await Promise.resolve();
+			}
+
+			expect(document.activeElement).toBe(items[1]);
+			expect(onValueChange).not.toHaveBeenCalled();
+		});
+
+		it("treats Space mid-search as part of the search in an open listbox without selecting (#862)", async () => {
+			const rangeOptions: DataSourceItem[] = [
+				{ key: "today", label: "Today", textValue: "Today", disabled: false },
+				{
+					key: "week",
+					label: "This week",
+					textValue: "This week",
+					disabled: false,
+				},
+				{
+					key: "month",
+					label: "This month",
+					textValue: "This month",
+					disabled: false,
+				},
+			];
+
+			const { getByRole } = render(() => (
+				<Select.Root
+					options={rangeOptions}
+					optionValue="key"
+					optionTextValue="textValue"
+					optionDisabled="disabled"
+					placeholder="Placeholder"
+					onChange={onValueChange}
+					itemComponent={(props) => (
+						<Select.Item item={props.item}>
+							{props.item.rawValue.label}
+						</Select.Item>
+					)}
+				>
+					<Select.Label>Label</Select.Label>
+					<Select.Trigger>
+						<Select.Value<DataSourceItem>>
+							{(state) => state.selectedOption().label}
+						</Select.Value>
+					</Select.Trigger>
+					<Select.Portal>
+						<Select.Content>
+							<Select.Listbox />
+						</Select.Content>
+					</Select.Portal>
+				</Select.Root>
+			));
+
+			const trigger = getByRole("button");
+			fireEvent.keyDown(trigger, { key: "ArrowDown" });
+			await Promise.resolve();
+			vi.runAllTimers();
+			await Promise.resolve();
+
+			const listbox = within(document.body).getByRole("listbox");
+			const items = within(listbox).getAllByRole("option");
+			expect(document.activeElement).toBe(items[0]);
+
+			for (const key of ["t", "h", "i", "s"]) {
+				fireEvent.keyDown(document.activeElement!, { key });
+				await Promise.resolve();
+			}
+
+			const spaceEvent = new KeyboardEvent("keydown", {
+				key: " ",
+				bubbles: true,
+				cancelable: true,
+			});
+			document.activeElement!.dispatchEvent(spaceEvent);
+			await Promise.resolve();
+
+			expect(spaceEvent.defaultPrevented).toBe(true);
+			expect(onValueChange).not.toHaveBeenCalled();
+			expect(listbox).toBeVisible();
+
+			fireEvent.keyDown(document.activeElement!, { key: "m" });
+			await Promise.resolve();
+
+			expect(document.activeElement).toBe(items[2]);
+			expect(onValueChange).not.toHaveBeenCalled();
+			expect(listbox).toBeVisible();
+		});
+
+		it("treats Space mid-search on a closed trigger as part of the search without opening (#862)", async () => {
+			const rangeOptions: DataSourceItem[] = [
+				{ key: "today", label: "Today", textValue: "Today", disabled: false },
+				{
+					key: "week",
+					label: "This week",
+					textValue: "This week",
+					disabled: false,
+				},
+				{
+					key: "month",
+					label: "This month",
+					textValue: "This month",
+					disabled: false,
+				},
+			];
+
+			const { getByRole } = render(() => (
+				<Select.Root
+					options={rangeOptions}
+					optionValue="key"
+					optionTextValue="textValue"
+					optionDisabled="disabled"
+					placeholder="Placeholder"
+					onChange={onValueChange}
+					itemComponent={(props) => (
+						<Select.Item item={props.item}>
+							{props.item.rawValue.label}
+						</Select.Item>
+					)}
+				>
+					<Select.Label>Label</Select.Label>
+					<Select.Trigger>
+						<Select.Value<DataSourceItem>>
+							{(state) => state.selectedOption().label}
+						</Select.Value>
+					</Select.Trigger>
+					<Select.Portal>
+						<Select.Content>
+							<Select.Listbox />
+						</Select.Content>
+					</Select.Portal>
+				</Select.Root>
+			));
+
+			const trigger = getByRole("button");
+			fireEvent.focus(trigger);
+			await Promise.resolve();
+
+			for (const key of ["t", "h", "i", "s", " ", "m"]) {
+				fireEvent.keyDown(trigger, { key });
+				await Promise.resolve();
+			}
+
+			expect(within(document.body).queryByRole("listbox")).toBeNull();
+			expect(trigger).toHaveTextContent("This month");
+		});
+
+		it("cycles repeated letters on a closed trigger and replaces selection without deselecting", async () => {
+			const rangeOptions: DataSourceItem[] = [
+				{ key: "today", label: "Today", textValue: "Today", disabled: false },
+				{
+					key: "week",
+					label: "This week",
+					textValue: "This week",
+					disabled: false,
+				},
+				{
+					key: "month",
+					label: "This month",
+					textValue: "This month",
+					disabled: false,
+				},
+			];
+
+			const { getByRole } = render(() => (
+				<Select.Root
+					options={rangeOptions}
+					optionValue="key"
+					optionTextValue="textValue"
+					optionDisabled="disabled"
+					placeholder="Placeholder"
+					onChange={onValueChange}
+					itemComponent={(props) => (
+						<Select.Item item={props.item}>
+							{props.item.rawValue.label}
+						</Select.Item>
+					)}
+				>
+					<Select.Label>Label</Select.Label>
+					<Select.Trigger>
+						<Select.Value<DataSourceItem>>
+							{(state) => state.selectedOption().label}
+						</Select.Value>
+					</Select.Trigger>
+					<Select.Portal>
+						<Select.Content>
+							<Select.Listbox />
+						</Select.Content>
+					</Select.Portal>
+				</Select.Root>
+			));
+
+			const trigger = getByRole("button");
+			fireEvent.focus(trigger);
+			await Promise.resolve();
+
+			fireEvent.keyDown(trigger, { key: "t" });
+			await Promise.resolve();
+			expect(trigger).toHaveTextContent("Today");
+
+			// Re-typing "t" cycles to the next match instead of restarting from the top or deselecting.
+			fireEvent.keyDown(trigger, { key: "t" });
+			await Promise.resolve();
+			expect(trigger).toHaveTextContent("This week");
+
+			fireEvent.keyDown(trigger, { key: "t" });
+			await Promise.resolve();
+			expect(trigger).toHaveTextContent("This month");
+
+			// Re-matching the already-selected option after timeout keeps it selected.
+			vi.runAllTimers();
+			fireEvent.keyDown(trigger, { key: "t" });
+			await Promise.resolve();
+			expect(trigger).toHaveTextContent("Today");
+
+			vi.runAllTimers();
+			fireEvent.keyDown(trigger, { key: "t" });
+			await Promise.resolve();
+			fireEvent.keyDown(trigger, { key: "o" });
+			await Promise.resolve();
+			expect(trigger).toHaveTextContent("Today");
+		});
+
+		it("respects disallowTypeAhead and disables closed-trigger typeahead in multiple mode", async () => {
+			const onChangeSingle = vi.fn();
+			const onChangeMultiple = vi.fn();
+
+			const { getAllByRole } = render(() => (
+				<>
+					<Select.Root
+						options={DATA_SOURCE}
+						optionValue="key"
+						optionTextValue="textValue"
+						optionDisabled="disabled"
+						placeholder="Disabled"
+						disallowTypeAhead
+						onChange={onChangeSingle}
+						itemComponent={(props) => (
+							<Select.Item item={props.item}>
+								{props.item.rawValue.label}
+							</Select.Item>
+						)}
+					>
+						<Select.Trigger>
+							<Select.Value<DataSourceItem>>
+								{(state) => state.selectedOption().label}
+							</Select.Value>
+						</Select.Trigger>
+						<Select.Portal>
+							<Select.Content>
+								<Select.Listbox />
+							</Select.Content>
+						</Select.Portal>
+					</Select.Root>
+
+					<Select.Root
+						multiple
+						options={DATA_SOURCE}
+						optionValue="key"
+						optionTextValue="textValue"
+						optionDisabled="disabled"
+						placeholder="Multiple"
+						onChange={onChangeMultiple}
+						itemComponent={(props) => (
+							<Select.Item item={props.item}>
+								{props.item.rawValue.label}
+							</Select.Item>
+						)}
+					>
+						<Select.Trigger>
+							<Select.Value<DataSourceItem>>
+								{(state) =>
+									state
+										.selectedOptions()
+										.map((option) => option.label)
+										.join(", ")
+								}
+							</Select.Value>
+						</Select.Trigger>
+						<Select.Portal>
+							<Select.Content>
+								<Select.Listbox />
+							</Select.Content>
+						</Select.Portal>
+					</Select.Root>
+				</>
+			));
+
+			const [disabledTrigger, multipleTrigger] = getAllByRole("button");
+
+			fireEvent.focus(disabledTrigger);
+			fireEvent.keyDown(disabledTrigger, { key: "t" });
+			await Promise.resolve();
+			expect(onChangeSingle).not.toHaveBeenCalled();
+
+			fireEvent.focus(multipleTrigger);
+			fireEvent.keyDown(multipleTrigger, { key: "t" });
+			await Promise.resolve();
+			expect(onChangeMultiple).not.toHaveBeenCalled();
+		});
 	});
 
 	describe("autofill", () => {
