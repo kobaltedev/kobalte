@@ -168,8 +168,11 @@ export function DrawerContent<T extends ValidComponent = "div">(
 		if (dragListenersAttached) return;
 		dragListenersAttached = true;
 		document.addEventListener("pointermove", onPointerMove);
+		document.addEventListener("touchmove", onTouchMove, { passive: false });
 		document.addEventListener("pointerup", onPointerUp);
-		document.addEventListener("pointercancel", onUp);
+		document.addEventListener("pointercancel", onPointerUp);
+		document.addEventListener("touchend", onTouchEnd);
+		document.addEventListener("touchcancel", onUp);
 		document.addEventListener("contextmenu", onUp);
 	};
 
@@ -177,8 +180,11 @@ export function DrawerContent<T extends ValidComponent = "div">(
 		if (!dragListenersAttached) return;
 		dragListenersAttached = false;
 		document.removeEventListener("pointermove", onPointerMove);
+		document.removeEventListener("touchmove", onTouchMove);
 		document.removeEventListener("pointerup", onPointerUp);
-		document.removeEventListener("pointercancel", onUp);
+		document.removeEventListener("pointercancel", onPointerUp);
+		document.removeEventListener("touchend", onTouchEnd);
+		document.removeEventListener("touchcancel", onUp);
 		document.removeEventListener("contextmenu", onUp);
 	};
 
@@ -208,6 +214,12 @@ export function DrawerContent<T extends ValidComponent = "div">(
 
 	const onPointerMove = (event: PointerEvent) =>
 		onMove(event.target as HTMLElement, event.clientX, event.clientY);
+
+	const onTouchMove = (event: TouchEvent) => {
+		const touch = event.touches[0];
+		if (!touch) return;
+		onMove(event.target as HTMLElement, touch.clientX, touch.clientY);
+	};
 
 	const onMove = (target: HTMLElement, x: number, y: number) => {
 		if (!pointerDown) return;
@@ -302,8 +314,12 @@ export function DrawerContent<T extends ValidComponent = "div">(
 		ctx.setTranslateDrag(newTranslate);
 	};
 
-	const onPointerUp = () => {
-		onUp();
+	const onPointerUp = (event: PointerEvent) => {
+		if (event.pointerType !== "touch") onUp();
+	};
+
+	const onTouchEnd = (event: TouchEvent) => {
+		if (event.touches.length === 0) onUp();
 	};
 
 	const onUp = () => {

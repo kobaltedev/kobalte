@@ -214,4 +214,67 @@ describe("Drawer", () => {
 		await Promise.resolve();
 		expect(getByTestId("trigger")).toHaveAttribute("aria-expanded", "true");
 	});
+
+	it("keeps touch drags active across pointercancel until touchend and cleans up listeners", () => {
+		const addSpy = vi.spyOn(document, "addEventListener");
+		const removeSpy = vi.spyOn(document, "removeEventListener");
+		try {
+			const { getByTestId } = render(() => (
+				<DrawerExample open side="bottom" />
+			));
+			flush();
+
+			const content = getByTestId("content");
+			addSpy.mockClear();
+			removeSpy.mockClear();
+
+			// Pointerdown attaches drag listeners lazily.
+			fireEvent.pointerDown(content, {
+				button: 0,
+				clientX: 100,
+				clientY: 100,
+				pointerType: "touch",
+			});
+			expect(
+				addSpy.mock.calls.filter(([type]) => type === "touchmove"),
+			).toHaveLength(1);
+			fireEvent.touchStart(content, {
+				touches: [{ clientX: 100, clientY: 100 }],
+			});
+			fireEvent.touchMove(content, {
+				touches: [{ clientX: 100, clientY: 140 }],
+			});
+			flush();
+
+			expect(content.style.transitionDuration).toBe("0ms");
+
+			// Browser panning fires pointercancel for touch; drag must remain active.
+			fireEvent(
+				content,
+				new PointerEvent("pointercancel", {
+					bubbles: true,
+					pointerType: "touch",
+				}),
+			);
+			flush();
+			expect(content.style.transitionDuration).toBe("0ms");
+
+			fireEvent.touchMove(content, {
+				touches: [{ clientX: 100, clientY: 180 }],
+			});
+			flush();
+			expect(content.style.transitionDuration).toBe("0ms");
+
+			// Ending touch finishes the drag and removes listeners.
+			fireEvent.touchEnd(content, { touches: [] });
+			flush();
+			expect(content.style.transitionDuration).toBe("");
+			expect(
+				removeSpy.mock.calls.filter(([type]) => type === "touchmove"),
+			).toHaveLength(1);
+		} finally {
+			addSpy.mockRestore();
+			removeSpy.mockRestore();
+		}
+	});
 });
