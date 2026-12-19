@@ -853,4 +853,46 @@ describe("Editable", () => {
 			warn.mockRestore();
 		}
 	});
+
+	it("ignores Enter and Escape during IME composition in input and preview", () => {
+		const onSubmit = vi.fn();
+		const onCancel = vi.fn();
+
+		const { getByTestId } = render(() => (
+			<Editable.Root
+				defaultValue="Kobalte"
+				activationMode="click"
+				onSubmit={onSubmit}
+				onCancel={onCancel}
+			>
+				<Editable.Area>
+					<Editable.Preview data-testid="preview" />
+					<Editable.Input data-testid="input" />
+				</Editable.Area>
+			</Editable.Root>
+		));
+		flush();
+
+		const preview = getByTestId("preview");
+		const input = getByTestId("input") as HTMLInputElement;
+
+		// Composing Enter/Space on preview should not enter edit mode.
+		fireEvent.keyDown(preview, { key: "Enter", isComposing: true });
+		fireEvent.keyDown(preview, { key: " ", isComposing: true });
+		flush();
+		expect(input).toHaveAttribute("hidden");
+
+		// Enter edit mode normally, then test composing Enter/Escape in input.
+		fireEvent.click(preview);
+		flush();
+		expect(input).not.toHaveAttribute("hidden");
+
+		fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+		fireEvent.keyDown(input, { key: "Escape", isComposing: true });
+		flush();
+
+		expect(onSubmit).not.toHaveBeenCalled();
+		expect(onCancel).not.toHaveBeenCalled();
+		expect(input).not.toHaveAttribute("hidden");
+	});
 });

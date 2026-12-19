@@ -61,9 +61,9 @@ The editable consists of:
 - **Editable.Area:** The container of the preview and the input.
 - **Editable.Preview:** Displays the value, or the placeholder when it is empty, while not editing.
 - **Editable.Input:** The input used while editing.
-- **Editable.EditTrigger:** The button that enters edit mode.
-- **Editable.SubmitTrigger:** The button that submits the value.
-- **Editable.CancelTrigger:** The button that reverts the value.
+- **Editable.EditTrigger:** The button that enters edit mode (sets `hidden` while editing).
+- **Editable.SubmitTrigger:** The button that submits the value (sets `hidden` while not editing).
+- **Editable.CancelTrigger:** The button that reverts the value (sets `hidden` while not editing).
 - **Editable.Description:** The description that gives the user more information on the editable.
 - **Editable.ErrorMessage:** The error message that gives the user information about how to fix a validation error on the editable.
 
@@ -243,7 +243,7 @@ function ErrorMessageExample() {
 
 ### HTML forms
 
-The editable `name` prop can be used for integration with HTML forms. The input stays mounted (hidden) while not editing, so the value is always submitted, and resetting the form restores `defaultValue`. Pressing Enter to submit the editable doesn't submit the form. When the editable is `required` and empty, submitting the form enters edit mode so the browser can focus the input and show its validation message.
+The editable `name` prop can be used for integration with HTML forms. The input stays mounted (hidden) while not editing, so the value is always submitted, and resetting the form restores `defaultValue`. Pressing Enter to submit the editable (`submitMode="enter"` or `"both"`) prevents form submission; with `submitMode="blur"` or `"none"`, Enter still submits the owning form. When the editable is `required` and empty, submitting the form enters edit mode so the browser can focus the input and show its validation message.
 
 :::preview
 
@@ -293,7 +293,7 @@ function HTMLFormExample() {
 | submitMode      | `'enter' \| 'blur' \| 'both' \| 'none'` <br/> The interactions that submit the value while editing. Defaults to `both`.                                                 |
 | selectOnFocus   | `boolean` <br/> Whether the input text is selected when entering edit mode. Defaults to `true`.                                                                         |
 | placeholder     | `string` <br/> The text shown in the preview and the input when the value is empty.                                                                                     |
-| onSubmit        | `(value: string) => void` <br/> Event handler called with the value when it is submitted.                                                                               |
+| onSubmit        | `(value: string) => void` <br/> Event handler called with the value when it is submitted (including when submitted unchanged via Enter, blur, or `Editable.SubmitTrigger`). |
 | onCancel        | `(value: string) => void` <br/> Event handler called with the restored value when editing is cancelled.                                                                 |
 | name            | `string` <br/> The name of the editable, used when submitting an HTML form. See [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#htmlattrdefname). |
 | validationState | `'valid' \| 'invalid'` <br/> Whether the editable should display its "valid" or "invalid" visual styling.                                                               |
