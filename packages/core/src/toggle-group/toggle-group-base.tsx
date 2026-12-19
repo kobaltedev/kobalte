@@ -8,15 +8,15 @@ import {
 	type Ref,
 	untrack,
 } from "solid-js";
-import { useLocale } from "../i18n/index.tsx";
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import { createListState } from "../list/index.ts";
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import type { CollectionItemWithRef } from "../primitives/create-collection/index.ts";
 import { createDomCollection } from "../primitives/create-dom-collection/index.ts";
-import type { CollectionItemWithRef } from "../primitives/index.ts";
 import {
 	createSelectableCollection,
 	type SelectionMode,

@@ -18,7 +18,11 @@ import {
 	untrack,
 } from "solid-js";
 
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootCommonProps,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import {
 	createFormControlField,
 	type FormControlDataSet,
@@ -31,7 +35,7 @@ import { type SelectDataSet, useSelectContext } from "./select-context.tsx";
 export interface SelectTriggerOptions {}
 
 export interface SelectTriggerCommonProps<T extends HTMLElement = HTMLElement>
-	extends Button.ButtonRootCommonProps<T> {
+	extends ButtonRootCommonProps<T> {
 	id: string;
 	ref: Ref<T>;
 	onPointerDown: JSX.EventHandlerUnion<T, PointerEvent>;
@@ -48,7 +52,7 @@ export interface SelectTriggerRenderProps
 	extends SelectTriggerCommonProps,
 		SelectDataSet,
 		FormControlDataSet,
-		Button.ButtonRootRenderProps {
+		ButtonRootRenderProps {
 	"aria-haspopup": "listbox";
 	"aria-expanded": "true" | "false";
 	"aria-controls": string | undefined;
@@ -278,10 +282,8 @@ export function SelectTrigger<T extends ValidComponent = "button">(
 	);
 
 	return (
-		<Button.Root<
-			Component<
-				Omit<SelectTriggerRenderProps, keyof Button.ButtonRootRenderProps>
-			>
+		<ButtonRoot<
+			Component<Omit<SelectTriggerRenderProps, keyof ButtonRootRenderProps>>
 		>
 			ref={[context.setTriggerRef, untrack(() => mergedProps.ref)]}
 			id={fieldProps.id()}

@@ -22,10 +22,8 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
-import {
-	createDisclosureState,
-	createRegisterId,
-} from "../primitives/index.ts";
+import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
+import { createRegisterId } from "../primitives/create-register-id/index.ts";
 import {
 	CollapsibleContext,
 	type CollapsibleContextValue,

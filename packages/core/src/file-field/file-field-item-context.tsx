@@ -1,5 +1,5 @@
-import type { UploadFile } from "@solid-primitives/upload";
 import { createContext, useContext } from "solid-js";
+import type { UploadFile } from "./file-field-context.tsx";
 
 export interface FileFieldItemContextValue {
 	file: UploadFile;

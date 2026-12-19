@@ -6,14 +6,13 @@
  * https://github.com/adobe/react-spectrum/blob/8f2f2acb3d5850382ebe631f055f88c704aa7d17/packages/@react-stately/list/src/useSingleSelectListState.ts
  */
 
+import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import { access } from "@solid-primitives/utils";
 import { type Accessor, createMemo, merge, omit } from "solid-js";
-
-import {
-	type CollectionBase,
-	type CollectionNode,
-	createControllableSignal,
-} from "../primitives/index.ts";
+import type {
+	CollectionBase,
+	CollectionNode,
+} from "../primitives/create-collection/index.ts";
 import type { SingleSelection } from "../selection/index.ts";
 import {
 	type CreateListStateProps,

@@ -29,8 +29,8 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import type { CollectionItemWithRef } from "../primitives/create-collection/index.ts";
 import { createDomCollection } from "../primitives/create-dom-collection/index.ts";
-import type { CollectionItemWithRef } from "../primitives/index.ts";
 import { TabsContext, type TabsContextValue } from "./tabs-context.tsx";
 import type { TabsActivationMode } from "./types.ts";
 

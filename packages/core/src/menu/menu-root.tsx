@@ -11,7 +11,7 @@ import {
 } from "solid-js";
 
 import { useOptionalMenubarContext } from "../menubar/menubar-context.tsx";
-import { createDisclosureState } from "../primitives/index.ts";
+import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
 import { Menu, type MenuOptions } from "./menu.tsx";
 import { useOptionalMenuContext } from "./menu-context.tsx";
 import {

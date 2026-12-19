@@ -1,9 +1,8 @@
-import type { Accessor } from "solid-js";
-
 import {
 	type CreateControllableSignalProps,
 	createControllableSignal,
-} from "../primitives/index.ts";
+} from "@solid-primitives/controlled-signal";
+import type { Accessor } from "solid-js";
 import { Selection } from "./types.ts";
 
 /**

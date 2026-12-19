@@ -17,10 +17,14 @@ import {
 	untrack,
 } from "solid-js";
 import { useCollapsibleContext } from "../collapsible/collapsible-context.tsx";
-import * as Collapsible from "../collapsible/index.tsx";
+import {
+	CollapsibleTrigger,
+	type CollapsibleTriggerCommonProps,
+	type CollapsibleTriggerRenderProps,
+} from "../collapsible/collapsible-trigger.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
+import type { CollectionItemWithRef } from "../primitives/create-collection/index.ts";
 import { createDomCollectionItem } from "../primitives/create-dom-collection/index.ts";
-import type { CollectionItemWithRef } from "../primitives/index.ts";
 import { createSelectableItem } from "../selection/index.ts";
 import { useAccordionContext } from "./accordion-context.tsx";
 import { useAccordionItemContext } from "./accordion-item-context.tsx";
@@ -29,7 +33,7 @@ export interface AccordionTriggerOptions {}
 
 export interface AccordionTriggerCommonProps<
 	T extends HTMLElement = HTMLElement,
-> extends Collapsible.CollapsibleTriggerCommonProps<T> {
+> extends CollapsibleTriggerCommonProps<T> {
 	id: string;
 	onPointerDown: JSX.EventHandlerUnion<T, PointerEvent>;
 	onPointerUp: JSX.EventHandlerUnion<T, PointerEvent>;
@@ -40,7 +44,7 @@ export interface AccordionTriggerCommonProps<
 
 export interface AccordionTriggerRenderProps
 	extends AccordionTriggerCommonProps,
-		Collapsible.CollapsibleTriggerRenderProps {
+		CollapsibleTriggerRenderProps {
 	"data-key": string | undefined;
 }
 
@@ -118,12 +122,9 @@ export function AccordionTrigger<T extends ValidComponent = "button">(
 	);
 
 	return (
-		<Collapsible.Trigger<
+		<CollapsibleTrigger<
 			Component<
-				Omit<
-					AccordionTriggerRenderProps,
-					keyof Collapsible.CollapsibleTriggerRenderProps
-				>
+				Omit<AccordionTriggerRenderProps, keyof CollapsibleTriggerRenderProps>
 			>
 		>
 			id={id()}

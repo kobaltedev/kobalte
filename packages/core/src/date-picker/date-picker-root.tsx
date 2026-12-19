@@ -12,6 +12,7 @@
  */
 
 import type { RangeValue, ValidationState } from "@kobalte/utils";
+import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import { access } from "@solid-primitives/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { createMemo, createUniqueId, merge, omit, untrack } from "solid-js";
@@ -34,11 +35,10 @@ import {
 	createFormControl,
 	FormControlContext,
 } from "../form-control/index.ts";
-import { useLocale } from "../i18n/index.tsx";
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import type { PolymorphicProps } from "../polymorphic/index.tsx";
 import { Polymorphic } from "../polymorphic/index.tsx";
 import { Popover, type PopoverRootOptions } from "../popover/index.tsx";
-import { createControllableSignal } from "../primitives/index.ts";
 import {
 	DATE_PICKER_INTL_MESSAGES,
 	type DatePickerIntlTranslations,
@@ -132,6 +132,106 @@ export type DatePickerRootProps<
 	_T extends ValidComponent | HTMLElement = HTMLElement,
 > = DatePickerRootOptions & Partial<DatePickerRootCommonProps>;
 
+const DEFAULT_VISIBLE_DURATION: DateDuration = { months: 1 };
+
+const DATE_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
+	year: "numeric",
+	month: "long",
+	day: "numeric",
+};
+
+const EMPTY_DATASET: DatePickerDataSet = {
+	"data-expanded": undefined,
+	"data-closed": undefined,
+};
+
+// Only Popper/Popover's own configuration is forwarded to the (headless,
+// non-rendering) `<Popover>` — everything else (`class`, `style`, arbitrary
+// passthrough attributes) belongs on the group `<div>` this component itself
+// renders, or `<Popover>` would silently drop it.
+const POPOVER_PROP_NAMES = [
+	"open",
+	"defaultOpen",
+	"onOpenChange",
+	"modal",
+	"preventScroll",
+	"forceMount",
+	"getAnchorRect",
+	"placement",
+	"gutter",
+	"shift",
+	"flip",
+	"slide",
+	"overlap",
+	"sameWidth",
+	"fitViewport",
+	"hideWhenDetached",
+	"detachedPadding",
+	"arrowPadding",
+	"overflowPadding",
+	"boundary",
+] as const;
+
+const NON_GROUP_PROP_NAMES = [
+	"translations",
+	"locale",
+	"visibleDuration",
+	"selectionMode",
+	"isDateUnavailable",
+	"allowsNonContiguousRanges",
+	"closeOnSelect",
+	"minValue",
+	"maxValue",
+	"placeholderValue",
+	"value",
+	"defaultValue",
+	"onChange",
+	"id",
+	"name",
+	"required",
+	"disabled",
+	"readOnly",
+	"validationState",
+	"children",
+	...POPOVER_PROP_NAMES,
+] as const;
+
+const NON_FORM_CONTROL_PROP_NAMES = [
+	"translations",
+	"locale",
+	"visibleDuration",
+	"selectionMode",
+	"isDateUnavailable",
+	"allowsNonContiguousRanges",
+	"closeOnSelect",
+	"minValue",
+	"maxValue",
+	"placeholderValue",
+	"value",
+	"defaultValue",
+	"onChange",
+	"children",
+	"open",
+	"defaultOpen",
+	"onOpenChange",
+	"modal",
+	"forceMount",
+	"getAnchorRect",
+	"placement",
+	"gutter",
+	"shift",
+	"flip",
+	"slide",
+	"overlap",
+	"sameWidth",
+	"fitViewport",
+	"hideWhenDetached",
+	"detachedPadding",
+	"arrowPadding",
+	"overflowPadding",
+	"boundary",
+] as const;
+
 /**
  * A date picker combines a `Calendar` popover (opened from a trigger button)
  * to allow users to select a date, dates, or date range.
@@ -144,7 +244,7 @@ export function DatePickerRoot<T extends ValidComponent = "div">(
 	const mergedProps = merge(
 		{
 			id: defaultId,
-			visibleDuration: { months: 1 },
+			visibleDuration: DEFAULT_VISIBLE_DURATION,
 			selectionMode: "single",
 			modal: false,
 			gutter: 8,
@@ -155,33 +255,6 @@ export function DatePickerRoot<T extends ValidComponent = "div">(
 		props as DatePickerRootProps,
 	);
 
-	// Only Popper/Popover's own configuration is forwarded to the (headless,
-	// non-rendering) `<Popover>` — everything else (`class`, `style`, arbitrary
-	// passthrough attributes) belongs on the group `<div>` this component itself
-	// renders, or `<Popover>` would silently drop it.
-	const popoverPropNames = [
-		"open",
-		"defaultOpen",
-		"onOpenChange",
-		"modal",
-		"preventScroll",
-		"forceMount",
-		"getAnchorRect",
-		"placement",
-		"gutter",
-		"shift",
-		"flip",
-		"slide",
-		"overlap",
-		"sameWidth",
-		"fitViewport",
-		"hideWhenDetached",
-		"detachedPadding",
-		"arrowPadding",
-		"overflowPadding",
-		"boundary",
-	] as const;
-
 	// Flattened into a plain object before being spread alongside many other named
 	// props on `<Popover>`: `merge()`'s proxy can leak internal bookkeeping to a
 	// downstream multi-prop merge, resurfacing keys that weren't meant to be there
@@ -190,7 +263,7 @@ export function DatePickerRoot<T extends ValidComponent = "div">(
 	// reports, so it can't leak.
 	const popoverProps = createMemo(() => {
 		const props: Record<string, unknown> = {};
-		for (const name of popoverPropNames) {
+		for (const name of POPOVER_PROP_NAMES) {
 			if (name in mergedProps) {
 				props[name] = mergedProps[name as keyof typeof mergedProps];
 			}
@@ -198,31 +271,7 @@ export function DatePickerRoot<T extends ValidComponent = "div">(
 		return props;
 	});
 
-	const nonGroupPropNames = [
-		"translations",
-		"locale",
-		"visibleDuration",
-		"selectionMode",
-		"isDateUnavailable",
-		"allowsNonContiguousRanges",
-		"closeOnSelect",
-		"minValue",
-		"maxValue",
-		"placeholderValue",
-		"value",
-		"defaultValue",
-		"onChange",
-		"id",
-		"name",
-		"required",
-		"disabled",
-		"readOnly",
-		"validationState",
-		"children",
-		...popoverPropNames,
-	] as const;
-
-	const others = omit(mergedProps, ...nonGroupPropNames);
+	const others = omit(mergedProps, ...NON_GROUP_PROP_NAMES);
 
 	const locale = createMemo(() => {
 		return mergedProps.locale ?? useLocale().locale();
@@ -267,11 +316,7 @@ export function DatePickerRoot<T extends ValidComponent = "div">(
 	// ambient locale, but this needs to respect a per-instance `locale` override
 	// (`locale()` below already falls back to the ambient locale itself).
 	const dateFormatter = createMemo(() => {
-		return new Intl.DateTimeFormat(locale(), {
-			year: "numeric",
-			month: "long",
-			day: "numeric",
-		});
+		return new Intl.DateTimeFormat(locale(), DATE_FORMAT_OPTIONS);
 	});
 
 	const formatDate = (date: DateValue | null | undefined) => {
@@ -334,43 +379,7 @@ export function DatePickerRoot<T extends ValidComponent = "div">(
 			: undefined;
 	};
 
-	const nonFormControlPropNames = [
-		"translations",
-		"locale",
-		"visibleDuration",
-		"selectionMode",
-		"isDateUnavailable",
-		"allowsNonContiguousRanges",
-		"closeOnSelect",
-		"minValue",
-		"maxValue",
-		"placeholderValue",
-		"value",
-		"defaultValue",
-		"onChange",
-		"children",
-		"open",
-		"defaultOpen",
-		"onOpenChange",
-		"modal",
-		"forceMount",
-		"getAnchorRect",
-		"placement",
-		"gutter",
-		"shift",
-		"flip",
-		"slide",
-		"overlap",
-		"sameWidth",
-		"fitViewport",
-		"hideWhenDetached",
-		"detachedPadding",
-		"arrowPadding",
-		"overflowPadding",
-		"boundary",
-	] as const;
-
-	const formControlProps = omit(mergedProps, ...nonFormControlPropNames);
+	const formControlProps = omit(mergedProps, ...NON_FORM_CONTROL_PROP_NAMES);
 
 	const { formControlContext } = createFormControl(
 		merge(formControlProps, {
@@ -380,10 +389,7 @@ export function DatePickerRoot<T extends ValidComponent = "div">(
 		}),
 	);
 
-	const dataset = createMemo<DatePickerDataSet>(() => ({
-		"data-expanded": undefined,
-		"data-closed": undefined,
-	}));
+	const dataset = () => EMPTY_DATASET;
 
 	const context: DatePickerContextValue = {
 		dataset,

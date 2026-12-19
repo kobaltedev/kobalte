@@ -36,14 +36,10 @@
 			"default": "./dist/*/index.js"
 		}
 	},
-	"main": "dist/index.js",
-	"module": "dist/index.js",
-	"types": "dist/index.d.ts",
 	"typesVersions": {
 		"*": {
 			"*": [
-				"./dist/*/index.d.ts",
-				"./dist/index.d.ts"
+				"./dist/*/index.d.ts"
 			]
 		}
 	},
@@ -70,14 +66,11 @@
 		"@solid-primitives/focus": "catalog:",
 		"@solid-primitives/form": "catalog:",
 		"@solid-primitives/interaction": "catalog:",
-		"@solid-primitives/keyboard": "catalog:",
 		"@solid-primitives/platform": "catalog:",
 		"@solid-primitives/props": "catalog:",
-		"@solid-primitives/refs": "catalog:",
 		"@solid-primitives/resize-observer": "catalog:",
 		"@solid-primitives/presence": "catalog:",
 		"@solid-primitives/scroll": "catalog:",
-		"@solid-primitives/upload": "catalog:",
 		"@solid-primitives/utils": "catalog:"
 	},
 	"devDependencies": {

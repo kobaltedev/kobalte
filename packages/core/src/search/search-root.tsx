@@ -1,5 +1,5 @@
 import type { ValidComponent } from "@solidjs/web";
-import { createEffect, createMemo, createSignal, omit } from "solid-js";
+import { createMemo, createSignal, omit, onCleanup } from "solid-js";
 import {
 	ComboboxBase,
 	type ComboboxBaseOptions,
@@ -11,7 +11,6 @@ import type {
 } from "../combobox/combobox-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { SearchContext, type SearchContextValue } from "./search-context.tsx";
-import { DebouncerTimeout } from "./utils.ts";
 
 export type { SearchMultipleSelectionOptions, SearchSingleSelectionOptions };
 
@@ -66,14 +65,10 @@ export function SearchRoot<
 	);
 
 	const [isLoadingSuggestions, setIsLoadingSuggestions] = createSignal(false);
-	const [suggestionTimeout, setSuggestionTimeout] =
-		createSignal<ReturnType<typeof setTimeout>>();
+	let suggestionTimeout: ReturnType<typeof setTimeout> | undefined;
 
-	const inputChangeDebouncer = DebouncerTimeout();
-	createEffect(
-		() => props.debounceOptionsMillisecond,
-		(value) => inputChangeDebouncer.setDebounceMillisecond(value),
-	);
+	onCleanup(() => clearTimeout(suggestionTimeout));
+
 	const onInputChange = (value: string) => {
 		if (props.onInputChange === undefined) return;
 		// Synchronous path: no debounce configured, call immediately so the signal
@@ -82,12 +77,12 @@ export function SearchRoot<
 			props.onInputChange(value);
 			return;
 		}
+		clearTimeout(suggestionTimeout);
 		setIsLoadingSuggestions(true);
-		const timeout = inputChangeDebouncer.debounce(async () => {
+		suggestionTimeout = setTimeout(async () => {
 			await props.onInputChange!(value);
 			setIsLoadingSuggestions(false);
-		});
-		setSuggestionTimeout(timeout);
+		}, props.debounceOptionsMillisecond);
 	};
 
 	const value = createMemo(() => {
@@ -107,7 +102,7 @@ export function SearchRoot<
 	});
 
 	const onChange = (value: Option[]) => {
-		clearTimeout(suggestionTimeout());
+		clearTimeout(suggestionTimeout);
 		setIsLoadingSuggestions(false);
 		if (props.multiple) {
 			props.onChange?.((value ?? []) as any);

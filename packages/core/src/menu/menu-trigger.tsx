@@ -17,7 +17,11 @@ import {
 	untrack,
 } from "solid-js";
 
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootCommonProps,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import { useLocale } from "../i18n/i18n-provider.tsx";
 import type { Direction } from "../i18n/utils.ts";
 import { useOptionalMenubarContext } from "../menubar/menubar-context.tsx";
@@ -29,7 +33,7 @@ import { useMenuRootContext } from "./menu-root-context.tsx";
 export interface MenuTriggerOptions {}
 
 export interface MenuTriggerCommonProps<T extends HTMLElement = HTMLElement>
-	extends Button.ButtonRootCommonProps<T> {
+	extends ButtonRootCommonProps<T> {
 	id: string;
 	onPointerDown: JSX.EventHandlerUnion<T, PointerEvent>;
 	onClick: JSX.EventHandlerUnion<T, MouseEvent>;
@@ -40,7 +44,7 @@ export interface MenuTriggerCommonProps<T extends HTMLElement = HTMLElement>
 
 export interface MenuTriggerRenderProps
 	extends MenuTriggerCommonProps,
-		Button.ButtonRootRenderProps,
+		ButtonRootRenderProps,
 		MenuDataSet {
 	role: "menuitem" | undefined;
 	"data-kb-menu-value-trigger": string | undefined;
@@ -244,11 +248,11 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 	);
 
 	return (
-		<Button.Root<
+		<ButtonRoot<
 			Component<
 				Omit<
 					MenuTriggerRenderProps,
-					Exclude<keyof Button.ButtonRootRenderProps, "role">
+					Exclude<keyof ButtonRootRenderProps, "role">
 				>
 			>
 		>
