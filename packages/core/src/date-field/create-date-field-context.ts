@@ -1,4 +1,5 @@
 import { createFocusGroup, type FocusGroup } from "@solid-primitives/focus";
+import { isServer } from "@solidjs/web";
 import { type Accessor, createSignal } from "solid-js";
 import type { DateFieldState } from "./create-date-field-state.ts";
 import type {
@@ -38,15 +39,24 @@ export function createDateFieldContextValue(
 
 	// The Input registers accessors for its field-level ARIA values once, and the segments
 	// read through them, so a prop change reaches the segments in the same flush. Copying
-	// the values into signals from an effect left every reader one flush behind.
+	// the values into signals from an effect left every reader one flush behind. On the
+	// server a render is single-pass, so keep it in a local binding to avoid SERVER_WRITE.
+	let serverFieldAriaSource: FieldAriaSource | undefined;
 	const [fieldAriaSource, setFieldAriaSource] = createSignal<
 		FieldAriaSource | undefined
 	>(undefined, { ownedWrite: true });
 
-	const fieldAriaLabel = () => fieldAriaSource()?.label();
-	const fieldAriaLabelledBy = () => fieldAriaSource()?.labelledBy();
-	const fieldAriaDescribedBy = () => fieldAriaSource()?.describedBy();
+	const getFieldAriaSource = () =>
+		isServer ? serverFieldAriaSource : fieldAriaSource();
+
+	const fieldAriaLabel = () => getFieldAriaSource()?.label();
+	const fieldAriaLabelledBy = () => getFieldAriaSource()?.labelledBy();
+	const fieldAriaDescribedBy = () => getFieldAriaSource()?.describedBy();
 	const registerFieldAria = (source: FieldAriaSource) => {
+		if (isServer) {
+			serverFieldAriaSource = source;
+			return;
+		}
 		setFieldAriaSource(() => source);
 	};
 

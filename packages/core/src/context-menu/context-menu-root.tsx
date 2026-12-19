@@ -39,10 +39,14 @@ export function ContextMenuRoot(props: ContextMenuRootProps) {
 	const mergedProps = merge(
 		{
 			id: defaultId,
-			placement: direction() === "rtl" ? "left-start" : "right-start",
+			get placement() {
+				return direction() === "rtl"
+					? ("left-start" as const)
+					: ("right-start" as const);
+			},
 			gutter: 2,
 			shift: 2,
-		} as const,
+		},
 		props,
 	);
 

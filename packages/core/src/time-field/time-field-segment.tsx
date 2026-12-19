@@ -110,8 +110,8 @@ export function TimeFieldSegment<T extends ValidComponent = "div">(
 	let composition: string | null = "";
 
 	// spin buttons cannot be focused with VoiceOver on iOS.
-	const touchPropOverrides = createMemo(() => {
-		return (
+	const touchPropOverrides = createMemo<ComponentProps<"div">>(
+		() =>
 			isIOS
 				? {
 						role: "textbox",
@@ -120,9 +120,9 @@ export function TimeFieldSegment<T extends ValidComponent = "div">(
 						"aria-valuetext": undefined,
 						"aria-valuenow": undefined,
 					}
-				: {}
-		) as ComponentProps<"div">;
-	});
+				: {},
+		{ ssrSource: "client", loadingValue: {} },
+	);
 
 	const firstSegment = createMemo(() => context.segments()[0]);
 

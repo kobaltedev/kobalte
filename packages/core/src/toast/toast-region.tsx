@@ -20,6 +20,7 @@ import {
 	createUniqueId,
 	merge,
 	omit,
+	onSettled,
 } from "solid-js";
 import { DATA_TOP_LAYER_ATTR } from "../dismissable-layer/layer-stack.tsx";
 import {
@@ -37,7 +38,7 @@ import {
 	type ToastRegionContextValue,
 } from "./toast-region-context.tsx";
 import { toastStore } from "./toast-store.ts";
-import type { ToastSwipeDirection } from "./types.ts";
+import type { ToastConfig, ToastSwipeDirection } from "./types.ts";
 
 export interface ToastRegionOptions {
 	/** The localized strings of the component. */
@@ -146,15 +147,25 @@ export function ToastRegion<T extends ValidComponent = "div">(
 		"regionId",
 	);
 
+	// Seed with [] on both server and client, then subscribe to the module-level
+	// toast registry in onSettled so SSR and hydration always agree.
+	const [allToasts, setAllToasts] = createSignal<ToastConfig[]>([]);
+
+	onSettled(() => {
+		setAllToasts(toastStore.snapshot());
+		return toastStore.subscribe(setAllToasts);
+	});
+
 	const toasts = createMemo(() =>
-		toastStore
-			.toasts()
+		allToasts()
 			.filter(
 				(toast) =>
 					toast.region === mergedProps.regionId && toast.dismiss === false,
 			)
 			.slice(0, mergedProps.limit!),
 	);
+
+	const getToast = (id: number) => allToasts().find((toast) => toast.id === id);
 
 	const [isPaused, setIsPaused] = createSignal(false);
 
@@ -182,6 +193,7 @@ export function ToastRegion<T extends ValidComponent = "div">(
 	const context: ToastRegionContextValue = {
 		isPaused,
 		toasts,
+		getToast,
 		hotkey: () => mergedProps.hotkey!,
 		duration: () => mergedProps.duration!,
 		swipeDirection: () => mergedProps.swipeDirection!,

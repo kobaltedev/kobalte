@@ -14,6 +14,7 @@ import {
 	createMemo,
 	merge,
 	omit,
+	onSettled,
 	untrack,
 } from "solid-js";
 
@@ -105,8 +106,9 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 
 	if (optionalMenubarContext !== undefined) {
 		key = () => rootContext.value() ?? mergedProps.id!;
-		if (untrack(() => optionalMenubarContext.lastValue()) === undefined)
-			optionalMenubarContext.setLastValue(untrack(key));
+		onSettled(() => {
+			optionalMenubarContext.setLastValue((prev) => prev ?? untrack(key));
+		});
 	}
 
 	const tagName = createTagName(

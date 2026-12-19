@@ -56,7 +56,8 @@
 		"dev": "vite serve dev --host",
 		"test": "vitest run",
 		"test:ssr": "vitest run --config vite.ssr.config.ts",
-		"test:all": "pnpm run test && pnpm run test:ssr",
+		"test:hydrate": "vitest run --config vite.hydrate.config.ts",
+		"test:all": "pnpm run test && pnpm run test:ssr && pnpm run test:hydrate",
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
