@@ -1354,4 +1354,27 @@ describe("Command", () => {
 			warn.mockRestore();
 		}
 	});
+
+	it("warns in dev when two Command.Item components share the same value", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		try {
+			render(() => (
+				<Command.Root>
+					<Command.Input />
+					<Command.List>
+						<Command.Item>Copy</Command.Item>
+						<Command.Item>Copy</Command.Item>
+					</Command.List>
+				</Command.Root>
+			));
+			flush();
+
+			const dupWarnings = warn.mock.calls
+				.map((c) => c.join(" "))
+				.filter((m) => m.includes("Duplicate `Command.Item` value"));
+			expect(dupWarnings).toHaveLength(1);
+		} finally {
+			warn.mockRestore();
+		}
+	});
 });

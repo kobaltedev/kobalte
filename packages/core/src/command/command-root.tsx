@@ -7,7 +7,7 @@
  */
 
 import { callHandler, visuallyHiddenStyles } from "@kobalte/utils";
-import type { JSX, ValidComponent } from "@solidjs/web";
+import { isDev, type JSX, type ValidComponent } from "@solidjs/web";
 import {
 	createEffect,
 	createMemo,
@@ -257,6 +257,32 @@ export function CommandRoot<T extends ValidComponent = "div">(
 		() =>
 			entries().filter((entry) => !entry.forceMount && entry.visible).length,
 	);
+
+	if (isDev) {
+		const warnedDuplicateValues = new Set<string>();
+		createEffect(
+			entries,
+			(list) => {
+				const seen = new Set<string>();
+				for (const entry of list) {
+					if (!entry.value) {
+						continue;
+					}
+					if (
+						seen.has(entry.value) &&
+						!warnedDuplicateValues.has(entry.value)
+					) {
+						warnedDuplicateValues.add(entry.value);
+						console.warn(
+							`[kobalte]: Duplicate \`Command.Item\` value "${entry.value}". Pass a unique \`value\` prop to each item so keyboard navigation and selection can distinguish them.`,
+						);
+					}
+					seen.add(entry.value);
+				}
+			},
+			{ transparent: true },
+		);
+	}
 
 	const visibleGroups = createMemo(() => {
 		const set = new Set<string>();
