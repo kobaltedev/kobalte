@@ -17,6 +17,7 @@ export interface ClipboardTriggerOptions {
 export interface ClipboardTriggerCommonProps<
 	T extends HTMLElement = HTMLElement,
 > {
+	id: string;
 	onClick: JSX.EventHandlerUnion<T, MouseEvent>;
 }
 
@@ -38,7 +39,7 @@ export function ClipboardTrigger<T extends ValidComponent = "button">(
 ) {
 	const context = useClipboardContext();
 
-	const others = omit(props as ClipboardTriggerProps, "onClick");
+	const others = omit(props as ClipboardTriggerProps, "id", "onClick");
 
 	const onClick: JSX.EventHandlerUnion<HTMLElement, MouseEvent> = () => {
 		// `Button.Root` only sets the native `disabled` attribute on native
@@ -56,6 +57,7 @@ export function ClipboardTrigger<T extends ValidComponent = "button">(
 				Omit<ClipboardTriggerRenderProps, keyof Button.ButtonRootRenderProps>
 			>
 		>
+			id={props.id ?? context.generateId("trigger")}
 			onClick={composeEventHandlers([props.onClick, onClick])}
 			{...context.dataset()}
 			{...others}

@@ -707,4 +707,16 @@ describe("Clipboard", () => {
 			warn.mockRestore();
 		}
 	});
+
+	it("derives ids for nested ValueText and Trigger parts from the root id", () => {
+		const { getByTestId } = render(() => (
+			<Clipboard.Root id="api-key" value="secret">
+				<Clipboard.ValueText data-testid="value" />
+				<Clipboard.Trigger data-testid="trigger">Copy</Clipboard.Trigger>
+			</Clipboard.Root>
+		));
+
+		expect(getByTestId("value")).toHaveAttribute("id", "api-key-value-text");
+		expect(getByTestId("trigger")).toHaveAttribute("id", "api-key-trigger");
+	});
 });
