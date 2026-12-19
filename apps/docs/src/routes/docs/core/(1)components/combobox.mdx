@@ -691,7 +691,7 @@ function MultipleSelectionExample() {
 
 #### Keyboard-navigable chips
 
-Rendering selected options with `Combobox.ControlItem` instead of a plain element turns them into a roving-tabindex chip list: <kbd>ArrowLeft</kbd> (<kbd>ArrowRight</kbd> in RTL) at the start of `Combobox.Input` focuses the last chip, <kbd>ArrowLeft</kbd>/<kbd>ArrowRight</kbd> move focus between chips following the layout direction (and back to `Combobox.Input` after the last one), and <kbd>Backspace</kbd>/<kbd>Delete</kbd> remove the focused chip and move focus to a neighbor. This is opt-in — the plain `state.selectedOptions()` + `state.remove(option)` pattern above still works without it.
+Rendering selected options with `Combobox.ControlItem` instead of a plain element turns them into a roving-tabindex chip list: <kbd>ArrowLeft</kbd> (<kbd>ArrowRight</kbd> in RTL, enabled via a `dir="rtl"` attribute or an RTL `I18nProvider` locale) at the start of `Combobox.Input` focuses the last chip, <kbd>ArrowLeft</kbd>/<kbd>ArrowRight</kbd> move focus between chips following the layout direction (and back to `Combobox.Input` after the last one), <kbd>Tab</kbd> leaves the roving chip list for the next focusable element in tab order (such as `Combobox.Input`), and <kbd>Backspace</kbd>/<kbd>Delete</kbd> remove the focused chip and move focus to the next chip (or the previous chip when the last one is removed, or `Combobox.Input` when none remain). This is opt-in — the plain `state.selectedOptions()` + `state.remove(option)` pattern above still works without it.
 
 `Combobox.ControlItem` requires `option`, `index`, and `textValue` props, and **must** be rendered with `<For each={state.selectedOptions()} keyed={false}>`, not the default keyed `<For>` — keeping the same chip DOM node across removals (rather than remounting it) is what lets roving focus land on the correct neighbor.
 
@@ -852,7 +852,7 @@ Opt-in, only used for `multiple` selection to turn selected options into a rovin
 
 ### Combobox.HiddenInputs
 
-Opt-in alternative to `Combobox.HiddenSelect` for `multiple` selection: renders one native `<input type="hidden">` per selected value instead of a native `<select multiple>`, so the value can be read with `formData.getAll(name)`.
+Opt-in alternative to `Combobox.HiddenSelect` for `multiple` selection: renders one native `<input type="hidden">` per selected value instead of a native `<select multiple>`, so the value can be read with `formData.getAll(name)`. Requires `name` on `Combobox.Root` for the hidden inputs to be submitted with a form.
 
 ### Combobox.Trigger
 
