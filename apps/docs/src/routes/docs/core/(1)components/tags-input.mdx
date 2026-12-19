@@ -345,7 +345,7 @@ Give `TagsInput` a `name` and render `TagsInput.HiddenInput` to submit the tags 
 | maxLength         | `number` <br/> The maximum number of characters of a tag. Longer values are truncated.                                                                                          |
 | sanitizeValue     | `(value: string) => string` <br/> Applied to every new or edited tag before validation. Defaults to trimming whitespace.                                                         |
 | validate          | `(details: { value: string; values: string[] }) => boolean` <br/> Validates a new or edited tag; return `false` to reject it.                                                    |
-| translations      | [`TagsInputIntlTranslations`](https://github.com/kobaltedev/kobalte/blob/main/packages/core/src/tags-input/tags-input.intl.ts) <br/> Localized announcements and default labels. |
+| translations      | [`TagsInputIntlTranslations`](https://github.com/kobaltedev/kobalte/blob/main/packages/core/src/tags-input/tags-input.intl.ts) <br/> Localized announcements and default labels (`tagsAdded(values)`, `tagEdited(value)`, `tagUpdated(value)`, `tagDeleted(value)`, `tagsCleared`, `deleteTagTriggerLabel(value)`, `editTagInputLabel(value)`, `clearTriggerLabel`). Must include all keys (replaces defaults rather than merging). |
 | id                | `string` <br/> A unique identifier, used to generate the ids of the nested parts. Generated if not provided.                                                                    |
 | name              | `string` <br/> The name used when submitting an HTML form.                                                                                                                      |
 | validationState   | `"valid" \| "invalid"` <br/> Whether the tags input should display its "valid" or "invalid" visual styling.                                                                     |
@@ -376,7 +376,7 @@ Give `TagsInput` a `name` and render `TagsInput.HiddenInput` to submit the tags 
 | Prop     | Description                                                                   |
 | :------- | :---------------------------------------------------------------------------- |
 | value    | `string` <br/> The value of the tag.                                          |
-| index    | `number` <br/> The position of the tag in the list.                           |
+| index    | `number` <br/> The current zero-based position of the tag in the list (must stay up to date as tags are added or removed, e.g. from `<For keyed={false}>`). |
 | disabled | `boolean` <br/> Whether the tag is disabled: it can't be edited or removed. |
 
 | Data attribute   | Description                                  |
