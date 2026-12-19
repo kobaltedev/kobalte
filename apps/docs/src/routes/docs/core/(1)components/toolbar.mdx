@@ -182,7 +182,7 @@ A toolbar should have an accessible name. Use `aria-label`, or `aria-labelledby`
 | Prop     | Description                                                                                                        |
 | :------- | :----------------------------------------------------------------------------------------------------------------- |
 | href     | `string` <br/> The URL the link points to.                                                                         |
-| disabled | `boolean` <br/> Whether the link is disabled. It stays focusable (`aria-disabled`) but its `href` is removed. |
+| disabled | `boolean` <br/> Whether the link is disabled. It stays focusable with `role="link"` and `aria-disabled`, and its `href` is removed. |
 
 | Data attribute                | Description                                       |
 | :---------------------------- | :------------------------------------------------ |
@@ -221,4 +221,5 @@ A toolbar should have an accessible name. Use `aria-label`, or `aria-labelledby`
 | <kbd>ArrowUp</kbd>             | When vertical, moves focus to the previous item.                                    |
 | <kbd>Home</kbd>                | Moves focus to the first item.                                                      |
 | <kbd>End</kbd>                 | Moves focus to the last item.                                                       |
-| <kbd>Enter</kbd>/<kbd>Space</kbd> | Activates the focused button or link, unless it's disabled.                      |
+| <kbd>Enter</kbd>               | Activates the focused button or link, unless it's disabled.                         |
+| <kbd>Space</kbd>               | Activates the focused button, unless it's disabled (native links activate on Enter). |
