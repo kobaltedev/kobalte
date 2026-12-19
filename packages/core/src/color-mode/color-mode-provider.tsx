@@ -34,9 +34,9 @@ export function ColorModeProvider(props: ColorModeProviderProps) {
 	const colorModeManager = () => props.storageManager ?? localStorageManager;
 	let colorModeListenerCleanupFn: (() => unknown) | undefined;
 
-	// Seed with a server-and-client-identical value so hydration always agrees.
-	// Storage and system-preference reads happen in the client effect below.
-	const resolveInitialColorMode = (
+	// Seed with a server-and-client-identical value for SSR and hydration claiming,
+	// while client-only renders read storage/system preference immediately on first read.
+	const resolveSeedColorMode = (
 		manager: ColorModeStorageManager,
 		fallback: ConfigColorMode,
 	): ColorMode => {
@@ -50,11 +50,23 @@ export function ColorModeProvider(props: ColorModeProviderProps) {
 		return stored === "system" ? resolvedFallback : stored;
 	};
 
+	const resolveClientColorMode = (
+		manager: ColorModeStorageManager,
+		fallback: ConfigColorMode,
+	): ColorMode => {
+		const mode = manager.get() ?? fallback;
+		return mode === "system" ? getSystemColorMode() : mode;
+	};
+
+	const initialManager = untrack(colorModeManager);
+	const initialFallback = untrack(fallbackColorMode);
+
 	const [colorMode, rawSetColorMode] = createSignal<ColorMode>(
-		resolveInitialColorMode(
-			untrack(colorModeManager),
-			untrack(fallbackColorMode),
-		),
+		() => resolveClientColorMode(initialManager, initialFallback),
+		{
+			ssrSource: "client",
+			loadingValue: resolveSeedColorMode(initialManager, initialFallback),
+		},
 	);
 
 	const applyColorModeWith = (

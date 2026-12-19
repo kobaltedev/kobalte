@@ -6,7 +6,8 @@
  * https://github.com/adobe/react-spectrum/blob/b35d5c02fe900badccd0cf1a8f23bb593419f238/packages/@react-aria/i18n/src/useDefaultLocale.ts
  */
 
-import { createSignal, onSettled } from "solid-js";
+import { isServer } from "@solidjs/web";
+import { createSignal, getOwner, onCleanup } from "solid-js";
 
 import { type Direction, getReadingDirection } from "./utils.ts";
 
@@ -60,34 +61,34 @@ function updateLocale() {
  * Returns an accessor for the current browser/system language, and updates when it changes.
  */
 export function createDefaultLocale() {
-	// Seed with the server-safe locale on both sides, then read navigator.language
-	// and subscribe to languagechange in onSettled so SSR and hydration always agree.
+	// ssrSource: "client" serves DEFAULT_SSR_LOCALE during SSR and hydration claiming
+	// so server and client always agree, then reads navigator.language once hydrated,
+	// while client-only renders read navigator.language immediately on first read.
 	const [defaultLocale, setDefaultLocale] = createSignal<Locale>(
-		DEFAULT_SSR_LOCALE,
+		() => getDefaultLocale(),
 		{
+			ssrSource: "client",
+			loadingValue: DEFAULT_SSR_LOCALE,
 			equals: (prev, next) =>
 				prev.locale === next.locale && prev.direction === next.direction,
 		},
 	);
 
-	onSettled(() => {
-		currentLocale = getDefaultLocale();
-		setDefaultLocale(currentLocale);
-
+	if (!isServer && getOwner() && typeof window !== "undefined") {
 		if (listeners.size === 0) {
 			window.addEventListener("languagechange", updateLocale);
 		}
 
 		listeners.add(setDefaultLocale);
 
-		return () => {
+		onCleanup(() => {
 			listeners.delete(setDefaultLocale);
 
 			if (listeners.size === 0) {
 				window.removeEventListener("languagechange", updateLocale);
 			}
-		};
-	});
+		});
+	}
 
 	return {
 		locale: () => defaultLocale().locale,

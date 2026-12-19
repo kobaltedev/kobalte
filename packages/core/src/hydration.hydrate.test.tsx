@@ -240,4 +240,16 @@ describe("Solid 2.0 end-to-end SSR -> hydrate()", () => {
 			res.cleanup();
 		}
 	});
+
+	it("preserves OTPField noscript fallback node across SSR and hydration", () => {
+		const res = hydrateFixture("otpField");
+		try {
+			expect(res.ssr.html).toContain("<noscript");
+			expect(res.warnings).toEqual([]);
+			expect(res.errors).toEqual([]);
+			expect(res.container.querySelector("noscript")).not.toBeNull();
+		} finally {
+			res.cleanup();
+		}
+	});
 });
