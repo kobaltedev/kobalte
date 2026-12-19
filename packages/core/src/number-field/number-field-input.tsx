@@ -74,6 +74,8 @@ export type NumberFieldInputProps<
 > = NumberFieldInputOptions &
 	Partial<NumberFieldInputCommonProps<ElementOf<T>>>;
 
+const TOUCH_ACTION_NONE_STYLE: JSX.CSSProperties = { "touch-action": "none" };
+
 export function NumberFieldInput<T extends ValidComponent = "input">(
 	props: PolymorphicProps<T, NumberFieldInputProps<T>>,
 ) {
@@ -242,7 +244,7 @@ export function NumberFieldInput<T extends ValidComponent = "input">(
 			aria-labelledby={fieldProps.ariaLabelledBy()}
 			aria-describedby={fieldProps.ariaDescribedBy()}
 			style={combineStyle(
-				{ "touch-action": "none" },
+				TOUCH_ACTION_NONE_STYLE,
 				(mergedProps as any).style || undefined,
 			)}
 			onKeyDown={onKeyDown}

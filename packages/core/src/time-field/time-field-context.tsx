@@ -1,5 +1,7 @@
+import type { NumberParser } from "@internationalized/number";
 import type { FocusGroup } from "@solid-primitives/focus";
 import { type Accessor, createContext, useContext } from "solid-js";
+import type { Filter } from "../i18n/index.tsx";
 import type { TimeFieldIntlTranslations } from "./time-field.intl.ts";
 import type { SegmentType, Time, TimeFieldHourCycle } from "./types.ts";
 
@@ -24,6 +26,9 @@ export interface TimeFieldContextValue {
 	setInputRef: (el: HTMLElement) => void;
 	valueDescriptionId: Accessor<string | undefined>;
 	generateId: (part: string) => string;
+
+	numberParser: Accessor<NumberParser>;
+	filter: Filter;
 
 	fieldAriaLabel: Accessor<string | undefined>;
 	fieldAriaLabelledBy: Accessor<string | undefined>;

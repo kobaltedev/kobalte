@@ -202,15 +202,18 @@ export function RatingItem<T extends ValidComponent = "div">(
 			return;
 		callHandler(e, mergedProps.onPointerMove);
 
-		const point = getEventPoint(e);
-		const relativePoint = getRelativePoint(point, e.currentTarget);
-		const percentX = relativePoint.getPercentValue({
-			orientation: RatingContext.orientation(),
-			dir: direction(),
-		});
-		const isMidway = percentX < 0.5;
-		const half = RatingContext.allowHalf() && isMidway;
-		const factor = half ? 0.5 : 0;
+		let factor = 0;
+		if (RatingContext.allowHalf()) {
+			const point = getEventPoint(e);
+			const relativePoint = getRelativePoint(point, e.currentTarget);
+			const percentX = relativePoint.getPercentValue({
+				orientation: RatingContext.orientation(),
+				dir: direction(),
+			});
+			if (percentX < 0.5) {
+				factor = 0.5;
+			}
+		}
 		RatingContext.setHoveredValue(value()! - factor);
 	};
 

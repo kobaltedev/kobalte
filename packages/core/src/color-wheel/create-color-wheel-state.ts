@@ -1,5 +1,11 @@
 import { type Color, parseColor } from "@solid-primitives/utils/colors";
-import { type Accessor, createMemo, createSignal, merge } from "solid-js";
+import {
+	type Accessor,
+	createMemo,
+	createSignal,
+	merge,
+	untrack,
+} from "solid-js";
 import { createControllableSignal } from "../primitives/index.ts";
 import {
 	angleToCartesian,
@@ -62,7 +68,11 @@ export function createColorWheelState(props: StateOpts): ColorWheelState {
 			: value()!.toFormat("hsl");
 	});
 
-	const channelRange = () => color().getChannelRange("hue");
+	const colorSpace = createMemo(() => color().getColorSpace());
+	const channelRange = createMemo(() => {
+		colorSpace();
+		return untrack(color).getChannelRange("hue");
+	});
 
 	const step = () => channelRange().step;
 	const pageSize = () => channelRange().pageSize;
@@ -116,7 +126,9 @@ export function createColorWheelState(props: StateOpts): ColorWheelState {
 		const wasDragging = isDragging();
 		setIsDragging(dragging);
 
-		if (wasDragging && !isDragging()) {
+		// Compare with the value just written: the signal still holds the
+		// previous one until the next flush.
+		if (wasDragging && !dragging) {
 			mergedProps.onChangeEnd?.(color());
 		}
 	};

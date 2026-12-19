@@ -1,10 +1,11 @@
 import { installPointerEvent } from "@kobalte/tests";
 import { type Color, parseColor } from "@solid-primitives/utils/colors";
 import { fireEvent, render } from "@solidjs/testing-library";
-import { createSignal, flush } from "solid-js";
+import { createRoot, createSignal, flush } from "solid-js";
 import { vi } from "vitest";
 
 import { I18nProvider } from "../i18n/index.tsx";
+import { createColorAreaState } from "./create-color-area-state.ts";
 import * as ColorArea from "./index.tsx";
 
 // jsdom does not implement pointer capture.
@@ -353,5 +354,28 @@ describe("ColorArea (characterization)", () => {
 		} finally {
 			warn.mockRestore();
 		}
+	});
+
+	it("computes getThumbPercent using (value - min) / (max - min) even for non-zero minValue", () => {
+		createRoot((dispose) => {
+			const base = hsl("hsl(50, 50%, 50%)");
+			const colorWithNonZeroMin: Color = Object.create(base, {
+				getChannelRange: {
+					value: () => ({ minValue: 20, maxValue: 120, step: 1, pageSize: 10 }),
+				},
+			});
+
+			const state = createColorAreaState({
+				value: () => colorWithNonZeroMin,
+				defaultValue: () => undefined,
+			});
+
+			// (50 - 20) / (120 - 20) = 0.3
+			const percent = state.getThumbPercent();
+			expect(percent.x).toBeCloseTo(0.3, 6);
+			expect(percent.y).toBeCloseTo(0.3, 6);
+
+			dispose();
+		});
 	});
 });
