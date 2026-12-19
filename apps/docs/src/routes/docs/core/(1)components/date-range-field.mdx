@@ -356,13 +356,13 @@ const [value, setValue] = createSignal<RangeValue<Date> | null>(null);
 | readOnly                | `boolean` <br/> Whether the field is read only.                                                                                                 |
 | translations            | `DateRangeFieldIntlTranslations` <br/> The localized strings of the component, including `startDate`, `endDate` and `selectedRangeDescription`. |
 
-| Data attribute | Description                          |
-| :------------- | :----------------------------------- |
-| data-valid     | Present when the range is valid.     |
-| data-invalid   | Present when the range is invalid.   |
-| data-required  | Present when the field is required.  |
-| data-disabled  | Present when the field is disabled.  |
-| data-readonly  | Present when the field is read only. |
+| Data attribute | Description                                                 |
+| :------------- | :---------------------------------------------------------- |
+| data-valid     | Present when `validationState` is explicitly set to `"valid"`. |
+| data-invalid   | Present when the range is invalid.                          |
+| data-required  | Present when the field is required.                         |
+| data-disabled  | Present when the field is disabled.                         |
+| data-readonly  | Present when the field is read only.                        |
 
 `DateRangeField.Label`, `DateRangeField.Input`, `DateRangeField.Segment`, `DateRangeField.Description` and `DateRangeField.ErrorMessage` share the same data-attributes.
 
@@ -391,11 +391,11 @@ The same component as `DateField.Segment`.
 | :------ | :-------------------------------------------------------------------------------------------------------- |
 | segment | `DateSegment` <br/> A segment of the side, obtained from the render-prop child of `DateRangeField.Input`. |
 
-| Data attribute   | Description                                                                                       |
-| :--------------- | :------------------------------------------------------------------------------------------------ |
-| data-separator   | Present when the segment is a literal separator.                                                  |
-| data-type        | The segment's type (e.g. `year`, `month`, `day`, `hour`, `dayPeriod`, `literal`). Always present. |
-| data-placeholder | Present when the segment's value is a placeholder.                                                |
+| Data attribute   | Description                                                                                             |
+| :--------------- | :------------------------------------------------------------------------------------------------------ |
+| data-separator   | Present when the segment is a literal separator.                                                        |
+| data-type        | The segment's type (e.g. `year`, `month`, `day`, `hour`, `dayPeriod`). Omitted on literal separators.   |
+| data-placeholder | Present when the segment's value is a placeholder.                                                      |
 
 ### DateRangeField.Separator
 

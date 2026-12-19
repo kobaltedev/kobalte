@@ -263,13 +263,13 @@ Set `startName` and `endName` and render `TimeRangeField.HiddenInputs`. A form r
 | readOnly          | `boolean` <br/> Whether the field is read only.                                                                                       |
 | translations      | `TimeRangeFieldIntlTranslations` <br/> The localized strings, including `startTime`, `endTime` and `selectedRangeDescription`.        |
 
-| Data attribute | Description                          |
-| :------------- | :----------------------------------- |
-| data-valid     | Present when the range is valid.     |
-| data-invalid   | Present when the range is invalid.   |
-| data-required  | Present when the field is required.  |
-| data-disabled  | Present when the field is disabled.  |
-| data-readonly  | Present when the field is read only. |
+| Data attribute | Description                                                 |
+| :------------- | :---------------------------------------------------------- |
+| data-valid     | Present when `validationState` is explicitly set to `"valid"`. |
+| data-invalid   | Present when the range is invalid.                          |
+| data-required  | Present when the field is required.                         |
+| data-disabled  | Present when the field is disabled.                         |
+| data-readonly  | Present when the field is read only.                        |
 
 `TimeRangeField.Label`, `TimeRangeField.Input`, `TimeRangeField.Segment`, `TimeRangeField.Description` and `TimeRangeField.ErrorMessage` share the same data-attributes.
 

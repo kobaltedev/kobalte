@@ -380,6 +380,69 @@ describe("TimeRangeField", () => {
 		expect(end.every((s) => s.hasAttribute("data-placeholder"))).toBe(true);
 	});
 
+	it("holds the controlled value and hidden inputs when the parent ignores onChange", () => {
+		const onChange = vi.fn();
+		const controlled = range({ hour: 9, minute: 0 }, { hour: 17, minute: 30 });
+
+		const { container } = render(() => (
+			<TimeRangeFieldExample
+				hourCycle={24}
+				value={controlled}
+				onChange={onChange}
+				startName="from"
+				endName="to"
+				hiddenInputs
+			/>
+		));
+
+		const { start, end } = getSides(container);
+
+		start[0]!.focus();
+		pressKey(start[0]!, "ArrowUp");
+		flush();
+
+		expect(onChange).toHaveBeenCalledTimes(1);
+		expect(start.map((s) => s.textContent)).toEqual(["9", "00"]);
+		expect(end.map((s) => s.textContent)).toEqual(["17", "30"]);
+		expect(
+			container.querySelector<HTMLInputElement>('input[name="from"]')!.value,
+		).toBe("09:00");
+		expect(
+			container.querySelector<HTMLInputElement>('input[name="to"]')!.value,
+		).toBe("17:30");
+	});
+
+	it("re-seeds when a controlled parent clamps an emitted range to a different value", () => {
+		const [value, setValue] = createSignal<RangeValue<Time> | null>(
+			range({ hour: 9, minute: 0 }, { hour: 17, minute: 30 }),
+		);
+		const onChange = vi.fn(() => {
+			setValue(range({ hour: 12, minute: 0 }, { hour: 17, minute: 30 }));
+		});
+
+		const { container } = render(() => (
+			<TimeRangeFieldExample
+				hourCycle={24}
+				value={value()}
+				onChange={onChange}
+				startName="from"
+				endName="to"
+				hiddenInputs
+			/>
+		));
+
+		const { start } = getSides(container);
+
+		start[0]!.focus();
+		pressKey(start[0]!, "ArrowUp");
+		flush();
+
+		expect(start.map((s) => s.textContent)).toEqual(["12", "00"]);
+		expect(
+			container.querySelector<HTMLInputElement>('input[name="from"]')!.value,
+		).toBe("12:00");
+	});
+
 	describe("validation", () => {
 		it("is invalid when the range crosses midnight", () => {
 			const { container, getByText } = render(() => (

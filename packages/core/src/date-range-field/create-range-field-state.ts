@@ -60,16 +60,13 @@ function seed<T>(range: RangeValue<T> | null | undefined): RangeDraft<T> {
 export function createRangeFieldState<T>(
 	props: CreateRangeFieldStateProps<T>,
 ): RangeFieldState<T> {
-	// The emission the draft has not seen yet: the range this field emitted and the range it
-	// replaced. Every emission bumps `emissions`, so the draft re-runs in the flush that
-	// follows it and consumes the token there, whether the range changed (accepted) or not
-	// (a controlled parent rejected it). A later outside write, even of the same value,
-	// finds no token and re-seeds.
-	type Emission = {
-		value: RangeValue<T> | null;
-		before: RangeValue<T> | null;
-	};
-	let pending: Emission | undefined;
+	// The range this field just emitted that the draft has not seen yet. Every emission bumps
+	// `emissions`, so the draft re-runs in the flush that follows it and consumes the token
+	// there. If the committed range matches the emitted value, the draft is kept (preserving
+	// the other side when clearing one side). If a controlled parent rejected or transformed
+	// the emission, the draft re-seeds from the controlled range.
+	let hasPending = false;
+	let pendingValue: RangeValue<T> | null = null;
 	let seedCount = 0;
 
 	const [emissions, setEmissions] = createSignal(0);
@@ -85,14 +82,12 @@ export function createRangeFieldState<T>(
 	const [draft, setDraft] = createSignal<RangeDraft<T>>((prev) => {
 		emissions();
 		const current = range() ?? null;
-		const emission = pending;
-		pending = undefined;
+		const wasPending = hasPending;
+		const emitted = pendingValue;
+		hasPending = false;
+		pendingValue = null;
 
-		if (
-			prev !== undefined &&
-			emission !== undefined &&
-			(current === emission.value || current === emission.before)
-		) {
+		if (prev !== undefined && wasPending && current === emitted) {
 			return prev;
 		}
 
@@ -106,10 +101,8 @@ export function createRangeFieldState<T>(
 	});
 
 	const emit = (value: RangeValue<T> | null) => {
-		pending = {
-			value,
-			before: pending ? pending.before : (untrack(range) ?? null),
-		};
+		hasPending = true;
+		pendingValue = value;
 		setEmissions((n) => n + 1);
 		setRange(value);
 	};
@@ -128,7 +121,8 @@ export function createRangeFieldState<T>(
 	const reset = () => {
 		const defaultValue = untrack(props.defaultValue) ?? null;
 
-		pending = undefined;
+		hasPending = false;
+		pendingValue = null;
 		setDraft(seed(defaultValue));
 
 		// A pristine uncontrolled field holds `undefined`; writing `null` over it would call

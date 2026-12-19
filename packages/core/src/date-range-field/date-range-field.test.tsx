@@ -428,6 +428,68 @@ describe("DateRangeField", () => {
 			).toBe("");
 		});
 
+		it("holds the controlled value and hidden inputs when the parent ignores onChange", () => {
+			const onChange = vi.fn();
+			const controlled = range(new Date(2025, 0, 1), new Date(2025, 0, 5));
+
+			const { container } = render(() => (
+				<DateRangeFieldExample
+					value={controlled}
+					onChange={onChange}
+					startName="from"
+					endName="to"
+					hiddenInputs
+				/>
+			));
+
+			const { start, end } = getSides(container);
+
+			start[1]!.focus();
+			pressKey(start[1]!, "ArrowUp");
+			flush();
+
+			expect(onChange).toHaveBeenCalledTimes(1);
+			expect(start.map((s) => s.textContent)).toEqual(["1", "1", "2025"]);
+			expect(end.map((s) => s.textContent)).toEqual(["1", "5", "2025"]);
+			expect(
+				container.querySelector<HTMLInputElement>('input[name="from"]')!.value,
+			).toBe("2025-01-01");
+			expect(
+				container.querySelector<HTMLInputElement>('input[name="to"]')!.value,
+			).toBe("2025-01-05");
+		});
+
+		it("re-seeds when a controlled parent clamps an emitted range to a different value", () => {
+			const [value, setValue] = createSignal<RangeValue<Date> | null>(
+				range(new Date(2025, 0, 1), new Date(2025, 0, 5)),
+			);
+			const clamped = range(new Date(2025, 0, 3), new Date(2025, 0, 5));
+			const onChange = vi.fn(() => {
+				setValue(clamped);
+			});
+
+			const { container } = render(() => (
+				<DateRangeFieldExample
+					value={value()}
+					onChange={onChange}
+					startName="from"
+					endName="to"
+					hiddenInputs
+				/>
+			));
+
+			const { start } = getSides(container);
+
+			start[1]!.focus();
+			pressKey(start[1]!, "ArrowUp");
+			flush();
+
+			expect(start.map((s) => s.textContent)).toEqual(["1", "3", "2025"]);
+			expect(
+				container.querySelector<HTMLInputElement>('input[name="from"]')!.value,
+			).toBe("2025-01-03");
+		});
+
 		it("re-seeds the placeholder of both sides when placeholderValue changes", () => {
 			const [placeholder, setPlaceholder] = createSignal(new Date(2020, 5, 10));
 			const onChange = vi.fn();
