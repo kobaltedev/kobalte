@@ -180,13 +180,15 @@ export function DialogContent<T extends ValidComponent = "div">(
 		mergedProps.onCloseAutoFocus?.(e);
 
 		if (context.modal()) {
-			// Only take over focus-restore when a trigger exists. When there is no
-			// Dialog.Trigger, leave the event un-prevented so createFocusTrap falls
-			// back to the element that was focused before the dialog opened. (#768)
-			const trigger = context.triggerRef();
-			if (trigger) {
-				e.preventDefault();
-				trigger.focus({ preventScroll: true });
+			if (!e.defaultPrevented) {
+				// Only take over focus-restore when a trigger exists. When there is no
+				// Dialog.Trigger, leave the event un-prevented so createFocusTrap falls
+				// back to the element that was focused before the dialog opened. (#768)
+				const trigger = context.triggerRef();
+				if (trigger) {
+					e.preventDefault();
+					trigger.focus({ preventScroll: true });
+				}
 			}
 		} else {
 			if (!e.defaultPrevented) {
