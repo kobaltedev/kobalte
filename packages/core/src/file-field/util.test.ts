@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { getFiles, isFilesWithinMaxRange } from "./util.ts";
+import { formatBytes, getFiles, isFilesWithinMaxRange } from "./util.ts";
 
 const fileSpec = fc.record({
 	name: fc.constantFrom("a.png", "B.PNG", "c.jpg", "d.txt", "e"),
@@ -148,5 +148,29 @@ describe("getFiles", () => {
 				},
 			),
 		);
+	});
+});
+
+describe("formatBytes", () => {
+	const sizes = ["B", "KB", "MB", "GB", "TB"];
+
+	it("formats sizes in the largest unit below 1024", () => {
+		expect(formatBytes(0, 2, sizes)).toBe("0 B");
+		expect(formatBytes(1023, 2, sizes)).toBe("1023 B");
+		expect(formatBytes(1024, 2, sizes)).toBe("1 KB");
+		expect(formatBytes(1536, 2, sizes)).toBe("1.5 KB");
+		expect(formatBytes(1024 ** 3, 2, sizes)).toBe("1 GB");
+	});
+
+	it("moves to the next unit when rounding reaches 1024", () => {
+		expect(formatBytes(1024 ** 2 - 1, 2, sizes)).toBe("1 MB");
+		expect(formatBytes(1024 ** 3 - 1, 2, sizes)).toBe("1 GB");
+		expect(formatBytes(1023.5 * 1024, 0, sizes)).toBe("1 MB");
+		expect(formatBytes(1023.4 * 1024, 0, sizes)).toBe("1023 KB");
+	});
+
+	it("keeps sizes past the last unit in the last unit", () => {
+		expect(formatBytes(1024 ** 5, 2, sizes)).toBe("1024 TB");
+		expect(formatBytes(1024 ** 5 - 1, 2, sizes)).toBe("1024 TB");
 	});
 });
