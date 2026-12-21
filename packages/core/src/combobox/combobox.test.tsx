@@ -1345,6 +1345,63 @@ describe("Combobox", () => {
 			expect(input).toHaveAttribute("aria-activedescendant", items[1].id);
 		});
 
+		it("supports option values with quotes and backslashes", async () => {
+			const options = [
+				{ key: 'Blue"berry"', label: "Blueberry", textValue: "Blueberry" },
+				{ key: "C:\\path", label: "Path", textValue: "Path" },
+				{ key: "it's", label: "Apostrophe", textValue: "Apostrophe" },
+			];
+
+			const { getByRole } = render(() => (
+				<Combobox.Root
+					options={options}
+					optionValue="key"
+					optionTextValue="textValue"
+					optionLabel="label"
+					placeholder="Placeholder"
+					itemComponent={(props) => (
+						<Combobox.Item item={props.item}>
+							{props.item.rawValue.label}
+						</Combobox.Item>
+					)}
+				>
+					<Combobox.Control>
+						<Combobox.Input />
+						<Combobox.Trigger />
+					</Combobox.Control>
+					<Combobox.Portal>
+						<Combobox.Content>
+							<Combobox.Listbox />
+						</Combobox.Content>
+					</Combobox.Portal>
+				</Combobox.Root>
+			));
+
+			const input = getByRole("combobox");
+
+			fireEvent.keyDown(input, { key: "ArrowDown" });
+			fireEvent.keyUp(input, { key: "ArrowDown" });
+			await Promise.resolve();
+
+			const listbox = within(document.body).getByRole("listbox");
+			const items = within(listbox).getAllByRole("option");
+
+			expect(items.length).toBe(3);
+			expect(input).toHaveAttribute("aria-activedescendant", items[0].id);
+
+			fireEvent.keyDown(input, { key: "ArrowDown" });
+			fireEvent.keyUp(input, { key: "ArrowDown" });
+			await Promise.resolve();
+
+			expect(input).toHaveAttribute("aria-activedescendant", items[1].id);
+
+			fireEvent.keyDown(input, { key: "ArrowDown" });
+			fireEvent.keyUp(input, { key: "ArrowDown" });
+			await Promise.resolve();
+
+			expect(input).toHaveAttribute("aria-activedescendant", items[2].id);
+		});
+
 		it("supports controlled open state", () => {
 			const onOpenChange = vi.fn();
 
