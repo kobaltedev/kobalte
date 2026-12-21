@@ -3123,6 +3123,60 @@ describe("Combobox", () => {
 			).toBeTruthy();
 		});
 
+		it("leaves ctrl+a to the input instead of selecting every option", async () => {
+			const { getByRole } = render(() => (
+				<Combobox.Root<DataSourceItem>
+					multiple
+					options={DATA_SOURCE}
+					optionValue="key"
+					optionTextValue="textValue"
+					optionLabel="label"
+					optionDisabled="disabled"
+					placeholder="Placeholder"
+					defaultValue={[DATA_SOURCE[0]]}
+					onChange={onValueChange}
+					itemComponent={(props) => (
+						<Combobox.Item item={props.item}>
+							{props.item.rawValue.label}
+						</Combobox.Item>
+					)}
+				>
+					<Combobox.Control>
+						<Combobox.Input />
+						<Combobox.Trigger />
+					</Combobox.Control>
+					<Combobox.Portal>
+						<Combobox.Content>
+							<Combobox.Listbox />
+						</Combobox.Content>
+					</Combobox.Portal>
+				</Combobox.Root>
+			));
+
+			const input = getByRole("combobox");
+
+			fireEvent.keyDown(input, { key: "ArrowDown" });
+			fireEvent.keyUp(input, { key: "ArrowDown" });
+			await Promise.resolve();
+
+			const listbox = within(document.body).getByRole("listbox");
+			const items = within(listbox).getAllByRole("option");
+
+			const notPrevented = fireEvent.keyDown(input, {
+				key: "a",
+				ctrlKey: true,
+			});
+			fireEvent.keyUp(input, { key: "a", ctrlKey: true });
+			await Promise.resolve();
+
+			// The browser's default action (selecting the input text) must run.
+			expect(notPrevented).toBe(true);
+			expect(onValueChange).not.toHaveBeenCalled();
+			expect(items[0]).toHaveAttribute("aria-selected", "true");
+			expect(items[1]).toHaveAttribute("aria-selected", "false");
+			expect(items[2]).toHaveAttribute("aria-selected", "false");
+		});
+
 		it("supports multiple value (controlled)", async () => {
 			const value = [DATA_SOURCE[0], DATA_SOURCE[1]];
 
