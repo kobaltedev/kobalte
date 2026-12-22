@@ -216,12 +216,12 @@ describe("Dialog", () => {
 
 		const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
-		const renderDialog = () => {
+		const renderDialog = (style?: Dialog.DialogOverlayCommonProps["style"]) => {
 			const [open, setOpen] = createSignal(true);
 
 			const result = render(() => (
 				<Dialog.Root open={open()}>
-					<Dialog.Overlay data-testid="overlay" />
+					<Dialog.Overlay data-testid="overlay" style={style} />
 					<Dialog.Content>content</Dialog.Content>
 				</Dialog.Root>
 			));
@@ -250,18 +250,40 @@ describe("Dialog", () => {
 			const { getByTestId, queryByRole, queryByTestId, setOpen } =
 				renderDialog();
 
-			const finish = animations.animate(getByTestId("overlay"));
+			const overlay = getByTestId("overlay");
+			expect(overlay.style.pointerEvents).toBe("auto");
+			const finish = animations.animate(overlay);
 
 			setOpen(false);
 			await wait();
 
-			expect(queryByTestId("overlay")).toBeInTheDocument();
+			expect(overlay).toBeInTheDocument();
+			expect(overlay).toHaveAttribute("data-closed");
+			expect(overlay.style.pointerEvents).toBe("none");
 			expect(queryByRole("dialog")).not.toBeInTheDocument();
 
 			finish();
 			await wait();
 
 			expect(queryByTestId("overlay")).not.toBeInTheDocument();
+		});
+
+		it("should respect custom overlay pointer events during exit", async () => {
+			const { getByTestId, setOpen } = renderDialog({
+				"pointer-events": "all",
+			});
+			const overlay = getByTestId("overlay");
+			expect(overlay.style.pointerEvents).toBe("all");
+			const finish = animations.animate(overlay);
+
+			setOpen(false);
+			await wait();
+
+			expect(overlay).toHaveAttribute("data-closed");
+			expect(overlay.style.pointerEvents).toBe("all");
+
+			finish();
+			await wait();
 		});
 
 		it("should restore body pointer events and scrolling at the right time during the exit animation", async () => {
