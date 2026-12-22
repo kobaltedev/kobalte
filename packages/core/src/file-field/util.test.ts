@@ -8,7 +8,7 @@ const fileSpec = fc.record({
 	type: fc.constantFrom("image/png", "image/jpeg", "text/plain", ""),
 	// Sizes next to the limits used below, where an off-by-one would show.
 	size: fc.oneof(
-		fc.integer({ min: 1, max: 50 }),
+		fc.integer({ min: 0, max: 50 }),
 		fc.constantFrom(4, 5, 6, 9, 10, 11, 19, 20, 21, 39, 40, 41),
 	),
 });
@@ -109,6 +109,26 @@ describe("getFiles", () => {
 				},
 			),
 		);
+	});
+
+	it("rejects an empty file when a minimum size is set", () => {
+		const empty = new File([], "empty.txt", { type: "text/plain" });
+		const { acceptedFiles, rejectedFiles } = getFiles(
+			[empty],
+			undefined,
+			true,
+			10,
+			5,
+			0,
+		);
+		expect(acceptedFiles).toHaveLength(0);
+		expect(rejectedFiles).toEqual([
+			{ file: empty, errors: ["FILE_TOO_SMALL"] },
+		]);
+		// With no minimum set, an empty file is still accepted.
+		expect(
+			getFiles([empty], undefined, true, 10, 0, 0).acceptedFiles,
+		).toHaveLength(1);
 	});
 
 	it("matches extensions without case and MIME wildcards by base type", () => {

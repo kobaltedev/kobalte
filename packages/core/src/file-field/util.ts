@@ -30,7 +30,9 @@ const isValidFileSize = (
 	minSize: number,
 	maxSize: number,
 ): [boolean, FileError | null] => {
-	if (file.size) {
+	// An empty file is still below a positive `minSize`; only a zero limit
+	// (the default) means "no limit".
+	if (file.size || minSize) {
 		if (minSize && maxSize) {
 			if (file.size > maxSize) {
 				return [false, "FILE_TOO_LARGE"];
