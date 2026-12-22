@@ -135,7 +135,7 @@ export function SliderInput(props: SliderInputProps) {
 			required={formControlContext.isRequired()}
 			disabled={formControlContext.isDisabled()}
 			readonly={formControlContext.isReadOnly()}
-			style={combineStyle({ ...visuallyHiddenStyles }, mergedProps.style)}
+			style={combineStyle(visuallyHiddenStyles, mergedProps.style)}
 			onChange={onChange}
 			onClick={onClick}
 			{...context.dataset()}

@@ -7,11 +7,10 @@
  * https://github.com/adobe/react-spectrum/blob/70e7caf1946c423bc9aa9cb0e50dbdbe953d239b/packages/@react-stately/radio/src/useRadioGroupState.ts
  */
 
+import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import type { ValidComponent } from "@solidjs/web";
 import { type Component, createUniqueId, merge, omit } from "solid-js";
-
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
-import { createControllableSignal } from "../primitives/index.ts";
 import {
 	MenuGroup,
 	type MenuGroupCommonProps,

@@ -29,8 +29,8 @@ import {
 	type Ref,
 	untrack,
 } from "solid-js";
-
-import { type Direction, useLocale } from "../i18n/index.tsx";
+import { useLocale } from "../i18n/i18n-provider.tsx";
+import type { Direction } from "../i18n/utils.ts";
 import {
 	type ElementOf,
 	Polymorphic,

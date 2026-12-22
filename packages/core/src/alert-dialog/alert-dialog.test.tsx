@@ -8,6 +8,7 @@
 
 import { render } from "@solidjs/testing-library";
 
+import { Dialog } from "../dialog/index.tsx";
 import * as AlertDialog from ".";
 
 describe("AlertDialog", () => {
@@ -41,5 +42,25 @@ describe("AlertDialog", () => {
 		const description = getByTestId("description");
 
 		expect(panel).toHaveAttribute("aria-describedby", description.id);
+	});
+
+	it("does not clobber Dialog subcomponents when both AlertDialog and Dialog are imported", () => {
+		expect(Dialog.Content).not.toBe(AlertDialog.AlertDialog.Content);
+
+		const { getByRole } = render(() => (
+			<>
+				<Dialog open modal={false}>
+					<Dialog.Content>dialog</Dialog.Content>
+				</Dialog>
+				<AlertDialog.AlertDialog open modal={false}>
+					<AlertDialog.AlertDialog.Content>
+						alert dialog
+					</AlertDialog.AlertDialog.Content>
+				</AlertDialog.AlertDialog>
+			</>
+		));
+
+		expect(getByRole("dialog")).toHaveTextContent("dialog");
+		expect(getByRole("alertdialog")).toHaveTextContent("alert dialog");
 	});
 });

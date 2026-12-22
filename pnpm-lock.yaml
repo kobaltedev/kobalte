@@ -215,9 +215,6 @@ importers:
       '@solid-primitives/interaction':
         specifier: 1.2.3
         version: 1.2.3(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)
-      '@solid-primitives/keyboard':
-        specifier: 2.1.1
-        version: 2.1.1(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)
       '@solid-primitives/platform':
         specifier: 1.0.0
         version: 1.0.0(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)
@@ -227,18 +224,12 @@ importers:
       '@solid-primitives/props':
         specifier: 4.0.0
         version: 4.0.0(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)
-      '@solid-primitives/refs':
-        specifier: 3.0.1
-        version: 3.0.1(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)
       '@solid-primitives/resize-observer':
         specifier: 4.1.2
         version: 4.1.2(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)
       '@solid-primitives/scroll':
         specifier: 3.1.2
         version: 3.1.2(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)
-      '@solid-primitives/upload':
-        specifier: 1.0.1
-        version: 1.0.1(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)
       '@solid-primitives/utils':
         specifier: 7.1.1
         version: 7.1.1(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)
@@ -281,28 +272,6 @@ importers:
         version: 5.1.2(@types/node@26.6.12)(@vitest/ui@5.1.2)(jsdom@31.2.0)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.31.0)(yaml@2.9.1))
 
   packages/utils:
-    dependencies:
-      '@solid-primitives/event-listener':
-        specifier: 3.0.1
-        version: 3.0.1(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)
-      '@solid-primitives/keyed':
-        specifier: 3.0.1
-        version: 3.0.1(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)
-      '@solid-primitives/map':
-        specifier: 1.0.0
-        version: 1.0.0(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)
-      '@solid-primitives/media':
-        specifier: 4.0.1
-        version: 4.0.1(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)
-      '@solid-primitives/props':
-        specifier: 4.0.0
-        version: 4.0.0(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)
-      '@solid-primitives/refs':
-        specifier: 3.0.1
-        version: 3.0.1(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)
-      '@solid-primitives/utils':
-        specifier: 7.1.1
-        version: 7.1.1(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)
     devDependencies:
       '@solidjs/web':
         specifier: 'catalog:'

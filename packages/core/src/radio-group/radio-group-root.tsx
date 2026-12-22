@@ -8,6 +8,7 @@
  */
 
 import type { Orientation, ValidationState } from "@kobalte/utils";
+import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import { createFormResetListener } from "@solid-primitives/form";
 import { access } from "@solid-primitives/utils";
 import type { ValidComponent } from "@solidjs/web";
@@ -30,7 +31,6 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
-import { createControllableSignal } from "../primitives/index.ts";
 import {
 	RadioGroupContext,
 	type RadioGroupContextValue,

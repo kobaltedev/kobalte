@@ -24,7 +24,10 @@ import {
 	type ColorSwatchIntlTranslations,
 } from "./color-swatch.intl.ts";
 
-const TRANSPARENT = parseColor("#00000000");
+let transparentColor: Color | undefined;
+function getTransparentColor(): Color {
+	return (transparentColor ??= parseColor("#00000000"));
+}
 
 export interface ColorSwatchRootOptions {
 	/**
@@ -99,7 +102,7 @@ export function ColorSwatchRoot<T extends ValidComponent = "div">(
 		);
 	}
 
-	const value = () => resolvedValue() ?? TRANSPARENT;
+	const value = () => resolvedValue() ?? getTransparentColor();
 
 	const ariaLabel = () => {
 		const colorName =

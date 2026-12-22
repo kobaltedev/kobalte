@@ -10,7 +10,10 @@ import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, omit } from "solid-js";
 
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { useToastContext } from "./toast-context.tsx";
 
@@ -25,7 +28,7 @@ export interface ToastCloseButtonCommonProps<
 
 export interface ToastCloseButtonRenderProps
 	extends ToastCloseButtonCommonProps,
-		Button.ButtonRootRenderProps {}
+		ButtonRootRenderProps {}
 
 export type ToastCloseButtonProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
@@ -48,10 +51,8 @@ export function ToastCloseButton<T extends ValidComponent = "button">(
 	};
 
 	return (
-		<Button.Root<
-			Component<
-				Omit<ToastCloseButtonRenderProps, keyof Button.ButtonRootRenderProps>
-			>
+		<ButtonRoot<
+			Component<Omit<ToastCloseButtonRenderProps, keyof ButtonRootRenderProps>>
 		>
 			aria-label={props["aria-label"] || context.translations().close}
 			onClick={onClick}

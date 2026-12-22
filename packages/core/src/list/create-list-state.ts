@@ -14,7 +14,7 @@ import {
 	type CollectionBase,
 	type CollectionNode,
 	createCollection,
-} from "../primitives/index.ts";
+} from "../primitives/create-collection/index.ts";
 import {
 	type CreateMultipleSelectionStateProps,
 	createMultipleSelectionState,

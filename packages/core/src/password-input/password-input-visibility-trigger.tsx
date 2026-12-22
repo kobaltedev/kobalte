@@ -2,7 +2,10 @@ import { composeEventHandlers } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, omit } from "solid-js";
 
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import { useFormControlContext } from "../form-control/index.ts";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { useTextFieldContext } from "../text-field/text-field-context.tsx";
@@ -20,7 +23,7 @@ export interface PasswordInputVisibilityTriggerCommonProps<
 
 export interface PasswordInputVisibilityTriggerRenderProps
 	extends PasswordInputVisibilityTriggerCommonProps,
-		Button.ButtonRootRenderProps {
+		ButtonRootRenderProps {
 	"aria-pressed": "true" | "false";
 	"aria-controls": string | undefined;
 	"data-visible": string | undefined;
@@ -67,11 +70,11 @@ export function PasswordInputVisibilityTrigger<
 	};
 
 	return (
-		<Button.Root<
+		<ButtonRoot<
 			Component<
 				Omit<
 					PasswordInputVisibilityTriggerRenderProps,
-					keyof Button.ButtonRootRenderProps
+					keyof ButtonRootRenderProps
 				>
 			>
 		>

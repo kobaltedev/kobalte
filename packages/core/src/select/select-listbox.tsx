@@ -5,13 +5,16 @@ import type {
 	ListboxRootCommonProps,
 	ListboxRootRenderProps,
 } from "../listbox/index.tsx";
-import * as Listbox from "../listbox/index.tsx";
+import {
+	ListboxRoot,
+	type ListboxRootOptions,
+} from "../listbox/listbox-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { useSelectContext } from "./select-context.tsx";
 
 export interface SelectListboxOptions<Option, OptGroup = never>
 	extends Pick<
-		Listbox.ListboxRootOptions<Option, OptGroup>,
+		ListboxRootOptions<Option, OptGroup>,
 		"scrollRef" | "scrollToItem" | "children"
 	> {}
 
@@ -65,7 +68,7 @@ export function SelectListbox<
 	};
 
 	return (
-		<Listbox.Root<
+		<ListboxRoot<
 			Option,
 			OptGroup,
 			Component<Omit<SelectListboxRenderProps, keyof ListboxRootRenderProps>>

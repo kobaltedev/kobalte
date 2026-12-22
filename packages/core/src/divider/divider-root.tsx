@@ -15,7 +15,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic";
-import { createTagName } from "../primitives";
+import { createTagName } from "../primitives/create-tag-name/index.ts";
 
 export interface DividerRootOptions {
 	/** The orientation of the divider. */

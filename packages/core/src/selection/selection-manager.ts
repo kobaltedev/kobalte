@@ -8,7 +8,10 @@
 
 import type { Accessor } from "solid-js";
 
-import type { Collection, CollectionNode } from "../primitives/index.ts";
+import type {
+	Collection,
+	CollectionNode,
+} from "../primitives/create-collection/index.ts";
 import {
 	type MultipleSelectionManager,
 	type MultipleSelectionState,

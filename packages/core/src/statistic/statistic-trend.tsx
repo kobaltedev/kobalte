@@ -2,7 +2,7 @@ import { visuallyHiddenStyles } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { merge, omit, type ParentProps } from "solid-js";
 
-import { createNumberFormatter } from "../i18n";
+import { createNumberFormatter } from "../i18n/create-number-formatter.ts";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -12,6 +12,8 @@ import {
 	STATISTIC_INTL_TRANSLATIONS,
 	type StatisticIntlTranslations,
 } from "./statistic.intl";
+
+const DEFAULT_FORMAT_OPTIONS: Intl.NumberFormatOptions = { style: "percent" };
 
 export interface StatisticTrendOptions {
 	/**
@@ -65,7 +67,7 @@ export function StatisticTrend<T extends ValidComponent = "div">(
 	);
 
 	const formatter = createNumberFormatter(
-		() => mergedProps.formatOptions ?? { style: "percent" },
+		() => mergedProps.formatOptions ?? DEFAULT_FORMAT_OPTIONS,
 	);
 
 	const direction = () => {

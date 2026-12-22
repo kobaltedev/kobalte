@@ -24,7 +24,8 @@ import {
 	setSeconds,
 	setYear,
 } from "../calendar/date-math.ts";
-import { createDateFormatter, useLocale } from "../i18n/index.tsx";
+import { createDateFormatter } from "../i18n/create-date-formatter.ts";
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import type { DateFieldIntlTranslations } from "./date-field.intl.ts";
 import type { DateFieldContextValue } from "./date-field-context.tsx";
 import type {

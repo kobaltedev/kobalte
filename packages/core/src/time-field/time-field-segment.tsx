@@ -24,9 +24,13 @@ import {
 } from "solid-js";
 
 import { useFormControlContext } from "../form-control/index.ts";
-import { createFilter, useLocale } from "../i18n/index.tsx";
+import { createFilter } from "../i18n/create-filter.ts";
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
-import * as SpinButton from "../spin-button/index.tsx";
+import {
+	SpinButtonRoot,
+	type SpinButtonRootRenderProps,
+} from "../spin-button/spin-button-root.tsx";
 import { useTimeFieldContext } from "./time-field-context.tsx";
 import type { SegmentType, Time } from "./types.ts";
 
@@ -54,7 +58,7 @@ export interface TimeFieldSegmentCommonProps<
 
 export interface TimeFieldSegmentRenderProps
 	extends TimeFieldSegmentCommonProps,
-		SpinButton.SpinButtonRootRenderProps {
+		SpinButtonRootRenderProps {
 	tabindex: string | number | false | undefined;
 	contenteditable: boolean | undefined;
 	inputmode: string | false | undefined;
@@ -521,7 +525,7 @@ export function TimeFieldSegment<T extends ValidComponent = "div">(
 
 	return (
 		<>
-			<SpinButton.Root
+			<SpinButtonRoot
 				ref={[setRef, untrack(() => mergedProps.ref)]}
 				tabindex={formControlContext.isDisabled() ? undefined : 0}
 				value={getValue()}
@@ -570,7 +574,7 @@ export function TimeFieldSegment<T extends ValidComponent = "div">(
 				>
 					{resolvedChildren()}
 				</Show>
-			</SpinButton.Root>
+			</SpinButtonRoot>
 
 			<Show
 				when={

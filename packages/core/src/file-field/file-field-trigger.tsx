@@ -1,7 +1,10 @@
 import { composeEventHandlers } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, omit } from "solid-js";
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import {
 	type FormControlDataSet,
 	useFormControlContext,
@@ -20,7 +23,7 @@ export interface FileFieldTriggerCommonProps<
 export interface FileFieldTriggerRenderProps
 	extends FileFieldTriggerCommonProps,
 		FormControlDataSet,
-		Button.ButtonRootRenderProps {}
+		ButtonRootRenderProps {}
 
 export type FileFieldTriggerProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
@@ -45,10 +48,8 @@ export function FileFieldTrigger<T extends ValidComponent = "button">(
 	};
 
 	return (
-		<Button.Root<
-			Component<
-				Omit<FileFieldTriggerRenderProps, keyof Button.ButtonRootRenderProps>
-			>
+		<ButtonRoot<
+			Component<Omit<FileFieldTriggerRenderProps, keyof ButtonRootRenderProps>>
 		>
 			disabled={context.disabled()}
 			onClick={composeEventHandlers([props.onClick, onClick])}

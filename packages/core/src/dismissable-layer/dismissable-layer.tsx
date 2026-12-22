@@ -18,7 +18,6 @@ import {
 	interactOutside,
 	type PointerDownOutsideEvent,
 } from "@solid-primitives/interaction";
-import { createShortcut } from "@solid-primitives/keyboard";
 import type { ValidComponent } from "@solidjs/web";
 import {
 	type Accessor,
@@ -210,24 +209,6 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 		onPointerDownOutside,
 		onFocusOutside,
 	});
-	createShortcut(
-		["Escape"],
-		(e) => {
-			untrack(() => {
-				if (!e || !ref() || !layerStack.isTopMostLayer(ref()!)) {
-					return;
-				}
-
-				props.onEscapeKeyDown?.(e);
-
-				if (!e.defaultPrevented && props.onDismiss) {
-					e.preventDefault();
-					props.onDismiss();
-				}
-			});
-		},
-		{ preventDefault: false },
-	);
 
 	// Register the layer whenever the element becomes available. This must react
 	// to `ref()` instead of running once on settle: when the content mounts late
@@ -240,6 +221,36 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 			if (!element) {
 				return;
 			}
+
+			const doc = element.ownerDocument ?? document;
+
+			const onKeyDown = (e: KeyboardEvent) => {
+				if (
+					e.key !== "Escape" ||
+					e.repeat ||
+					e.shiftKey ||
+					e.ctrlKey ||
+					e.altKey ||
+					e.metaKey
+				) {
+					return;
+				}
+
+				untrack(() => {
+					if (!layerStack.isTopMostLayer(element)) {
+						return;
+					}
+
+					props.onEscapeKeyDown?.(e);
+
+					if (!e.defaultPrevented && props.onDismiss) {
+						e.preventDefault();
+						props.onDismiss();
+					}
+				});
+			};
+
+			doc.addEventListener("keydown", onKeyDown);
 
 			untrack(() => {
 				layerStack.addLayer({
@@ -257,6 +268,8 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 				parentContext?.registerNestedLayer(element);
 
 			return () => {
+				doc.removeEventListener("keydown", onKeyDown);
+
 				layerStack.removeLayer(element);
 
 				unregisterFromParentLayer?.();
