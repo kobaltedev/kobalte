@@ -278,10 +278,6 @@ export function PopperRoot(props: PopperRootProps) {
 						`${availableHeight}px`,
 					);
 
-					if (mergedProps.sameWidth) {
-						floatingEl.style.width = `${referenceWidth}px`;
-					}
-
 					if (mergedProps.fitViewport) {
 						floatingEl.style.maxWidth = `${availableWidth}px`;
 						floatingEl.style.maxHeight = `${availableHeight}px`;
@@ -292,6 +288,8 @@ export function PopperRoot(props: PopperRootProps) {
 							? `${Math.min(referenceWidth, availableWidth)}px`
 							: "0";
 						floatingEl.style.width = "max-content";
+					} else if (mergedProps.sameWidth) {
+						floatingEl.style.width = `${referenceWidth}px`;
 					}
 				},
 			}),
