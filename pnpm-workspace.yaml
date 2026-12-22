@@ -22,11 +22,11 @@ catalog:
   "@solid-primitives/i18n": 3.0.1
   "@solid-primitives/interaction": 1.2.3
   "@solid-primitives/keyboard": 2.1.1
-  "@solid-primitives/keyed": 3.0.1
+  "@solid-primitives/keyed": 3.0.2
   "@solid-primitives/map": 1.0.0
   "@solid-primitives/media": 4.0.1
   "@solid-primitives/platform": 1.0.0
-  "@solid-primitives/presence": 1.1.1
+  "@solid-primitives/presence": 1.1.2
   "@solid-primitives/props": 4.0.0
   "@solid-primitives/refs": 3.0.1
   "@solid-primitives/resize-observer": 4.1.2
@@ -47,11 +47,11 @@ overrides:
   "@solid-primitives/i18n": "3.0.1"
   "@solid-primitives/interaction": "1.2.3"
   "@solid-primitives/keyboard": "2.1.1"
-  "@solid-primitives/keyed": "3.0.1"
+  "@solid-primitives/keyed": "3.0.2"
   "@solid-primitives/map": "1.0.0"
   "@solid-primitives/media": "4.0.1"
   "@solid-primitives/platform": "1.0.0"
-  "@solid-primitives/presence": "1.1.1"
+  "@solid-primitives/presence": "1.1.2"
   "@solid-primitives/props": "4.0.0"
   "@solid-primitives/refs": "3.0.1"
   "@solid-primitives/resize-observer": "4.1.2"
@@ -75,11 +75,11 @@ minimumReleaseAgeExclude:
   - "@solid-primitives/i18n@3.0.1"
   - "@solid-primitives/interaction@1.2.3"
   - "@solid-primitives/keyboard@2.1.1"
-  - "@solid-primitives/keyed@3.0.1"
+  - "@solid-primitives/keyed@3.0.2"
   - "@solid-primitives/map@1.0.0"
   - "@solid-primitives/media@4.0.1"
   - "@solid-primitives/platform@1.0.0"
-  - "@solid-primitives/presence@1.1.1"
+  - "@solid-primitives/presence@1.1.2"
   - "@solid-primitives/props@4.0.0"
   - "@solid-primitives/refs@3.0.1"
   - "@solid-primitives/resize-observer@4.1.2"
