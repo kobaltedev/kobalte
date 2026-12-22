@@ -137,3 +137,28 @@ export const parseAcceptedTypes = (accept: Accept): string | undefined => {
 		return accept.join(",");
 	}
 };
+
+/**
+ * Formats a file size in bytes with the 1024-based `sizes` units (bytes first).
+ * The unit is picked by dividing by 1024 until the value is below 1024, then moved up one more
+ * when rounding to `precision` reaches 1024, so 1048575 bytes is "1 MB" and not "1024 KB".
+ * Sizes past the last unit stay in the last unit.
+ */
+export const formatBytes = (
+	bytes: number,
+	precision: number,
+	sizes: string[],
+): string => {
+	const k = 1024;
+	let i = 0;
+	let value = bytes;
+	while (value >= k && i < sizes.length - 1) {
+		value /= k;
+		i++;
+	}
+	if (i < sizes.length - 1 && Number(value.toFixed(precision)) >= k) {
+		value /= k;
+		i++;
+	}
+	return `${Number.parseFloat(value.toFixed(precision))} ${sizes[i]}`;
+};
