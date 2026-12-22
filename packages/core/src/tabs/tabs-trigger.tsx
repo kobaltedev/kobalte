@@ -104,9 +104,8 @@ export function TabsTrigger<T extends ValidComponent = "button">(
 		mergedProps.id ?? context.generateTriggerId(mergedProps.value);
 
 	// Memoized so a focus move only notifies the triggers whose highlight changed.
-	const isHighlighted = createMemo(
-		() =>
-			context.listState().selectionManager().focusedKey() === mergedProps.value,
+	const isHighlighted = createMemo(() =>
+		context.listState().selectionManager().isFocusedKey(mergedProps.value),
 	);
 
 	const isDisabled = () => mergedProps.disabled || context.isDisabled();
