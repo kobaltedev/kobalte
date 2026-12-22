@@ -559,4 +559,33 @@ describe("Dialog", () => {
 			});
 		});
 	});
+
+	it("ignores repeated or modified Escape keydown events", async () => {
+		const onEscapeKeyDown = vi.fn();
+		const onOpenChange = vi.fn();
+
+		render(() => (
+			<Dialog.Root defaultOpen onOpenChange={onOpenChange}>
+				<Dialog.Content onEscapeKeyDown={onEscapeKeyDown}>
+					<Dialog.Title>title</Dialog.Title>
+				</Dialog.Content>
+			</Dialog.Root>
+		));
+
+		await Promise.resolve();
+
+		fireEvent.keyDown(document, { key: "Escape", repeat: true });
+		fireEvent.keyDown(document, { key: "Escape", shiftKey: true });
+		fireEvent.keyDown(document, { key: "Escape", ctrlKey: true });
+		fireEvent.keyDown(document, { key: "Escape", altKey: true });
+		fireEvent.keyDown(document, { key: "Escape", metaKey: true });
+
+		expect(onEscapeKeyDown).not.toHaveBeenCalled();
+		expect(onOpenChange).not.toHaveBeenCalled();
+
+		fireEvent.keyDown(document, { key: "Escape" });
+
+		expect(onEscapeKeyDown).toHaveBeenCalledTimes(1);
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
 });

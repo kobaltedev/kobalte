@@ -225,7 +225,14 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 			const doc = element.ownerDocument ?? document;
 
 			const onKeyDown = (e: KeyboardEvent) => {
-				if (e.key !== "Escape") {
+				if (
+					e.key !== "Escape" ||
+					e.repeat ||
+					e.shiftKey ||
+					e.ctrlKey ||
+					e.altKey ||
+					e.metaKey
+				) {
 					return;
 				}
 
