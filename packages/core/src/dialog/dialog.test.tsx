@@ -419,6 +419,44 @@ describe("Dialog", () => {
 		);
 	});
 
+	it("keeps custom focus when onCloseAutoFocus is prevented in a modal dialog with a trigger", async () => {
+		vi.useFakeTimers({ toFake: ["requestAnimationFrame"] });
+
+		try {
+			const { getByRole, queryByRole } = render(() => (
+				<div>
+					<button type="button">target</button>
+					<Dialog.Root modal>
+						<Dialog.Trigger>open</Dialog.Trigger>
+						<Dialog.Content
+							onCloseAutoFocus={(e) => {
+								e.preventDefault();
+								customTarget.focus();
+							}}
+						>
+							<Dialog.Title>title</Dialog.Title>
+							<Dialog.CloseButton aria-label="close" />
+						</Dialog.Content>
+					</Dialog.Root>
+				</div>
+			));
+
+			const customTarget = getByRole("button", { name: "target" });
+			const trigger = getByRole("button", { name: "open" });
+			trigger.focus();
+			fireEvent.click(trigger);
+			await waitFor(() => expect(getByRole("dialog")).toBeInTheDocument());
+			await vi.runAllTimersAsync();
+
+			fireEvent.click(getByRole("button", { name: "close" }));
+			await waitFor(() => expect(queryByRole("dialog")).toBeNull());
+			await vi.runAllTimersAsync();
+			expect(document.activeElement).toBe(customTarget);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	describe("#768 - modal dialog without trigger restores focus correctly", () => {
 		it("restores focus to the previously-focused element when no Dialog.Trigger is rendered", async () => {
 			// The bug: onCloseAutoFocus called e.preventDefault() unconditionally in modal
