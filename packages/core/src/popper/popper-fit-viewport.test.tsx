@@ -74,6 +74,7 @@ describe("Popper fitViewport", () => {
 
 		expect(positioner.style.maxWidth).toBe("600px");
 		expect(positioner.style.minWidth).toMatch(/^0(px)?$/);
+		expect(positioner.style.width).toBe("max-content");
 	});
 
 	it("keeps the anchor width as the minimum with 'sameWidth'", async () => {
@@ -84,6 +85,7 @@ describe("Popper fitViewport", () => {
 
 		expect(positioner.style.maxWidth).toBe("600px");
 		expect(positioner.style.minWidth).toBe("200px");
+		expect(positioner.style.width).toBe("max-content");
 	});
 
 	it("does not let a wide anchor push the content past the viewport", async () => {
