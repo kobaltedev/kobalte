@@ -285,6 +285,13 @@ export function PopperRoot(props: PopperRootProps) {
 					if (mergedProps.fitViewport) {
 						floatingEl.style.maxWidth = `${availableWidth}px`;
 						floatingEl.style.maxHeight = `${availableHeight}px`;
+
+						// `min-width` wins over `max-width`, so the positioner's default
+						// `min-width: max-content` would let the content overflow.
+						floatingEl.style.minWidth = mergedProps.sameWidth
+							? `${Math.min(referenceWidth, availableWidth)}px`
+							: "0";
+						floatingEl.style.width = "max-content";
 					}
 				},
 			}),
