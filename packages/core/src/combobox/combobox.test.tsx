@@ -3965,47 +3965,90 @@ describe("Combobox derived state", () => {
 	});
 
 	it("freezes the displayed options while the content exits", async () => {
-		vi.useFakeTimers();
-		renderCombobox();
-		flush();
+		let finishExitAnimation!: () => void;
+		let exitAnimationRunning = false;
+		const exitFinished = new Promise<void>((resolve) => {
+			finishExitAnimation = () => {
+				exitAnimationRunning = false;
+				resolve();
+			};
+		});
 
-		fireEvent(
-			screen.getByLabelText("Show all"),
-			createPointerEvent("pointerdown", { pointerId: 1, pointerType: "mouse" }),
-		);
-		await Promise.resolve();
-		flush();
-		expect(screen.getAllByRole("option")).toHaveLength(3);
+		const originalGetAnimations = HTMLElement.prototype.getAnimations;
+		// jsdom has no Web Animations API; simulate a running exit animation on the
+		// content element so `@solid-primitives/presence` stays in its exiting phase
+		// until `finishExitAnimation()` resolves.
+		HTMLElement.prototype.getAnimations = function () {
+			if (!exitAnimationRunning || !this.hasAttribute("data-closed")) {
+				return [];
+			}
+			return [
+				{
+					effect: { getComputedTiming: () => ({ endTime: 200 }) },
+					playState: "running",
+					playbackRate: 1,
+					finished: exitFinished,
+				} as unknown as Animation,
+			];
+		};
 
-		// Selecting closes the combobox and resets the input to "Banana", which
-		// filters the options down to one. The exiting list keeps all three.
-		const banana = screen.getByRole("option", { name: "Banana" });
-		fireEvent(
-			banana,
-			createPointerEvent("pointerdown", { pointerId: 1, pointerType: "mouse" }),
-		);
-		await Promise.resolve();
-		fireEvent(
-			banana,
-			createPointerEvent("pointerup", { pointerId: 1, pointerType: "mouse" }),
-		);
-		await Promise.resolve();
-		flush();
+		try {
+			renderCombobox();
+			flush();
 
-		expect(screen.getByRole("combobox")).toHaveValue("Banana");
-		expect(screen.getByRole("combobox")).toHaveAttribute(
-			"aria-expanded",
-			"false",
-		);
-		expect(
-			screen.getAllByRole("option", { hidden: true }).map((o) => o.textContent),
-		).toEqual(["Apple", "Banana", "Cherry"]);
+			fireEvent(
+				screen.getByLabelText("Show all"),
+				createPointerEvent("pointerdown", {
+					pointerId: 1,
+					pointerType: "mouse",
+				}),
+			);
+			await Promise.resolve();
+			flush();
+			expect(screen.getAllByRole("option")).toHaveLength(3);
 
-		// Run the presence exit timer.
-		vi.runAllTimers();
-		await Promise.resolve();
-		flush();
-		expect(screen.queryByRole("listbox")).toBeNull();
+			// Selecting closes the combobox and resets the input to "Banana", which
+			// filters the options down to one. The exiting list keeps all three.
+			exitAnimationRunning = true;
+			const banana = screen.getByRole("option", { name: "Banana" });
+			fireEvent(
+				banana,
+				createPointerEvent("pointerdown", {
+					pointerId: 1,
+					pointerType: "mouse",
+				}),
+			);
+			await Promise.resolve();
+			fireEvent(
+				banana,
+				createPointerEvent("pointerup", {
+					pointerId: 1,
+					pointerType: "mouse",
+				}),
+			);
+			await Promise.resolve();
+			flush();
+
+			expect(screen.getByRole("combobox")).toHaveValue("Banana");
+			expect(screen.getByRole("combobox")).toHaveAttribute(
+				"aria-expanded",
+				"false",
+			);
+			expect(
+				screen
+					.getAllByRole("option", { hidden: true })
+					.map((o) => o.textContent),
+			).toEqual(["Apple", "Banana", "Cherry"]);
+
+			// Finish the exit animation so presence unmounts the content.
+			finishExitAnimation();
+			await vi.waitFor(() => {
+				flush();
+				expect(screen.queryByRole("listbox")).toBeNull();
+			});
+		} finally {
+			HTMLElement.prototype.getAnimations = originalGetAnimations;
+		}
 	});
 
 	it("opens a force mounted combobox when typing after the options load while closed", async () => {
