@@ -118,8 +118,8 @@ export function ListboxItem<T extends ValidComponent = "li">(
 
 	// Memoized so a focus move only notifies the items whose highlight changed,
 	// instead of rerunning the `dataset` memo of every option.
-	const isHighlighted = createMemo(
-		() => selectionManager().focusedKey() === mergedProps.item.key,
+	const isHighlighted = createMemo(() =>
+		selectionManager().isFocusedKey(mergedProps.item.key),
 	);
 
 	const selectableItem = createSelectableItem(
