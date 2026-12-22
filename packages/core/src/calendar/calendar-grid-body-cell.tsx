@@ -19,7 +19,7 @@ import {
 	CalendarGridBodyCellContext,
 	type CalendarGridBodyCellContextValue,
 } from "./calendar-grid-body-cell-context.tsx";
-import { isToday, toLocalISOString } from "./date-math.ts";
+import { toLocalISOString } from "./date-math.ts";
 import type { DateValue } from "./types.ts";
 
 export interface CalendarGridBodyCellOptions {
@@ -86,7 +86,7 @@ export function CalendarGridBodyCell<T extends ValidComponent = "td">(
 		return rootContext.validationState() === "invalid" && isSelected();
 	});
 
-	const isDateToday = () => isToday(props.date);
+	const isDateToday = () => rootContext.isCellToday(props.date);
 
 	const context: CalendarGridBodyCellContextValue = {
 		date: () => props.date,

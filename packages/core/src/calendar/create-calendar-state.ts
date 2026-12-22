@@ -155,6 +155,7 @@ export interface CalendarState {
 	isCellDisabled: (date: DateValue) => boolean;
 	isCellUnavailable: (date: DateValue) => boolean;
 	isCellInvalid: (date: DateValue) => boolean;
+	isCellToday: (date: DateValue) => boolean;
 	validationState: Accessor<ValidationState | null>;
 	startDate: Accessor<DateValue>;
 	endDate: Accessor<DateValue>;
@@ -199,6 +200,18 @@ export function createCalendarState(
 	props: CreateCalendarStateProps,
 ): CalendarState {
 	const localeContext = useLocale();
+
+	// Resolve "today" on the client only so server and client timezones never
+	// disagree during hydration.
+	const today = createMemo<DateValue | undefined>(() => todayDate(), {
+		ssrSource: "client",
+		loadingValue: undefined,
+	});
+
+	const isCellToday = (date: DateValue) => {
+		const currentToday = today();
+		return currentToday !== undefined && isSameDay(date, currentToday);
+	};
 
 	const visibleDuration = () => props.visibleDuration ?? { months: 1 };
 	const selectionMode = () => props.selectionMode ?? "single";
@@ -840,6 +853,7 @@ export function createCalendarState(
 		isCellSelected,
 		isCellFocused,
 		isCellInvalid,
+		isCellToday,
 		validationState,
 		startDate,
 		endDate,

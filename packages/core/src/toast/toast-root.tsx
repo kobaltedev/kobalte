@@ -415,7 +415,7 @@ export function ToastRoot<T extends ValidComponent = "div">(
 	);
 
 	createEffect(
-		() => toastStore.get(mergedProps.toastId!)?.dismiss,
+		() => rootContext.getToast(mergedProps.toastId!)?.dismiss,
 		(dismiss) => {
 			if (dismiss) close();
 		},

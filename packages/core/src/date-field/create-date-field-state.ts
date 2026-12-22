@@ -174,10 +174,11 @@ export function createDateFieldState(
 	const resolvedOptions = createMemo(() => dateFormatter().resolvedOptions());
 
 	// Determine how many editable segments there are for validation purposes.
+	// Use a fixed reference date so SSR and hydration always format identically.
 	const allSegments: Accessor<Partial<typeof EDITABLE_SEGMENTS>> = createMemo(
 		() => {
 			return dateFormatter()
-				.formatToParts(new Date())
+				.formatToParts(new Date(2024, 0, 1, 12, 0, 0))
 				.filter(
 					(segment) =>
 						EDITABLE_SEGMENTS[segment.type as keyof typeof EDITABLE_SEGMENTS],

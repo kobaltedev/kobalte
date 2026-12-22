@@ -7,7 +7,6 @@
  */
 
 import { callHandler, getScrollParent } from "@kobalte/utils";
-import { createEventListener } from "@solid-primitives/event-listener";
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -15,6 +14,7 @@ import {
 	createEffect,
 	createMemo,
 	omit,
+	onSettled,
 	type Ref,
 	untrack,
 } from "solid-js";
@@ -384,14 +384,23 @@ export function DrawerContent<T extends ValidComponent = "div">(
 		},
 	);
 
-	// Global pointer/touch listeners. Registered unconditionally (they are
-	// scoped to this component) since creating them inside an effect callback
-	// has no owner in Solid 2.0; the handlers are no-ops unless a drag started.
-	createEventListener(document, "pointermove", onPointerMove);
-	createEventListener(document, "touchmove", onTouchMove, { passive: false });
-	createEventListener(document, "pointerup", onPointerUp);
-	createEventListener(document, "touchend", onTouchEnd);
-	createEventListener(document, "contextmenu", onUp);
+	// Global pointer/touch listeners attached only on the client after hydration
+	// via onSettled (shared node on both sides, never runs on the server).
+	onSettled(() => {
+		document.addEventListener("pointermove", onPointerMove);
+		document.addEventListener("touchmove", onTouchMove, { passive: false });
+		document.addEventListener("pointerup", onPointerUp);
+		document.addEventListener("touchend", onTouchEnd);
+		document.addEventListener("contextmenu", onUp);
+
+		return () => {
+			document.removeEventListener("pointermove", onPointerMove);
+			document.removeEventListener("touchmove", onTouchMove);
+			document.removeEventListener("pointerup", onPointerUp);
+			document.removeEventListener("touchend", onTouchEnd);
+			document.removeEventListener("contextmenu", onUp);
+		};
+	});
 
 	return (
 		<DialogContent<

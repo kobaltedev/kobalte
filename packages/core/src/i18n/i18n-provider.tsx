@@ -13,10 +13,7 @@ import {
 	useContext,
 } from "solid-js";
 
-import {
-	createDefaultLocale,
-	getDefaultLocale,
-} from "./create-default-locale.ts";
+import { createDefaultLocale } from "./create-default-locale.ts";
 import { type Direction, getReadingDirection } from "./utils.ts";
 
 interface I18nProviderProps {
@@ -35,10 +32,7 @@ interface I18nContextValue {
 	direction: Accessor<Direction>;
 }
 
-const I18nContext = createContext<I18nContextValue>({
-	locale: () => getDefaultLocale().locale,
-	direction: () => getDefaultLocale().direction,
-});
+const I18nContext = createContext<I18nContextValue | null>(null);
 
 /**
  * Provides the locale for the application to all child components.
@@ -61,5 +55,5 @@ export function I18nProvider(props: I18nProviderProps) {
  * Returns an accessor for the current locale and layout direction.
  */
 export function useLocale() {
-	return useContext(I18nContext);
+	return useContext(I18nContext) ?? createDefaultLocale();
 }
