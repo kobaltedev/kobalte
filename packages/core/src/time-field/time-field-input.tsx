@@ -3,6 +3,7 @@ import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Accessor, For, merge, omit, type Ref, untrack } from "solid-js";
 
 import { useFormControlContext } from "../form-control/index.ts";
+import { getElementDirection } from "../i18n/get-element-direction.ts";
 import { useLocale } from "../i18n/index.tsx";
 import {
 	type ElementOf,
@@ -78,16 +79,20 @@ export function TimeFieldInput<T extends ValidComponent = "div">(
 		describedBy: fieldAriaDescribedBy,
 	});
 
-	const { direction } = useLocale();
+	const { direction: localeDirection } = useLocale();
 
 	const onKeyDown: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent> = (e) => {
 		callHandler(e, mergedProps.onKeyDown);
+
+		// Arrow keys follow the visual layout, so a `dir` attribute on the input
+		// or an ancestor wins over the locale's direction.
+		const direction = getElementDirection(e.currentTarget, localeDirection());
 
 		switch (e.key) {
 			case "ArrowLeft":
 				e.preventDefault();
 				e.stopPropagation();
-				if (direction() === "rtl") {
+				if (direction === "rtl") {
 					timeFieldContext.focusManager().focusNext();
 				} else {
 					timeFieldContext.focusManager().focusPrevious();
@@ -96,7 +101,7 @@ export function TimeFieldInput<T extends ValidComponent = "div">(
 			case "ArrowRight":
 				e.preventDefault();
 				e.stopPropagation();
-				if (direction() === "rtl") {
+				if (direction === "rtl") {
 					timeFieldContext.focusManager().focusPrevious();
 				} else {
 					timeFieldContext.focusManager().focusNext();
@@ -117,13 +122,13 @@ export function TimeFieldInput<T extends ValidComponent = "div">(
 		<Polymorphic<TimeFieldInputRenderProps>
 			as="div"
 			role="presentation"
+			{...others}
+			{...formControlContext.dataset()}
 			ref={[timeFieldContext.setInputRef, untrack(() => mergedProps.ref)]}
 			aria-labelledby={timeFieldContext.fieldAriaLabelledBy()}
 			aria-describedby={timeFieldContext.fieldAriaDescribedBy()}
 			onKeyDown={onKeyDown}
 			onFocusOut={onFocusOut}
-			{...formControlContext.dataset()}
-			{...others}
 		>
 			<For each={timeFieldContext.segments()} keyed={false}>
 				{(segment) => mergedProps.children?.(segment)}
