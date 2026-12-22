@@ -152,8 +152,8 @@ export function MenuItemBase<T extends ValidComponent = "div">(
 
 	// Memoized so a focus move only notifies the items whose highlight changed,
 	// instead of rerunning the `dataset` memo of every item (#829).
-	const isHighlighted = createMemo(
-		() => selectionManager().focusedKey() === key(),
+	const isHighlighted = createMemo(() =>
+		selectionManager().isFocusedKey(key()),
 	);
 
 	const onSelect = () => {
