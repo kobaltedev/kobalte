@@ -237,9 +237,11 @@ export function SliderRoot<T extends ValidComponent = "div">(
 	const [trackRef, setTrackRef] = createSignal<HTMLElement>();
 
 	let currentPosition: number | null = null;
+	let trackRect: DOMRect | undefined;
 	const onSlideStart = (index: number, value: number) => {
 		if (isReadOnly()) return;
 
+		trackRect = trackRef()?.getBoundingClientRect();
 		state.setFocusedThumb(index);
 		state.setThumbDragging(index, true);
 		state.setThumbValue(index, value);
@@ -259,8 +261,8 @@ export function SliderRoot<T extends ValidComponent = "div">(
 			return;
 		}
 
-		const { width, height } = trackRef()!.getBoundingClientRect();
-		const size = isVertical() ? height : width;
+		const rect = trackRect ?? (trackRect = trackRef()!.getBoundingClientRect());
+		const size = isVertical() ? rect.height : rect.width;
 
 		if (currentPosition === null) {
 			currentPosition = state.getThumbPercent(state.focusedThumb()!) * size;
@@ -294,6 +296,7 @@ export function SliderRoot<T extends ValidComponent = "div">(
 	};
 
 	const onSlideEnd = () => {
+		trackRect = undefined;
 		const activeThumb = state.focusedThumb();
 
 		if (activeThumb !== undefined) {

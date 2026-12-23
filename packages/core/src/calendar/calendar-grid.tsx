@@ -25,8 +25,8 @@ import {
 	addDuration,
 	type DateDuration,
 	endOfMonth,
+	isSameDay,
 	startOfWeek,
-	todayDate,
 } from "./date-math.ts";
 import { getVisibleRangeDescription } from "./utils.ts";
 
@@ -101,8 +101,12 @@ export function CalendarGrid<T extends ValidComponent = "table">(
 		weekday: mergedProps.weekDayFormat,
 	}));
 
+	// Fixed reference date so weekday header formatting is deterministic across SSR and hydration.
 	const weekDays = createMemo(() => {
-		const firstDayOfWeek = startOfWeek(todayDate(), rootContext.locale());
+		const firstDayOfWeek = startOfWeek(
+			new Date(2024, 0, 7),
+			rootContext.locale(),
+		);
 
 		return [...new Array(7).keys()].map((index) => {
 			const date = addDuration(firstDayOfWeek, { days: index });
@@ -111,11 +115,21 @@ export function CalendarGrid<T extends ValidComponent = "table">(
 	});
 
 	const visibleRangeDescription = createMemo(() => {
+		const gridStart = startDate();
+		const gridEnd = endDate();
+		if (
+			!mergedProps.offset &&
+			isSameDay(gridStart, rootContext.startDate()) &&
+			isSameDay(gridEnd, rootContext.endDate())
+		) {
+			return rootContext.visibleRangeDescription();
+		}
+
 		return getVisibleRangeDescription(
 			rootContext.locale(),
 			rootContext.translations(),
-			startDate(),
-			endDate(),
+			gridStart,
+			gridEnd,
 			true,
 		);
 	});

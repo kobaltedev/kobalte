@@ -730,6 +730,8 @@ export function ComboboxBase<
 			keyboardDelegate: delegate,
 			disallowTypeAhead: true,
 			disallowEmptySelection: true,
+			// Ctrl+A belongs to the text input (select all text), not the listbox.
+			disallowSelectAll: true,
 			shouldFocusWrap: () => mergedProps.shouldFocusWrap,
 			// Prevent item scroll behavior from being applied here, handled in the Listbox component.
 			isVirtualized: true,
@@ -750,7 +752,9 @@ export function ComboboxBase<
 		const focusedKey = listState.selectionManager().focusedKey();
 
 		if (focusedKey) {
-			return listboxRef()?.querySelector(`[data-key="${focusedKey}"]`)?.id;
+			return listboxRef()?.querySelector(
+				`[data-key="${CSS.escape(focusedKey)}"]`,
+			)?.id;
 		}
 
 		return undefined;

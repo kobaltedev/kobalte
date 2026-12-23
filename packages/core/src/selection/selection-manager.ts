@@ -6,7 +6,7 @@
  * https://github.com/adobe/react-spectrum/blob/bfce84fee12a027d9cbc38b43e1747e3e4b4b169/packages/@react-stately/selection/src/SelectionManager.ts
  */
 
-import type { Accessor } from "solid-js";
+import { type Accessor, createProjection } from "solid-js";
 
 import type { Collection, CollectionNode } from "../primitives/index.ts";
 import {
@@ -17,12 +17,16 @@ import {
 	type SelectionMode,
 } from "./types.ts";
 
+/** Prefixed so a key like `constructor` never resolves to an object member. */
+const toProperty = (key: string) => `key:${key}`;
+
 /**
  * An interface for reading and updating multiple selection state.
  */
 export class SelectionManager implements MultipleSelectionManager {
 	private collection: Accessor<Collection<CollectionNode>>;
 	private state: MultipleSelectionState;
+	private focusedKeyMap: Record<string, boolean>;
 
 	constructor(
 		collection: Accessor<Collection<CollectionNode>>,
@@ -30,6 +34,20 @@ export class SelectionManager implements MultipleSelectionManager {
 	) {
 		this.collection = collection;
 		this.state = state;
+
+		// Holds only the focused key, so a focus move notifies the readers of the
+		// previous and the next key instead of every item in the collection.
+		this.focusedKeyMap = createProjection<Record<string, boolean>>((draft) => {
+			const focusedKey = state.focusedKey();
+
+			for (const property of Object.keys(draft)) {
+				delete draft[property];
+			}
+
+			if (focusedKey != null) {
+				draft[toProperty(focusedKey)] = true;
+			}
+		}, {});
 	}
 
 	/** The type of selection that is allowed in the collection. */
@@ -65,6 +83,11 @@ export class SelectionManager implements MultipleSelectionManager {
 	/** The current focused key in the collection. */
 	focusedKey(): string | undefined {
 		return this.state.focusedKey();
+	}
+
+	/** Returns whether the given key is the focused key. */
+	isFocusedKey(key: string): boolean {
+		return this.focusedKeyMap[toProperty(key)] ?? false;
 	}
 
 	/** Sets the focused key. */

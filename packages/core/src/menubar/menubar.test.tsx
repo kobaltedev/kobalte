@@ -403,7 +403,7 @@ describe("Menubar", () => {
 										<Menubar.ItemIndicator {...extra} />A
 									</Menubar.RadioItem>
 								</Menubar.RadioGroup>
-								<Menubar.Sub defaultOpen {...extra}>
+								<Menubar.Sub open {...extra}>
 									<Menubar.SubTrigger {...extra}>More</Menubar.SubTrigger>
 									<Menubar.Portal {...extra}>
 										<Menubar.SubContent {...extra}>

@@ -18,6 +18,7 @@
 
 import type { RangeValue } from "@kobalte/utils";
 
+import { getCachedDateTimeFormat } from "../i18n/create-date-formatter.ts";
 import type { CalendarIntlTranslations } from "./calendar.intl.ts";
 import {
 	addDuration,
@@ -429,17 +430,33 @@ function formatRange(
  * Descriptions
  * -----------------------------------------------------------------------------*/
 
+const SELECTED_DATE_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
+	weekday: "long",
+	month: "long",
+	year: "numeric",
+	day: "numeric",
+};
+
+const MONTH_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
+	month: "long",
+	year: "numeric",
+};
+
+const DATE_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
+	month: "long",
+	year: "numeric",
+	day: "numeric",
+};
+
 export function getSelectedDateDescription(
 	locale: string,
 	translations: CalendarIntlTranslations,
 	value: DateValue,
 ) {
-	const dateFormatter = new Intl.DateTimeFormat(locale, {
-		weekday: "long",
-		month: "long",
-		year: "numeric",
-		day: "numeric",
-	});
+	const dateFormatter = getCachedDateTimeFormat(
+		locale,
+		SELECTED_DATE_FORMAT_OPTIONS,
+	);
 
 	return translations.selectedDateDescription(dateFormatter.format(value));
 }
@@ -454,12 +471,10 @@ export function getSelectedDateRangeDescription(
 	const end = highlightedRange.end;
 
 	if (!anchorDate && start && end) {
-		const dateFormatter = new Intl.DateTimeFormat(locale, {
-			weekday: "long",
-			month: "long",
-			year: "numeric",
-			day: "numeric",
-		});
+		const dateFormatter = getCachedDateTimeFormat(
+			locale,
+			SELECTED_DATE_FORMAT_OPTIONS,
+		);
 
 		// Use a single date message if the start and end dates are the same day,
 		// otherwise include both dates.
@@ -482,24 +497,21 @@ export function getVisibleRangeDescription(
 	endDate: DateValue,
 	isAria: boolean,
 ) {
-	const monthFormatter = new Intl.DateTimeFormat(locale, {
-		month: "long",
-		year: "numeric",
-	});
-
-	const dateFormatter = new Intl.DateTimeFormat(locale, {
-		month: "long",
-		year: "numeric",
-		day: "numeric",
-	});
-
 	// Special case for month granularity. Format as a single month if only a
 	// single month is visible, otherwise format as a range of months.
 	if (isSameDay(startDate, startOfMonth(startDate))) {
 		if (isSameDay(endDate, endOfMonth(startDate))) {
+			const monthFormatter = getCachedDateTimeFormat(
+				locale,
+				MONTH_FORMAT_OPTIONS,
+			);
 			return monthFormatter.format(startDate);
 		}
 		if (isSameDay(endDate, endOfMonth(endDate))) {
+			const monthFormatter = getCachedDateTimeFormat(
+				locale,
+				MONTH_FORMAT_OPTIONS,
+			);
 			if (isAria) {
 				return formatRange(monthFormatter, translations, startDate, endDate);
 			}
@@ -507,6 +519,8 @@ export function getVisibleRangeDescription(
 			return monthFormatter.formatRange(startDate, endDate);
 		}
 	}
+
+	const dateFormatter = getCachedDateTimeFormat(locale, DATE_FORMAT_OPTIONS);
 
 	if (isAria) {
 		return formatRange(dateFormatter, translations, startDate, endDate);

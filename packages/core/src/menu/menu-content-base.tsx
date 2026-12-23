@@ -28,7 +28,7 @@ import {
 	createUniqueId,
 	merge,
 	omit,
-	onCleanup,
+	onSettled,
 	type Ref,
 	Show,
 	untrack,
@@ -360,7 +360,7 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 		(id) => context.registerContentId(id),
 	);
 
-	onCleanup(() => context.setContentRef(undefined));
+	onSettled(() => () => context.setContentRef(undefined));
 
 	const commonAttributes: Omit<MenuContentBaseRenderProps, keyof MenuDataSet> =
 		{
