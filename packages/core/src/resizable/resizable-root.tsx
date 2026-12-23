@@ -547,6 +547,15 @@ export function ResizableRoot<T extends ValidComponent = "div">(
 		onKeyDown,
 	};
 
+	const renderChildren = () => {
+		const child = p.children;
+		return typeof child === "function"
+			? (child as (props: ResizableRootChildrenProps) => JSX.Element)(
+					childrenProps,
+				)
+			: child;
+	};
+
 	return (
 		<ResizableContext value={ctxValue}>
 			<ResizableInternalContext value={internalCtxValue}>
@@ -573,11 +582,7 @@ export function ResizableRoot<T extends ValidComponent = "div">(
 					data-kb-resizable-root=""
 					{...others}
 				>
-					{typeof p.children === "function"
-						? (
-								p.children as (props: ResizableRootChildrenProps) => JSX.Element
-							)(childrenProps)
-						: p.children}
+					{renderChildren()}
 				</div>
 			</ResizableInternalContext>
 		</ResizableContext>

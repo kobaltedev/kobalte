@@ -24,7 +24,11 @@ import {
 	setSeconds,
 	setYear,
 } from "../calendar/date-math.ts";
-import { createDateFormatter, useLocale } from "../i18n/index.tsx";
+import {
+	createDateFormatter,
+	getCachedDateTimeFormat,
+	useLocale,
+} from "../i18n/index.tsx";
 import type { DateFieldIntlTranslations } from "./date-field.intl.ts";
 import type { DateFieldContextValue } from "./date-field-context.tsx";
 import type {
@@ -174,10 +178,11 @@ export function createDateFieldState(
 	const resolvedOptions = createMemo(() => dateFormatter().resolvedOptions());
 
 	// Determine how many editable segments there are for validation purposes.
+	// Use a fixed reference date so SSR and hydration always format identically.
 	const allSegments: Accessor<Partial<typeof EDITABLE_SEGMENTS>> = createMemo(
 		() => {
 			return dateFormatter()
-				.formatToParts(new Date())
+				.formatToParts(new Date(2024, 0, 1, 12, 0, 0))
 				.filter(
 					(segment) =>
 						EDITABLE_SEGMENTS[segment.type as keyof typeof EDITABLE_SEGMENTS],
@@ -445,14 +450,21 @@ export function createDateFieldState(
 			return "";
 		}
 
+		if (Object.keys(fieldOptions).length === 0) {
+			return dateFormatter().format(resolvedDateValue);
+		}
+
 		const formatOptions = getDateFieldFormatOptions(fieldOptions, formatOpts());
-		const formatter = new Intl.DateTimeFormat(locale(), formatOptions);
+		const formatter = getCachedDateTimeFormat(locale(), formatOptions);
 		return formatter.format(resolvedDateValue);
 	};
 
-	const formattedValue = createMemo(() =>
-		value() ? formatValue({}) : undefined,
-	);
+	const formattedValue = createMemo(() => {
+		const resolvedDateValue = dateValue();
+		return value() && resolvedDateValue
+			? dateFormatter().format(resolvedDateValue)
+			: undefined;
+	});
 
 	const resetSegments = () => {
 		setSegmentState({ valid: {}, placeholderDate: freshPlaceholderDate() });

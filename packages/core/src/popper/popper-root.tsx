@@ -169,6 +169,9 @@ export function PopperRoot(props: PopperRootProps) {
 
 	const contextBoundary = usePopperBoundary();
 
+	let lastOverflowPaddingEl: HTMLElement | undefined;
+	let lastOverflowPadding: number | undefined;
+
 	async function updatePosition() {
 		const referenceEl = anchorRef();
 		const floatingEl = positionerRef();
@@ -184,13 +187,24 @@ export function PopperRoot(props: PopperRootProps) {
 				? mergedProps.gutter + arrowOffset
 				: (mergedProps.gutter ?? arrowOffset);
 
-		floatingEl.style.setProperty(
-			"--kb-popper-content-overflow-padding",
-			`${mergedProps.overflowPadding}px`,
-		);
+		// Track reactive signals read by custom `getAnchorRect` (e.g. ContextMenu
+		// virtual anchor) before any style writes or async `computePosition`.
+		if (props.getAnchorRect) {
+			referenceEl.getBoundingClientRect();
+		}
 
-		// Virtual element doesn't work without this ¯\_(ツ)_/¯
-		referenceEl.getBoundingClientRect();
+		const overflowPadding = mergedProps.overflowPadding;
+		if (
+			floatingEl !== lastOverflowPaddingEl ||
+			overflowPadding !== lastOverflowPadding
+		) {
+			lastOverflowPaddingEl = floatingEl;
+			lastOverflowPadding = overflowPadding;
+			floatingEl.style.setProperty(
+				"--kb-popper-content-overflow-padding",
+				`${overflowPadding}px`,
+			);
+		}
 
 		// Read once per update, so flip, shift and size never see two different
 		// readings of a boundary that is moving. The prop wins over the context
@@ -278,13 +292,18 @@ export function PopperRoot(props: PopperRootProps) {
 						`${availableHeight}px`,
 					);
 
-					if (mergedProps.sameWidth) {
-						floatingEl.style.width = `${referenceWidth}px`;
-					}
-
 					if (mergedProps.fitViewport) {
 						floatingEl.style.maxWidth = `${availableWidth}px`;
 						floatingEl.style.maxHeight = `${availableHeight}px`;
+
+						// `min-width` wins over `max-width`, so the positioner's default
+						// `min-width: max-content` would let the content overflow.
+						floatingEl.style.minWidth = mergedProps.sameWidth
+							? `${Math.min(referenceWidth, availableWidth)}px`
+							: "0";
+						floatingEl.style.width = "max-content";
+					} else if (mergedProps.sameWidth) {
+						floatingEl.style.width = `${referenceWidth}px`;
 					}
 				},
 			}),

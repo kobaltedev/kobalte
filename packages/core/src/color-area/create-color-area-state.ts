@@ -80,15 +80,28 @@ export function createColorAreaState(props: StateOpts): ColorAreaState {
 			: value()!;
 	});
 
+	const colorSpace = createMemo(() => color().getColorSpace());
+
 	const channels = createMemo(() => {
-		return color().getColorSpaceAxes({
-			xChannel: mergedProps.xChannel?.(),
-			yChannel: mergedProps.yChannel?.(),
+		colorSpace();
+		const xChannel = mergedProps.xChannel?.();
+		const yChannel = mergedProps.yChannel?.();
+		return untrack(color).getColorSpaceAxes({
+			xChannel,
+			yChannel,
 		});
 	});
 
-	const xChannelRange = () => color().getChannelRange(channels().xChannel);
-	const yChannelRange = () => color().getChannelRange(channels().yChannel);
+	const xChannelRange = createMemo(() => {
+		colorSpace();
+		const channel = channels().xChannel;
+		return untrack(color).getChannelRange(channel);
+	});
+	const yChannelRange = createMemo(() => {
+		colorSpace();
+		const channel = channels().yChannel;
+		return untrack(color).getChannelRange(channel);
+	});
 
 	const xStep = () => xChannelRange().step;
 	const yStep = () => yChannelRange().step;
@@ -168,8 +181,8 @@ export function createColorAreaState(props: StateOpts): ColorAreaState {
 	};
 
 	const getValuePercent = () => {
-		const x = (xValue() - xMinValue()) / xMaxValue() - xMinValue();
-		const y = (yValue() - yMinValue()) / yMaxValue() - yMinValue();
+		const x = (xValue() - xMinValue()) / (xMaxValue() - xMinValue());
+		const y = (yValue() - yMinValue()) / (yMaxValue() - yMinValue());
 		return { x, y };
 	};
 

@@ -8,6 +8,7 @@
 
 import {
 	captureReactivityDiagnostics,
+	captureReruns,
 	createPointerEvent,
 } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
@@ -1413,5 +1414,86 @@ describe("Listbox typeahead", () => {
 		fireEvent.keyDown(document.activeElement!, { key: "b" });
 		await Promise.resolve();
 		expect(document.activeElement).toBe(items[0]);
+	});
+});
+
+describe("Listbox focus move reruns", () => {
+	/** Counts the nodes that rerun when focus moves from the first to the second option. */
+	function countFocusMoveReruns(size: number, shouldUseVirtualFocus: boolean) {
+		const options = Array.from({ length: size }, (_, i) => `Option ${i}`);
+
+		const { getByRole, getAllByRole, unmount } = render(() => (
+			<Listbox.Root
+				options={options}
+				selectionMode="single"
+				shouldUseVirtualFocus={shouldUseVirtualFocus}
+				renderItem={(item) => (
+					<Listbox.Item item={item}>{item.rawValue}</Listbox.Item>
+				)}
+			/>
+		));
+		fireEvent.focusIn(getByRole("listbox"));
+		flush();
+
+		const [first, second] = getAllByRole("option");
+		expect(first).toHaveAttribute("data-highlighted");
+
+		const reruns = captureReruns();
+
+		try {
+			fireEvent.keyDown(getByRole("listbox"), { key: "ArrowDown" });
+			flush();
+
+			expect(first).not.toHaveAttribute("data-highlighted");
+			expect(second).toHaveAttribute("data-highlighted");
+
+			return reruns.nodes().length;
+		} finally {
+			reruns.stop();
+			unmount();
+		}
+	}
+
+	it.each([
+		{ focus: "DOM", shouldUseVirtualFocus: false },
+		{ focus: "virtual", shouldUseVirtualFocus: true },
+	])(
+		"does not rerun every option with $focus focus (#943)",
+		({ shouldUseVirtualFocus }) => {
+			const short = countFocusMoveReruns(5, shouldUseVirtualFocus);
+			const long = countFocusMoveReruns(50, shouldUseVirtualFocus);
+
+			expect(short).toBeGreaterThan(0);
+			expect(long).toBe(short);
+		},
+	);
+
+	it("highlights an option whose key is the name of an object member", () => {
+		const { getByRole, getAllByRole } = render(() => (
+			<Listbox.Root
+				options={["constructor", "__proto__", "toString"]}
+				selectionMode="single"
+				renderItem={(item) => (
+					<Listbox.Item item={item}>{item.rawValue}</Listbox.Item>
+				)}
+			/>
+		));
+		fireEvent.focusIn(getByRole("listbox"));
+		flush();
+
+		const highlighted = () =>
+			getAllByRole("option")
+				.filter((option) => option.hasAttribute("data-highlighted"))
+				.map((option) => option.textContent);
+
+		expect(highlighted()).toEqual(["constructor"]);
+
+		fireEvent.keyDown(getByRole("listbox"), { key: "ArrowDown" });
+		flush();
+		expect(highlighted()).toEqual(["__proto__"]);
+
+		fireEvent.keyDown(getByRole("listbox"), { key: "ArrowDown" });
+		flush();
+		expect(highlighted()).toEqual(["toString"]);
 	});
 });

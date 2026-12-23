@@ -325,6 +325,15 @@ export function ResizablePanel<T extends ValidComponent = "div">(
 		panelId: () => p.panelId,
 	};
 
+	const renderChildren = () => {
+		const child = p.children;
+		return typeof child === "function"
+			? (child as (props: ResizablePanelChildrenProps) => JSX.Element)(
+					childrenProps,
+				)
+			: child;
+	};
+
 	return (
 		<ResizablePanelContext value={ctxValue}>
 			<div
@@ -343,11 +352,7 @@ export function ResizablePanel<T extends ValidComponent = "div">(
 				data-kb-resizable-panel=""
 				{...others}
 			>
-				{typeof p.children === "function"
-					? (p.children as (props: ResizablePanelChildrenProps) => JSX.Element)(
-							childrenProps,
-						)
-					: p.children}
+				{renderChildren()}
 			</div>
 		</ResizablePanelContext>
 	);

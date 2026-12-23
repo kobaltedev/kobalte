@@ -194,7 +194,7 @@ export function createSelectableItem<T extends HTMLElement>(
 			return undefined;
 		}
 
-		return key() === manager().focusedKey() ? 0 : -1;
+		return manager().isFocusedKey(key()) ? 0 : -1;
 	});
 
 	// data-attribute used in selection manager and keyboard delegate
@@ -207,15 +207,14 @@ export function createSelectableItem<T extends HTMLElement>(
 		() =>
 			[
 				ref(),
-				key(),
 				shouldUseVirtualFocus(),
-				manager().focusedKey(),
+				manager().isFocusedKey(key()),
 				manager().isFocused(),
 			] as const,
-		([refEl, itemKey, virtualFocus, focusedKey, isFocused]) => {
+		([refEl, virtualFocus, isFocusedKey, isFocused]) => {
 			if (
 				refEl &&
-				itemKey === focusedKey &&
+				isFocusedKey &&
 				isFocused &&
 				!virtualFocus &&
 				document.activeElement !== refEl

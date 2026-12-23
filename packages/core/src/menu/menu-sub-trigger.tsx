@@ -171,8 +171,8 @@ export function MenuSubTrigger<T extends ValidComponent = "div">(
 	const collection = () => context.listState().collection();
 
 	// Memoized so a focus move only notifies the triggers whose highlight changed.
-	const isHighlighted = createMemo(
-		() => parentSelectionManager().focusedKey() === key(),
+	const isHighlighted = createMemo(() =>
+		parentSelectionManager().isFocusedKey(key()),
 	);
 
 	const selectableItem = createSelectableItem(

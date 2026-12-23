@@ -19,6 +19,7 @@ import type {
 } from "@solid-primitives/interaction";
 
 import { combineStyle } from "@solid-primitives/props";
+import { afterPaint } from "@solid-primitives/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
 	type Component,
@@ -27,7 +28,7 @@ import {
 	createUniqueId,
 	merge,
 	omit,
-	onCleanup,
+	onSettled,
 	type Ref,
 	Show,
 	untrack,
@@ -180,10 +181,13 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 		ref,
 	);
 
+	let didFireOpenAutoFocus = false;
+
 	createFocusTrap({
 		element: ref,
 		enabled: () => isRootModalContent() && context.isOpen(),
 		onInitialFocus: (event) => {
+			didFireOpenAutoFocus = true;
 			if (optionalMenubarContext === undefined)
 				mergedProps.onOpenAutoFocus?.(event);
 
@@ -196,6 +200,53 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 		},
 		onFinalFocus: (event) => mergedProps.onCloseAutoFocus?.(event),
 	});
+
+	// Starting with @solid-primitives/focus 1.1.6, createFocusTrap skips
+	// onInitialFocus when focus is already inside the trap (e.g. after keyboard
+	// open auto-focuses the first/last menu item). Still notify onOpenAutoFocus
+	// once after paint if the trap didn't invoke it.
+	createEffect(
+		() => [ref(), isRootModalContent() && context.isOpen()] as const,
+		([container, enabled]) => {
+			if (!container || !enabled) {
+				return;
+			}
+
+			didFireOpenAutoFocus = false;
+			let active = true;
+
+			afterPaint(() => {
+				if (
+					!active ||
+					didFireOpenAutoFocus ||
+					optionalMenubarContext !== undefined
+				) {
+					return;
+				}
+
+				const onOpenAutoFocus = mergedProps.onOpenAutoFocus;
+				if (!onOpenAutoFocus) {
+					return;
+				}
+
+				didFireOpenAutoFocus = true;
+				const event = new CustomEvent("focusTrap.initialFocus", {
+					bubbles: false,
+					cancelable: true,
+				});
+				container.addEventListener("focusTrap.initialFocus", onOpenAutoFocus);
+				container.dispatchEvent(event);
+				container.removeEventListener(
+					"focusTrap.initialFocus",
+					onOpenAutoFocus,
+				);
+			});
+
+			return () => {
+				active = false;
+			};
+		},
+	);
 
 	const onKeyDown: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent> = (e) => {
 		// Submenu key events bubble through portals. We only care about keys in this menu.
@@ -309,7 +360,7 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 		(id) => context.registerContentId(id),
 	);
 
-	onCleanup(() => context.setContentRef(undefined));
+	onSettled(() => () => context.setContentRef(undefined));
 
 	const commonAttributes: Omit<MenuContentBaseRenderProps, keyof MenuDataSet> =
 		{

@@ -7,7 +7,6 @@
  */
 
 import { callHandler, getScrollParent } from "@kobalte/utils";
-import { createEventListener } from "@solid-primitives/event-listener";
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -15,6 +14,7 @@ import {
 	createEffect,
 	createMemo,
 	omit,
+	onCleanup,
 	type Ref,
 	untrack,
 } from "solid-js";
@@ -96,8 +96,9 @@ export function DrawerContent<T extends ValidComponent = "div">(
 	let dragStartPos: number | null = null;
 	let dragStartTranslate = 0;
 	let currentPointerStart: [number, number] = [0, 0];
-	let cachedMoveTimestamp = new Date();
+	let cachedMoveTimestamp = 0;
 	let cachedTranslate = 0;
+	let dragListenersAttached = false;
 
 	// --- ResizeObserver: keep drawerSize in sync ---
 	createEffect(
@@ -163,6 +164,32 @@ export function DrawerContent<T extends ValidComponent = "div">(
 
 	// ---- Event handlers ----
 
+	const attachDragListeners = () => {
+		if (dragListenersAttached) return;
+		dragListenersAttached = true;
+		document.addEventListener("pointermove", onPointerMove);
+		document.addEventListener("touchmove", onTouchMove, { passive: false });
+		document.addEventListener("pointerup", onPointerUp);
+		document.addEventListener("pointercancel", onPointerUp);
+		document.addEventListener("touchend", onTouchEnd);
+		document.addEventListener("touchcancel", onUp);
+		document.addEventListener("contextmenu", onUp);
+	};
+
+	const detachDragListeners = () => {
+		if (!dragListenersAttached) return;
+		dragListenersAttached = false;
+		document.removeEventListener("pointermove", onPointerMove);
+		document.removeEventListener("touchmove", onTouchMove);
+		document.removeEventListener("pointerup", onPointerUp);
+		document.removeEventListener("pointercancel", onPointerUp);
+		document.removeEventListener("touchend", onTouchEnd);
+		document.removeEventListener("touchcancel", onUp);
+		document.removeEventListener("contextmenu", onUp);
+	};
+
+	onCleanup(detachDragListeners);
+
 	const onPointerDown = (event: PointerEvent) => {
 		callHandler(event as any, p.onPointerDown as any);
 		if (event.button !== 0) return;
@@ -176,6 +203,7 @@ export function DrawerContent<T extends ValidComponent = "div">(
 		if (ctx.handleScrollableElements()) {
 			currentPointerStart = [event.clientX, event.clientY];
 		}
+		attachDragListeners();
 	};
 
 	const onTouchStart = (event: TouchEvent) => {
@@ -207,8 +235,10 @@ export function DrawerContent<T extends ValidComponent = "div">(
 			// Check for scrollable children that should consume this drag
 			if (ctx.handleScrollableElements()) {
 				const axis = dragAxis();
-				const pointerIdx = axis === "x" ? 0 : 1;
-				const delta = [x, y][pointerIdx]! - currentPointerStart[pointerIdx]!;
+				const delta =
+					axis === "x"
+						? x - currentPointerStart[0]
+						: y - currentPointerStart[1];
 
 				if (Math.abs(delta) >= 0.3) {
 					const content = dialogCtx.contentRef();
@@ -238,7 +268,7 @@ export function DrawerContent<T extends ValidComponent = "div">(
 			// Lock drag axis
 			dragStartPos = dragAxis() === "x" ? x : y;
 			dragStartTranslate = ctx.translate();
-			cachedMoveTimestamp = new Date();
+			cachedMoveTimestamp = Date.now();
 			cachedTranslate = ctx.translate();
 
 			ctx.setIsDragging(true);
@@ -275,11 +305,8 @@ export function DrawerContent<T extends ValidComponent = "div">(
 		}
 
 		// Throttle velocity cache (used in onUp for snap-point selection)
-		const now = new Date();
-		if (
-			now.getTime() - cachedMoveTimestamp.getTime() >
-			ctx.velocityCacheReset()
-		) {
+		const now = Date.now();
+		if (now - cachedMoveTimestamp > ctx.velocityCacheReset()) {
 			cachedMoveTimestamp = now;
 			cachedTranslate = ctx.translate();
 		}
@@ -297,12 +324,13 @@ export function DrawerContent<T extends ValidComponent = "div">(
 
 	const onUp = () => {
 		pointerDown = false;
+		detachDragListeners();
 		if (!ctx.isDragging()) return;
 
-		const now = new Date();
+		const now = Date.now();
 		const velocity = ctx.velocityFunction(
 			-(cachedTranslate - ctx.translate()),
-			now.getTime() - cachedMoveTimestamp.getTime() || 1,
+			now - cachedMoveTimestamp || 1,
 		);
 
 		const translateWithVelocity = ctx.translate() * velocity;
@@ -355,9 +383,10 @@ export function DrawerContent<T extends ValidComponent = "div">(
 		() => ctx.transitionState() === "closing",
 		(isClosing) => {
 			if (!isClosing) return;
+			let raf2: number | undefined;
 			let timeoutId: ReturnType<typeof setTimeout> | undefined;
-			const raf1 = requestAnimationFrame(() =>
-				requestAnimationFrame(() => {
+			const raf1 = requestAnimationFrame(() => {
+				raf2 = requestAnimationFrame(() => {
 					if (ctx.transitionState() !== "closing") return;
 					const el = dialogCtx.contentRef();
 					if (!el) {
@@ -375,23 +404,15 @@ export function DrawerContent<T extends ValidComponent = "div">(
 						},
 						dur * 1000 + 100,
 					);
-				}),
-			);
+				});
+			});
 			return () => {
 				cancelAnimationFrame(raf1);
+				if (raf2 !== undefined) cancelAnimationFrame(raf2);
 				clearTimeout(timeoutId);
 			};
 		},
 	);
-
-	// Global pointer/touch listeners. Registered unconditionally (they are
-	// scoped to this component) since creating them inside an effect callback
-	// has no owner in Solid 2.0; the handlers are no-ops unless a drag started.
-	createEventListener(document, "pointermove", onPointerMove);
-	createEventListener(document, "touchmove", onTouchMove, { passive: false });
-	createEventListener(document, "pointerup", onPointerUp);
-	createEventListener(document, "touchend", onTouchEnd);
-	createEventListener(document, "contextmenu", onUp);
 
 	return (
 		<DialogContent<

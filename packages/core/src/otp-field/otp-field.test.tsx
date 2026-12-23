@@ -1,4 +1,4 @@
-import { render, screen } from "@solidjs/testing-library";
+import { fireEvent, render, screen } from "@solidjs/testing-library";
 
 import { flush } from "solid-js";
 import { vi } from "vitest";
@@ -95,6 +95,46 @@ describe("OTPField", () => {
 			expect(strict).toEqual([]);
 		} finally {
 			warn.mockRestore();
+		}
+	});
+
+	it("only listens for document selectionchange while focused", () => {
+		const addSpy = vi.spyOn(document, "addEventListener");
+		const removeSpy = vi.spyOn(document, "removeEventListener");
+
+		try {
+			render(() => (
+				<OTPField.Root maxLength={4}>
+					<OTPField.Label>Code</OTPField.Label>
+					<OTPField.Input />
+				</OTPField.Root>
+			));
+			flush();
+
+			const selectionAddsBeforeFocus = addSpy.mock.calls.filter(
+				([type]) => type === "selectionchange",
+			);
+			expect(selectionAddsBeforeFocus).toHaveLength(0);
+
+			const input = screen.getByRole("textbox", { name: "Code" });
+			fireEvent.focus(input);
+			flush();
+
+			const selectionAddsAfterFocus = addSpy.mock.calls.filter(
+				([type]) => type === "selectionchange",
+			);
+			expect(selectionAddsAfterFocus).toHaveLength(1);
+
+			fireEvent.blur(input);
+			flush();
+
+			const selectionRemovesAfterBlur = removeSpy.mock.calls.filter(
+				([type]) => type === "selectionchange",
+			);
+			expect(selectionRemovesAfterBlur).toHaveLength(1);
+		} finally {
+			addSpy.mockRestore();
+			removeSpy.mockRestore();
 		}
 	});
 });

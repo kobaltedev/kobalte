@@ -19,7 +19,12 @@ export default defineConfig({
 		globals: true,
 		setupFiles: ["@testing-library/jest-dom/vitest", "./test-setup.ts"],
 		isolate: false,
-		exclude: ["src/**/*.ssr.test.{ts,tsx}", "node_modules", "dist"],
+		exclude: [
+			"src/**/*.ssr.test.{ts,tsx}",
+			"src/**/*.hydrate.test.{ts,tsx}",
+			"node_modules",
+			"dist",
+		],
 		transformMode: {
 			web: [/\.[jt]sx$/],
 		},

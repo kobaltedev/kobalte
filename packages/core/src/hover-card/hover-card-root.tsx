@@ -6,7 +6,7 @@
  * https://github.com/ariakit/ariakit/blob/84e97943ad637a582c01c9b56d880cd95f595737/packages/ariakit/src/hovercard/hovercard.tsx
  */
 
-import { isPointInPolygon } from "@kobalte/utils";
+import { isPointInPolygon, type Polygon } from "@kobalte/utils";
 import { createPresence } from "@solid-primitives/presence";
 import { isServer } from "@solidjs/web";
 import {
@@ -174,7 +174,16 @@ export function HoverCardRoot(props: HoverCardRootProps) {
 		);
 	};
 
+	let cachedPolygon: Polygon | undefined;
+	const invalidatePolygon = () => {
+		cachedPolygon = undefined;
+	};
+
 	const getPolygonSafeArea = (placement: Placement) => {
+		if (cachedPolygon) {
+			return cachedPolygon;
+		}
+
 		const triggerEl = triggerRef();
 		const contentEl = contentRef();
 
@@ -182,7 +191,8 @@ export function HoverCardRoot(props: HoverCardRootProps) {
 			return;
 		}
 
-		return getHoverCardSafeArea(placement, triggerEl, contentEl);
+		cachedPolygon = getHoverCardSafeArea(placement, triggerEl, contentEl);
+		return cachedPolygon;
 	};
 
 	const onHoverOutside = (event: PointerEvent) => {
@@ -219,6 +229,7 @@ export function HoverCardRoot(props: HoverCardRootProps) {
 	createEffect(
 		() => disclosureState.isOpen(),
 		(isOpen) => {
+			invalidatePolygon();
 			if (isServer || !isOpen) return;
 
 			// Checks whether the mouse is moving outside the hovercard.
@@ -226,9 +237,25 @@ export function HoverCardRoot(props: HoverCardRootProps) {
 			// Added directly rather than through `createEventListener`: an effect's
 			// apply function cannot create owned primitives in Solid 2.
 			const doc = document;
-			doc.addEventListener("pointermove", onHoverOutside, true);
+			const win = window;
+			doc.addEventListener("pointermove", onHoverOutside, {
+				capture: true,
+				passive: true,
+			});
+			win.addEventListener("scroll", invalidatePolygon, {
+				capture: true,
+				passive: true,
+			});
+			win.addEventListener("resize", invalidatePolygon, { passive: true });
 			return () => {
-				doc.removeEventListener("pointermove", onHoverOutside, true);
+				invalidatePolygon();
+				doc.removeEventListener("pointermove", onHoverOutside, {
+					capture: true,
+				});
+				win.removeEventListener("scroll", invalidatePolygon, {
+					capture: true,
+				});
+				win.removeEventListener("resize", invalidatePolygon);
 			};
 		},
 	);
@@ -263,7 +290,10 @@ export function HoverCardRoot(props: HoverCardRootProps) {
 			<Popper
 				anchorRef={triggerRef}
 				contentRef={contentRef}
-				onCurrentPlacementChange={setCurrentPlacement}
+				onCurrentPlacementChange={(value) => {
+					invalidatePolygon();
+					setCurrentPlacement(value);
+				}}
 				{...others}
 			/>
 		</HoverCardContext>

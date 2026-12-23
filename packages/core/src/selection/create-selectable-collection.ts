@@ -461,7 +461,9 @@ export function createSelectableCollection<
 				scrollEl.scrollLeft = scrollPos.left;
 
 				// Refocus and scroll the focused item into view if it exists within the scrollable region.
-				const element = scrollEl.querySelector(`[data-key="${focusedKey}"]`);
+				const element = scrollEl.querySelector(
+					`[data-key="${CSS.escape(focusedKey)}"]`,
+				);
 
 				if (element) {
 					// This prevents a flash of focus on the first/last element in the collection
@@ -562,7 +564,9 @@ export function createSelectableCollection<
 				focusedKey && mergedProps.scrollToKey?.(focusedKey);
 			} else {
 				if (focusedKey && scrollEl) {
-					const element = scrollEl.querySelector(`[data-key="${focusedKey}"]`);
+					const element = scrollEl.querySelector(
+						`[data-key="${CSS.escape(focusedKey)}"]`,
+					);
 
 					// Only scroll the collection's own scroll container: a native
 					// `element.scrollIntoView` also scrolls the window, e.g. to every

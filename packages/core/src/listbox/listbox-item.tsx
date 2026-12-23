@@ -118,8 +118,8 @@ export function ListboxItem<T extends ValidComponent = "li">(
 
 	// Memoized so a focus move only notifies the items whose highlight changed,
 	// instead of rerunning the `dataset` memo of every option.
-	const isHighlighted = createMemo(
-		() => selectionManager().focusedKey() === mergedProps.item.key,
+	const isHighlighted = createMemo(() =>
+		selectionManager().isFocusedKey(mergedProps.item.key),
 	);
 
 	const selectableItem = createSelectableItem(
@@ -151,7 +151,10 @@ export function ListboxItem<T extends ValidComponent = "li">(
 	// Safari with VoiceOver on macOS misreads options with aria-labelledby or aria-label as simply "text".
 	// We should not map slots to the label and description on Safari and instead just have VoiceOver read the textContent.
 	// https://bugs.webkit.org/show_bug.cgi?id=209279
-	const isNotSafariMacOS = createMemo(() => !(isMac && isWebKit));
+	const isNotSafariMacOS = createMemo(() => !(isMac && isWebKit), {
+		ssrSource: "client",
+		loadingValue: true,
+	});
 
 	const ariaLabel = () =>
 		isNotSafariMacOS() ? mergedProps["aria-label"] : undefined;

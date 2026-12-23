@@ -36,7 +36,7 @@ module.exports = {
 Style your component:
 
 ```tsx
-import { Popover } from "@kobalte/core";
+import { Popover } from "@kobalte/core/popover";
 
 export const MyPopover = () => (
 	<Popover>
