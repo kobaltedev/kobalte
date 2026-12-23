@@ -231,6 +231,11 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 			: Number(value);
 	};
 
+	// The start of a number that `Number()` can't read yet: "-", "." or "-.".
+	const isPartialNumber = (value: string) =>
+		/^-?\.?$/.test(value) &&
+		(!value.startsWith("-") || mergedProps.minValue! < 0);
+
 	const isValidPartialValue = (value: string | number | undefined) =>
 		mergedProps.format && typeof value !== "number"
 			? numberParser().isValidPartialNumber(
@@ -238,7 +243,7 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 					mergedProps.minValue,
 					mergedProps.maxValue,
 				)
-			: !Number.isNaN(Number(value));
+			: !Number.isNaN(Number(value)) || isPartialNumber(String(value));
 
 	const [value, setValue] = createControllableSignal({
 		value: () => mergedProps.value,
@@ -259,7 +264,27 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 	const rawValue = createMemo(() => parseRawValue(value()));
 	const displayText = (raw: number) =>
 		Number.isNaN(raw) ? "" : formatNumber(raw);
-	const displayValue = createMemo(() => displayText(rawValue()));
+
+	// The text the user is typing. Formatting it on every key would drop the
+	// parts that don't change the number yet ("-", "1.", "1.0"), so it is shown
+	// as typed until the input is committed or the value changes to another one.
+	const [typedText, setTypedText] = createSignal<string | undefined>(
+		undefined,
+		{ ownedWrite: true },
+	);
+	const displayValue = createMemo(() => {
+		const typed = typedText();
+		const current = value();
+		const isCurrent =
+			typed !== undefined &&
+			(current === typed ||
+				// A controlled value can come back as the number that was typed.
+				(current !== undefined &&
+					current !== "" &&
+					Object.is(parseRawValue(typed), rawValue())));
+
+		return isCurrent ? typed : displayText(rawValue());
+	});
 
 	function isAllowedInput(char: string): boolean {
 		if (mergedProps.allowedInput !== undefined)
@@ -309,6 +334,7 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 		const next = mergedProps.defaultValue ?? "";
 		// form.reset() can restore the controls before Solid flushes the edit.
 		if (mergedProps.value === undefined) syncResetValues(getInputValues(next));
+		setTypedText(undefined);
 		setValue(next);
 	});
 
@@ -331,6 +357,7 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 
 		if (isValidPartialValue(target.value)) {
 			if (e.inputType !== "insertText" || isAllowedInput(e.data || "")) {
+				setTypedText(target.value);
 				setValue(target.value);
 			}
 		} else {
@@ -357,8 +384,9 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 			return {
 				input: inputRef(),
 				hidden: hiddenInputRef(),
-				text: displayValue(),
+				text: displayText(raw),
 				raw: Number.isNaN(raw) ? "" : String(raw),
+				shown: displayValue(),
 				inputEventCount: inputEventCount(),
 			};
 		},
@@ -366,13 +394,13 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 			// A reset button can also flush a parent's value or format change
 			// before native reset, so keep the defaults in sync with the result.
 			syncResetValues(values);
-			const { input, text } = values;
-			if (!input || input.value === text) return;
+			const { input, shown } = values;
+			if (!input || input.value === shown) return;
 
-			input.value = text;
+			input.value = shown;
 
 			if (typeof input.selectionStart === "number") {
-				const position = Math.min(caretPosition ?? text.length, text.length);
+				const position = Math.min(caretPosition ?? shown.length, shown.length);
 				input.setSelectionRange?.(position, position);
 			}
 		},
@@ -380,13 +408,17 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 
 	const context: NumberFieldContextValue = {
 		value,
-		setValue,
+		setValue: (next) => {
+			setTypedText(undefined);
+			setValue(next);
+		},
 		rawValue,
 		generateId: (suffix: string) =>
 			`${untrack(() => access(formControlProps.id))}-${suffix}`,
 		formatNumber,
 		displayValue,
 		format: (nextRawValue?: number) => {
+			setTypedText(undefined);
 			if (!mergedProps.format) return;
 			// A caller that just wrote the value passes it: the write is not
 			// visible to `context.rawValue()` until the next flush.

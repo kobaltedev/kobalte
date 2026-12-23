@@ -8,7 +8,7 @@ export interface NumberFieldContextValue {
 	rawValue: Accessor<number>;
 	generateId: (part: string) => string;
 	formatNumber: (number: number) => string;
-	/** The text the input shows: the formatted value, empty when there is none. */
+	/** The text the input shows: the formatted value, or the text being typed. */
 	displayValue: Accessor<string>;
 	format: (rawValue?: number) => void;
 	onInput: JSX.EventHandlerUnion<HTMLInputElement, InputEvent>;
