@@ -334,7 +334,11 @@ describe("ColorWheel (characterization)", () => {
 	])("ignores %s when readOnly", (key) => {
 		const onChange = vi.fn();
 		const { getByTestId } = render(() => (
-			<Wheel readOnly defaultValue={parseColor("hsl(120, 50%, 50%)")} onChange={onChange} />
+			<Wheel
+				readOnly
+				defaultValue={parseColor("hsl(120, 50%, 50%)")}
+				onChange={onChange}
+			/>
 		));
 		flush();
 
@@ -347,38 +351,45 @@ describe("ColorWheel (characterization)", () => {
 		expect(hueOf(getByTestId("input"))).toBe("120");
 	});
 
-	it.each(["track", "thumb"])("ignores dragging the %s when readOnly", (part) => {
+	it.each(["track", "thumb"])(
+		"ignores dragging the %s when readOnly",
+		(part) => {
+			const onChange = vi.fn();
+			const onChangeEnd = vi.fn();
+			const { getByTestId } = render(() => (
+				<Wheel
+					readOnly
+					defaultValue={parseColor("hsl(120, 50%, 50%)")}
+					onChange={onChange}
+					onChangeEnd={onChangeEnd}
+				/>
+			));
+			flush();
+			mockSize(getByTestId("track"));
+
+			const target = getByTestId(part);
+			fireEvent.pointerDown(target, { pointerId: 1, clientX: 20, clientY: 20 });
+			flush();
+			fireEvent.pointerMove(target, { pointerId: 1, clientX: 70, clientY: 90 });
+			flush();
+			fireEvent.pointerUp(target, { pointerId: 1, clientX: 70, clientY: 90 });
+			flush();
+
+			expect(getByTestId("thumb")).toHaveFocus();
+			expect(onChange).not.toHaveBeenCalled();
+			expect(onChangeEnd).not.toHaveBeenCalled();
+			expect(hueOf(getByTestId("input"))).toBe("120");
+		},
+	);
+
+	it("restores the hidden input when readOnly", () => {
 		const onChange = vi.fn();
-		const onChangeEnd = vi.fn();
 		const { getByTestId } = render(() => (
 			<Wheel
 				readOnly
 				defaultValue={parseColor("hsl(120, 50%, 50%)")}
 				onChange={onChange}
-				onChangeEnd={onChangeEnd}
 			/>
-		));
-		flush();
-		mockSize(getByTestId("track"));
-
-		const target = getByTestId(part);
-		fireEvent.pointerDown(target, { pointerId: 1, clientX: 20, clientY: 20 });
-		flush();
-		fireEvent.pointerMove(target, { pointerId: 1, clientX: 70, clientY: 90 });
-		flush();
-		fireEvent.pointerUp(target, { pointerId: 1, clientX: 70, clientY: 90 });
-		flush();
-
-		expect(getByTestId("thumb")).toHaveFocus();
-		expect(onChange).not.toHaveBeenCalled();
-		expect(onChangeEnd).not.toHaveBeenCalled();
-		expect(hueOf(getByTestId("input"))).toBe("120");
-	});
-
-	it("restores the hidden input when readOnly", () => {
-		const onChange = vi.fn();
-		const { getByTestId } = render(() => (
-			<Wheel readOnly defaultValue={parseColor("hsl(120, 50%, 50%)")} onChange={onChange} />
 		));
 		flush();
 
@@ -391,7 +402,9 @@ describe("ColorWheel (characterization)", () => {
 	});
 
 	it("follows a controlled value and a form reset when readOnly", () => {
-		const [value, setValue] = createSignal<Color | undefined>(parseColor("hsl(120, 50%, 50%)"));
+		const [value, setValue] = createSignal<Color | undefined>(
+			parseColor("hsl(120, 50%, 50%)"),
+		);
 		const [readOnly, setReadOnly] = createSignal(false);
 		let form!: HTMLFormElement;
 		const controlled = render(() => <Wheel readOnly value={value()} />);
@@ -403,7 +416,10 @@ describe("ColorWheel (characterization)", () => {
 
 		const { getByTestId } = render(() => (
 			<form ref={form}>
-				<Wheel readOnly={readOnly()} defaultValue={parseColor("hsl(120, 50%, 50%)")} />
+				<Wheel
+					readOnly={readOnly()}
+					defaultValue={parseColor("hsl(120, 50%, 50%)")}
+				/>
 			</form>
 		));
 		flush();

@@ -48,7 +48,7 @@ function Area(
 
 const hsl = (s: string) => parseColor(s);
 
-const valueOf = (el: HTMLElement) => (el as HTMLInputElement).value;
+const inputValue = (el: HTMLElement) => (el as HTMLInputElement).value;
 
 function mockSize(element: HTMLElement) {
 	vi.spyOn(element, "getBoundingClientRect").mockReturnValue({
@@ -349,7 +349,11 @@ describe("ColorArea (characterization)", () => {
 	])("ignores %s when readOnly", (key) => {
 		const onChange = vi.fn();
 		const { getByTestId } = render(() => (
-			<Area readOnly defaultValue={hsl("hsl(120, 40%, 30%)")} onChange={onChange} />
+			<Area
+				readOnly
+				defaultValue={hsl("hsl(120, 40%, 30%)")}
+				onChange={onChange}
+			/>
 		));
 		flush();
 
@@ -359,38 +363,41 @@ describe("ColorArea (characterization)", () => {
 		flush();
 
 		expect(onChange).not.toHaveBeenCalled();
-		expect(valueOf(getByTestId("input-x"))).toBe("120");
-		expect(valueOf(getByTestId("input-y"))).toBe("40");
+		expect(inputValue(getByTestId("input-x"))).toBe("120");
+		expect(inputValue(getByTestId("input-y"))).toBe("40");
 	});
 
-	it.each(["background", "thumb"])("ignores dragging the %s when readOnly", (part) => {
-		const onChange = vi.fn();
-		const onChangeEnd = vi.fn();
-		const { getByTestId } = render(() => (
-			<Area
-				readOnly
-				defaultValue={hsl("hsl(120, 40%, 30%)")}
-				onChange={onChange}
-				onChangeEnd={onChangeEnd}
-			/>
-		));
-		flush();
-		mockSize(getByTestId("background"));
+	it.each(["background", "thumb"])(
+		"ignores dragging the %s when readOnly",
+		(part) => {
+			const onChange = vi.fn();
+			const onChangeEnd = vi.fn();
+			const { getByTestId } = render(() => (
+				<Area
+					readOnly
+					defaultValue={hsl("hsl(120, 40%, 30%)")}
+					onChange={onChange}
+					onChangeEnd={onChangeEnd}
+				/>
+			));
+			flush();
+			mockSize(getByTestId("background"));
 
-		const target = getByTestId(part);
-		fireEvent.pointerDown(target, { pointerId: 1, clientX: 20, clientY: 20 });
-		flush();
-		fireEvent.pointerMove(target, { pointerId: 1, clientX: 70, clientY: 90 });
-		flush();
-		fireEvent.pointerUp(target, { pointerId: 1, clientX: 70, clientY: 90 });
-		flush();
+			const target = getByTestId(part);
+			fireEvent.pointerDown(target, { pointerId: 1, clientX: 20, clientY: 20 });
+			flush();
+			fireEvent.pointerMove(target, { pointerId: 1, clientX: 70, clientY: 90 });
+			flush();
+			fireEvent.pointerUp(target, { pointerId: 1, clientX: 70, clientY: 90 });
+			flush();
 
-		expect(getByTestId("thumb")).toHaveFocus();
-		expect(onChange).not.toHaveBeenCalled();
-		expect(onChangeEnd).not.toHaveBeenCalled();
-		expect(valueOf(getByTestId("input-x"))).toBe("120");
-		expect(valueOf(getByTestId("input-y"))).toBe("40");
-	});
+			expect(getByTestId("thumb")).toHaveFocus();
+			expect(onChange).not.toHaveBeenCalled();
+			expect(onChangeEnd).not.toHaveBeenCalled();
+			expect(inputValue(getByTestId("input-x"))).toBe("120");
+			expect(inputValue(getByTestId("input-y"))).toBe("40");
+		},
+	);
 
 	it.each([
 		["input-x", "120"],
@@ -398,7 +405,11 @@ describe("ColorArea (characterization)", () => {
 	])("restores the hidden %s when readOnly", (id, value) => {
 		const onChange = vi.fn();
 		const { getByTestId } = render(() => (
-			<Area readOnly defaultValue={hsl("hsl(120, 40%, 30%)")} onChange={onChange} />
+			<Area
+				readOnly
+				defaultValue={hsl("hsl(120, 40%, 30%)")}
+				onChange={onChange}
+			/>
 		));
 		flush();
 
@@ -411,14 +422,16 @@ describe("ColorArea (characterization)", () => {
 	});
 
 	it("follows a controlled value and a form reset when readOnly", () => {
-		const [value, setValue] = createSignal<Color | undefined>(hsl("hsl(120, 40%, 30%)"));
+		const [value, setValue] = createSignal<Color | undefined>(
+			hsl("hsl(120, 40%, 30%)"),
+		);
 		const [readOnly, setReadOnly] = createSignal(false);
 		let form!: HTMLFormElement;
 		const controlled = render(() => <Area readOnly value={value()} />);
 		flush();
 		setValue(hsl("hsl(200, 40%, 30%)"));
 		flush();
-		expect(valueOf(controlled.getByTestId("input-x"))).toBe("200");
+		expect(inputValue(controlled.getByTestId("input-x"))).toBe("200");
 		controlled.unmount();
 
 		const { getByTestId } = render(() => (
@@ -429,13 +442,13 @@ describe("ColorArea (characterization)", () => {
 		flush();
 		fireEvent.keyDown(getByTestId("thumb"), { key: "ArrowRight" });
 		flush();
-		expect(valueOf(getByTestId("input-x"))).toBe("121");
+		expect(inputValue(getByTestId("input-x"))).toBe("121");
 
 		setReadOnly(true);
 		flush();
 		form.reset();
 		flush();
-		expect(valueOf(getByTestId("input-x"))).toBe("120");
+		expect(inputValue(getByTestId("input-x"))).toBe("120");
 	});
 
 	it("reports the end of a drag when readOnly turns on during it", () => {
