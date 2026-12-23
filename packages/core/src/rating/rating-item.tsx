@@ -157,12 +157,14 @@ export function RatingItem<T extends ValidComponent = "div">(
 		const v = value();
 		return v !== undefined && (v <= newValue()! || equal());
 	};
+	// Without a value no item is checked, so item 1 takes the tab stop.
+	const isTabStop = () => equal() || (!(newValue()! > 0) && value() === 1);
 	const half = () => equal() && Math.abs(newValue()! - value()!) === 0.5;
 
 	const tabIndex = () => {
 		if (formControlContext.isDisabled()) return undefined;
 		if (formControlContext.isReadOnly()) equal() ? 0 : undefined;
-		return equal() ? 0 : -1;
+		return isTabStop() ? 0 : -1;
 	};
 
 	const focusItem = (index: number) =>
@@ -241,7 +243,8 @@ export function RatingItem<T extends ValidComponent = "div">(
 				break;
 			case " ":
 				e.preventDefault();
-				RatingContext.setValue(newValue()!);
+				// Home and End change the value without moving focus, so keep a value that is set.
+				if (!(RatingContext.value()! > 0)) RatingContext.setValue(value()!);
 				break;
 			case "Home":
 				e.preventDefault();
