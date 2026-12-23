@@ -7,13 +7,11 @@
  */
 
 import { createFocusTrap } from "@solid-primitives/focus";
-import {
-	createInertOthers,
-	type FocusOutsideEvent,
-	type InteractOutsideEvent,
-	type PointerDownOutsideEvent,
+import type {
+	FocusOutsideEvent,
+	InteractOutsideEvent,
+	PointerDownOutsideEvent,
 } from "@solid-primitives/interaction";
-
 import { createPreventScroll } from "@solid-primitives/scroll";
 import type { ValidComponent } from "@solidjs/web";
 import {
@@ -31,6 +29,7 @@ import {
 	type DismissableLayerRenderProps,
 } from "../dismissable-layer/index.ts";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
+import { createInertOutside } from "../primitives/create-inert-outside/index.ts";
 import { useDialogContext } from "./dialog-context.tsx";
 
 export interface DialogContentOptions {
@@ -208,13 +207,13 @@ export function DialogContent<T extends ValidComponent = "div">(
 	// Inert everything outside the content (better supported equivalent to setting aria-modal).
 	// Also include nested portalled layers (e.g. Select.Content inside this dialog)
 	// so they are not incorrectly inerted by createInertOthers. See: #766
-	createInertOthers(
+	createInertOutside(
+		context.contentRef,
 		() => {
 			const el = context.contentRef();
 			return el ? [el, ...(nestedLayers() as HTMLElement[])] : [];
 		},
 		() => context.isOpen() && context.modal(),
-		{ ignoreSelector: "[data-kb-top-layer], [data-live-announcer]" },
 	);
 
 	createPreventScroll({

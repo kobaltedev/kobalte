@@ -26,8 +26,8 @@ import {
 	type ParentProps,
 	untrack,
 } from "solid-js";
-
 import { useLocale } from "../i18n/index.tsx";
+import { createInsertionSignal } from "../primitives/create-insertion-signal/index.ts";
 import {
 	type PopperBoundary,
 	resolvePopperBoundary,
@@ -378,12 +378,21 @@ export function PopperRoot(props: PopperRootProps) {
 		}
 	}
 
+	const [insertedPositioner, waitForInsertion] = createInsertionSignal();
+
 	createTrackedEffect(() => {
+		// Runs again once a detached positioner is inserted.
+		insertedPositioner();
+
 		const referenceEl = anchorRef();
 		const floatingEl = positionerRef();
 
 		if (!referenceEl || !floatingEl) {
 			return;
+		}
+
+		if (!floatingEl.isConnected) {
+			return waitForInsertion(floatingEl);
 		}
 
 		// https://floating-ui.com/docs/autoUpdate
