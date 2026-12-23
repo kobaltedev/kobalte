@@ -7,7 +7,7 @@
  */
 
 import type { Orientation } from "@kobalte/utils";
-import { interactOutside } from "@solid-primitives/interaction";
+import { createInteractOutside } from "@solid-primitives/interaction";
 import { isServer, type ValidComponent } from "@solidjs/web";
 import {
 	type Accessor,
@@ -215,20 +215,24 @@ export function MenubarRoot<T extends ValidComponent = "div">(
 		},
 	);
 
-	const interactOutsideRef = interactOutside({
-		onInteractOutside: () => {
-			context.closeMenu();
-			setTimeout(() => context.closeMenu());
+	createInteractOutside(
+		{
+			disabled: () => value() == null,
+			onInteractOutside: () => {
+				context.closeMenu();
+				setTimeout(() => context.closeMenu());
+			},
+			shouldExcludeElement: (element) => {
+				return (
+					isInTopLayer(element) ||
+					untrack(() => [ref(), ...menuRefs().values()])
+						.flat()
+						.some((ref) => ref?.contains(element))
+				);
+			},
 		},
-		shouldExcludeElement: (element) => {
-			return (
-				isInTopLayer(element) ||
-				untrack(() => [ref(), ...menuRefs().values()])
-					.flat()
-					.some((ref) => ref?.contains(element))
-			);
-		},
-	});
+		ref,
+	);
 
 	const keydownHandler = (e: KeyboardEvent) => {
 		if (e.key === "Alt") {
@@ -253,9 +257,7 @@ export function MenubarRoot<T extends ValidComponent = "div">(
 		<MenubarContext value={context}>
 			<Polymorphic<MenubarRootRenderProps>
 				as="div"
-				ref={
-					[interactOutsideRef, setRef, untrack(() => mergedProps.ref)] as any
-				}
+				ref={[setRef, untrack(() => mergedProps.ref)] as any}
 				role="menubar"
 				data-orientation={mergedProps.orientation!}
 				aria-orientation={mergedProps.orientation!}

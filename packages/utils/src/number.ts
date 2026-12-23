@@ -52,10 +52,11 @@ export function snapValueToStep(
 ): number {
 	min = Number(min);
 	max = Number(max);
+	const stepPrecision = getPrecision(step);
 	// Steps count from min, so a valid value carries min's decimals as well as
 	// step's (min 0.125 and step 0.5 give 0.625).
 	const precision = Math.max(
-		getPrecision(step),
+		stepPrecision,
 		Number.isNaN(min) ? 0 : getPrecision(min),
 	);
 	const remainder = (value - (Number.isNaN(min) ? 0 : min)) % step;
@@ -70,15 +71,19 @@ export function snapValueToStep(
 		if (snappedValue < min) {
 			snappedValue = min;
 		} else if (!Number.isNaN(max) && snappedValue > max) {
-			snappedValue =
-				min + Math.floor(roundToStepPrecision((max - min) / step, step)) * step;
+			snappedValue = roundToPrecision(
+				min +
+					Math.floor(roundToPrecision((max - min) / step, stepPrecision)) *
+						step,
+				precision,
+			);
 		}
 	} else if (!Number.isNaN(max) && snappedValue > max) {
-		snappedValue = Math.floor(roundToStepPrecision(max / step, step)) * step;
+		snappedValue = roundToPrecision(
+			Math.floor(roundToPrecision(max / step, stepPrecision)) * step,
+			precision,
+		);
 	}
-
-	// correct floating point behavior by rounding to the precision of the step grid
-	snappedValue = roundToPrecision(snappedValue, precision);
 
 	return snappedValue;
 }

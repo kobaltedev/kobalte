@@ -12,12 +12,13 @@
  * but doesn't affect parents above `scrollView` (e.g. the window).
  */
 export function scrollIntoView(scrollView: HTMLElement, element: HTMLElement) {
-	const offsetX = relativeOffset(scrollView, element, "left");
-	const offsetY = relativeOffset(scrollView, element, "top");
+	const [offsetX, offsetY] = relativeOffset(scrollView, element);
 	const width = element.offsetWidth;
 	const height = element.offsetHeight;
-	let x = scrollView.scrollLeft;
-	let y = scrollView.scrollTop;
+	const initialX = scrollView.scrollLeft;
+	const initialY = scrollView.scrollTop;
+	let x = initialX;
+	let y = initialY;
 	const maxX = x + scrollView.offsetWidth;
 	const maxY = y + scrollView.offsetHeight;
 
@@ -32,23 +33,27 @@ export function scrollIntoView(scrollView: HTMLElement, element: HTMLElement) {
 		y += offsetY + height - maxY;
 	}
 
-	scrollView.scrollLeft = x;
-	scrollView.scrollTop = y;
+	if (x !== initialX) {
+		scrollView.scrollLeft = x;
+	}
+	if (y !== initialY) {
+		scrollView.scrollTop = y;
+	}
 }
 
 /**
- * Computes the offset left or top from child to ancestor by accumulating
- * offsetLeft or offsetTop through intervening offsetParents.
+ * Computes the offset left and top from child to ancestor by accumulating
+ * offsetLeft and offsetTop in a single traversal through intervening offsetParents.
  */
 function relativeOffset(
 	ancestor: HTMLElement,
 	child: HTMLElement,
-	axis: "left" | "top",
-) {
-	const prop = axis === "left" ? "offsetLeft" : "offsetTop";
-	let sum = 0;
+): [number, number] {
+	let sumX = 0;
+	let sumY = 0;
 	while (child.offsetParent) {
-		sum += child[prop];
+		sumX += child.offsetLeft;
+		sumY += child.offsetTop;
 		if (child.offsetParent === ancestor) {
 			// Stop once we have found the ancestor we are interested in.
 			break;
@@ -57,10 +62,11 @@ function relativeOffset(
 			// If the ancestor is not `position:relative`, then we stop at
 			// _its_ offset parent, and we subtract off _its_ offset, so that
 			// we end up with the proper offset from child to ancestor.
-			sum -= ancestor[prop];
+			sumX -= ancestor.offsetLeft;
+			sumY -= ancestor.offsetTop;
 			break;
 		}
 		child = child.offsetParent as HTMLElement;
 	}
-	return sum;
+	return [sumX, sumY];
 }

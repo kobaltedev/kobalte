@@ -16,6 +16,7 @@ import {
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
 import { useCalendarContext } from "./calendar-context.tsx";
+import { endOfMonth, isSameDay, startOfMonth } from "./date-math.ts";
 import { getVisibleRangeDescription } from "./utils.ts";
 
 export interface CalendarHeadingOptions {}
@@ -40,11 +41,20 @@ export function CalendarHeading<T extends ValidComponent = "h2">(
 	const rootContext = useCalendarContext();
 
 	const title = createMemo(() => {
+		const start = rootContext.startDate();
+		const end = rootContext.endDate();
+		if (
+			isSameDay(start, startOfMonth(start)) &&
+			isSameDay(end, endOfMonth(start))
+		) {
+			return rootContext.visibleRangeDescription();
+		}
+
 		return getVisibleRangeDescription(
 			rootContext.locale(),
 			rootContext.translations(),
-			rootContext.startDate(),
-			rootContext.endDate(),
+			start,
+			end,
 			false,
 		);
 	});

@@ -1,6 +1,7 @@
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, createMemo, omit } from "solid-js";
+import { formatColorChannelValue } from "../colors/format-channel-value.ts";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import * as Slider from "../slider/index.tsx";
 import { useColorSliderContext } from "./color-slider-context.tsx";
@@ -30,13 +31,15 @@ export function ColorSliderThumb<T extends ValidComponent = "span">(
 	const others = omit(props, "style");
 
 	const valueText = createMemo(() => {
-		const formattedValue = context
-			.value()
-			?.formatChannelValue(context.channel());
-		if (context.channel() === "hue") {
+		const value = context.value();
+		const channel = context.channel();
+		const formattedValue = value
+			? formatColorChannelValue(value, channel)
+			: undefined;
+		if (channel === "hue") {
 			return `${formattedValue}, ${context.getDisplayColor().getHueName(context.translations())}`;
 		}
-		if (context.channel() !== "alpha") {
+		if (channel !== "alpha") {
 			return `${formattedValue}, ${context.getDisplayColor().getColorName(context.translations())}`;
 		}
 

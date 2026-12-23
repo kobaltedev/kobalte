@@ -214,7 +214,7 @@ describe("ColorWheel (characterization)", () => {
 		expect(onChangeEnd).not.toHaveBeenCalled();
 	});
 
-	it("sets the hue from a track press and never reports onChangeEnd", () => {
+	it("sets the hue from a track press and reports onChangeEnd", () => {
 		const onChange = vi.fn();
 		const onChangeEnd = vi.fn();
 		const { getByTestId } = render(() => (
@@ -252,8 +252,8 @@ describe("ColorWheel (characterization)", () => {
 		});
 		flush();
 
-		// Known bug: `updateDragging` reads the pending `isDragging()` value.
-		expect(onChangeEnd).not.toHaveBeenCalled();
+		expect(onChangeEnd).toHaveBeenCalledTimes(1);
+		expect(onChangeEnd.mock.calls[0][0].getChannelValue("hue")).toBe(90);
 	});
 
 	it("submits the hidden input with its name", () => {

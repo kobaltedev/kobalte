@@ -6,7 +6,6 @@
  * https://github.com/adobe/react-spectrum/blob/a98da553e73ca70bb3215a106878fa98fac826f2/packages/%40react-aria/datepicker/src/useDateSegment.ts
  */
 
-import { NumberParser } from "@internationalized/number";
 import { callHandler } from "@kobalte/utils";
 import { isIOS, isMac } from "@solid-primitives/platform";
 import type { ComponentProps, JSX, ValidComponent } from "@solidjs/web";
@@ -24,7 +23,6 @@ import {
 } from "solid-js";
 
 import { useFormControlContext } from "../form-control/index.ts";
-import { createFilter, useLocale } from "../i18n/index.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import * as SpinButton from "../spin-button/index.tsx";
 import { useTimeFieldContext } from "./time-field-context.tsx";
@@ -102,8 +100,6 @@ export function TimeFieldSegment<T extends ValidComponent = "div">(
 		"children",
 	);
 
-	const { locale } = useLocale();
-
 	const resolvedChildren = children(() => mergedProps.children);
 
 	let enteredKeys = "";
@@ -164,14 +160,7 @@ export function TimeFieldSegment<T extends ValidComponent = "div">(
 			: "numeric";
 	});
 
-	// Safari dayPeriod option doesn't work...
-	const filter = createFilter({ sensitivity: "base" });
-
-	const numberParser = createMemo(() => {
-		return new NumberParser(locale(), {
-			maximumFractionDigits: 0,
-		});
-	});
+	const { filter, numberParser } = context;
 
 	const maxValue = () => (mergedProps.segment === "hour" ? 23 : 59);
 
@@ -287,7 +276,7 @@ export function TimeFieldSegment<T extends ValidComponent = "div">(
 
 				if (
 					Number(`${numberValue}0`) > maxValue() ||
-					newValue.length >= String(maxValue).length
+					newValue.length >= String(maxValue()).length
 				) {
 					enteredKeys = "";
 					if (shouldSetValue) {
