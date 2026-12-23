@@ -14,6 +14,7 @@ import type { ValidComponent } from "@solidjs/web";
 import {
 	createSignal,
 	createUniqueId,
+	flush,
 	merge,
 	omit,
 	type Ref,
@@ -154,9 +155,12 @@ export function RadioGroupRoot<T extends ValidComponent = "div">(
 
 	const { formControlContext } = createFormControl(formControlProps);
 
-	createFormResetListener(ref, () =>
-		setSelected(mergedProps.defaultValue ?? ""),
-	);
+	createFormResetListener(ref, () => {
+		setSelected(mergedProps.defaultValue ?? "");
+		// Update the inputs now: the native reset that follows this event puts back
+		// their `defaultChecked`, which is in sync with the state.
+		flush();
+	});
 
 	const ariaLabelledBy = () => {
 		return formControlContext.getAriaLabelledBy(

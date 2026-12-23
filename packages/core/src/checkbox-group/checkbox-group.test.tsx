@@ -177,6 +177,35 @@ describe("CheckboxGroup", () => {
 		expect(new FormData(form).getAll("fruits")).toEqual(["apple"]);
 	});
 
+	it.each([
+		["a reset button is clicked", true],
+		["its form is reset from a script", false],
+	])("submits its default value when %s", (_, isClick) => {
+		let form!: HTMLFormElement;
+		const { getByTestId } = render(() => (
+			<form ref={form}>
+				<CheckboxGroup.Root name="fruits" defaultValue={["apple"]}>
+					<For each={FRUITS}>{(fruit) => <Item value={fruit} />}</For>
+				</CheckboxGroup.Root>
+			</form>
+		));
+
+		// On a real click the browser runs microtasks, so also Solid's updates,
+		// between the reset event and the reset of the inputs.
+		if (isClick) form.addEventListener("reset", () => flush());
+
+		form.reset();
+		expect(new FormData(form).getAll("fruits")).toEqual(["apple"]);
+
+		fireEvent.click(getByTestId("apple"));
+		fireEvent.click(getByTestId("banana"));
+		flush();
+		expect(new FormData(form).getAll("fruits")).toEqual(["banana"]);
+
+		form.reset();
+		expect(new FormData(form).getAll("fruits")).toEqual(["apple"]);
+	});
+
 	it("does not warn when a checkbox value comes from a reactive expression", () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		const [val] = createSignal("apple");
