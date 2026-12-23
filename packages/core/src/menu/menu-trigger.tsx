@@ -22,6 +22,7 @@ import * as Button from "../button/index.tsx";
 import { useLocale } from "../i18n/i18n-provider.tsx";
 import type { Direction } from "../i18n/utils.ts";
 import { useOptionalMenubarContext } from "../menubar/menubar-context.tsx";
+import { useOptionalNavigationMenuContext } from "../navigation-menu/navigation-menu-context.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { createTagName } from "../primitives/create-tag-name/index.ts";
 import { type MenuDataSet, useMenuContext } from "./menu-context.tsx";
@@ -80,6 +81,7 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 	const rootContext = useMenuRootContext();
 	const context = useMenuContext();
 	const optionalMenubarContext = useOptionalMenubarContext();
+	const optionalNavigationMenuContext = useOptionalNavigationMenuContext();
 
 	const { direction } = useLocale();
 
@@ -131,6 +133,17 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 		},
 	);
 
+	// Hovering the trigger opens its Menubar menu while another one is active.
+	// The click that follows must keep it open instead of closing it.
+	let openedByHover = false;
+
+	createEffect(
+		() => context.isOpen(),
+		(isOpen) => {
+			if (!isOpen) openedByHover = false;
+		},
+	);
+
 	const handleClick = () => {
 		if (optionalMenubarContext !== undefined) {
 			// When opened by click, automatically focus Menubar menus
@@ -139,6 +152,8 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 					optionalMenubarContext.setAutoFocusMenu(true);
 				}
 				context.open(false);
+			} else if (openedByHover) {
+				openedByHover = false;
 			} else {
 				if (optionalMenubarContext.value() === key())
 					optionalMenubarContext.closeMenu();
@@ -226,6 +241,17 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 			optionalMenubarContext !== undefined &&
 			optionalMenubarContext.value() !== undefined
 		) {
+			// A link navigates on click and a NavigationMenu opens on hover, so a
+			// click on their trigger still closes the menu.
+			if (
+				optionalNavigationMenuContext === undefined &&
+				!isNativeLink() &&
+				optionalMenubarContext.autoFocusMenu() &&
+				optionalMenubarContext.value() !== key()
+			) {
+				openedByHover = true;
+			}
+
 			optionalMenubarContext.setValue(key);
 		}
 	};

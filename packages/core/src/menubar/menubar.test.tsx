@@ -123,6 +123,31 @@ async function pointerClick(element: Element) {
 	await flush();
 }
 
+/**
+ * Simulates moving the mouse over a trigger and clicking it: the browser fires
+ * "mouseover" before "pointerdown", and focuses the trigger after it.
+ */
+async function hoverAndClick(element: HTMLElement) {
+	fireEvent.mouseOver(element);
+	await flush();
+
+	fireEvent(
+		element,
+		createPointerEvent("pointerdown", { pointerId: 1, pointerType: "mouse" }),
+	);
+	await Promise.resolve();
+
+	element.focus();
+	await Promise.resolve();
+
+	fireEvent(
+		element,
+		createPointerEvent("pointerup", { pointerId: 1, pointerType: "mouse" }),
+	);
+	fireEvent.click(element);
+	await flush();
+}
+
 describe("Menubar", () => {
 	installPointerEvent();
 
@@ -329,6 +354,56 @@ describe("Menubar", () => {
 
 		expect(within(document.body).queryByText("Item 1")).not.toBeInTheDocument();
 		expect(within(document.body).getByText("Item A")).toBeVisible();
+	});
+
+	it("keeps a menu opened by hover open on the first click", async () => {
+		const { getByText } = render(commonUI);
+
+		await hoverAndClick(getByText("Test 1"));
+		expect(getByText("Test 1")).toHaveAttribute("aria-expanded", "true");
+
+		await hoverAndClick(getByText("Test 2"));
+		expect(getByText("Test 1")).toHaveAttribute("aria-expanded", "false");
+		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "true");
+
+		await hoverAndClick(getByText("Test 2"));
+		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "false");
+	});
+
+	it("opens another menu on the first click after an item is selected", async () => {
+		const { getByText } = render(commonUI);
+
+		await hoverAndClick(getByText("Test 1"));
+		await pointerClick(within(document.body).getByText("Item 1"));
+		expect(getByText("Test 1")).toHaveAttribute("aria-expanded", "false");
+
+		await hoverAndClick(getByText("Test 2"));
+		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "true");
+	});
+
+	it("closes a menu opened by click or keyboard on the next click", async () => {
+		const { getByText } = render(commonUI);
+
+		await hoverAndClick(getByText("Test 1"));
+		await hoverAndClick(getByText("Test 1"));
+		expect(getByText("Test 1")).toHaveAttribute("aria-expanded", "false");
+
+		// Opened by hover, closed with Escape, then opened again by keyboard.
+		await hoverAndClick(getByText("Test 1"));
+		fireEvent.mouseOver(getByText("Test 2"));
+		await flush();
+		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "true");
+
+		fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+		await flush();
+		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "false");
+
+		fireEvent.keyDown(getByText("Test 2"), { key: "Enter" });
+		await flush();
+		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "true");
+
+		await hoverAndClick(getByText("Test 2"));
+		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "false");
 	});
 
 	it("does not close when interacting inside a top-layer element", async () => {
