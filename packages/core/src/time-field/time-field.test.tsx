@@ -175,6 +175,64 @@ describe("TimeField", () => {
 		expect(dayPeriod).toHaveTextContent("AM");
 	});
 
+	it.each([
+		["AM", 9, "1030", { hour: 10, minute: 30 }],
+		["AM", 9, "1230", { hour: 0, minute: 30 }],
+		["AM", 9, "230", { hour: 2, minute: 30 }],
+		["PM", 15, "1030", { hour: 22, minute: 30 }],
+		["PM", 15, "1130", { hour: 23, minute: 30 }],
+		["PM", 15, "1230", { hour: 12, minute: 30 }],
+		["PM", 15, "0130", { hour: 13, minute: 30 }],
+	])(
+		"types a 12-hour time in the %s with the hour %i: %s",
+		(_, hour, text, expected) => {
+			const onChangeSpy = vi.fn();
+
+			const { getAllByRole } = render(() => (
+				<TimeFieldExample
+					hourCycle={12}
+					defaultValue={{ hour, minute: 0 }}
+					onChange={onChangeSpy}
+				/>
+			));
+
+			getAllByRole("spinbutton")[0]!.focus();
+			typeText(text);
+
+			expect(onChangeSpy).toHaveBeenLastCalledWith(expected);
+		},
+	);
+
+	it.each([
+		["Home", 9, 0],
+		["End", 9, 11],
+		["Home", 15, 12],
+		["End", 15, 23],
+		// 10 PM is shown as "10", so "1" is left.
+		["Backspace", 22, 13],
+		["Backspace", 15, undefined],
+	])(
+		"stays in the day period on %s in a 12-hour field with the hour %i",
+		(key, hour, expected) => {
+			const onChangeSpy = vi.fn();
+
+			const { getAllByRole } = render(() => (
+				<TimeFieldExample
+					hourCycle={12}
+					defaultValue={{ hour, minute: 0 }}
+					onChange={onChangeSpy}
+				/>
+			));
+
+			pressKey(getAllByRole("spinbutton")[0]!, key);
+
+			expect(onChangeSpy).toHaveBeenLastCalledWith({
+				hour: expected,
+				minute: 0,
+			});
+		},
+	);
+
 	it("is invalid when the value is outside min/max", () => {
 		const { getByRole } = render(() => (
 			<TimeFieldExample
@@ -214,6 +272,35 @@ describe("TimeField", () => {
 
 		expect(input.value).toBe("9:05");
 	});
+
+	it.each([
+		["3", 15],
+		["Home", 12],
+		["End", 23],
+	])(
+		"uses the day period of the placeholder on %s in an empty 12-hour field",
+		(key, expected) => {
+			const onChangeSpy = vi.fn();
+
+			const { getAllByRole } = render(() => (
+				<TimeFieldExample
+					hourCycle={12}
+					placeholder={{ hour: 15, minute: 0 }}
+					onChange={onChangeSpy}
+				/>
+			));
+
+			const hour = getAllByRole("spinbutton")[0]!;
+			hour.focus();
+			if (key.length === 1) typeText(key);
+			else {
+				fireEvent.keyDown(hour, { key });
+				flush();
+			}
+
+			expect(onChangeSpy).toHaveBeenLastCalledWith({ hour: expected });
+		},
+	);
 
 	it("serializes midnight and noon with a 12-hour cycle", () => {
 		const [value, setValue] = createSignal<Time | undefined>({
