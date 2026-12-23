@@ -22,6 +22,63 @@ describe("Switch", () => {
 		onChangeSpy.mockClear();
 	});
 
+	it.each([
+		["defaultChecked", { defaultChecked: true }],
+		["checked", { checked: true }],
+	])("stays on when its form is reset with %s", (_, props) => {
+		let form!: HTMLFormElement;
+		const { getByRole } = render(() => (
+			<form ref={form}>
+				<Switch.Root name="wifi" {...props}>
+					<Switch.Input />
+				</Switch.Root>
+			</form>
+		));
+		expect(getByRole("switch")).toBeChecked();
+
+		form.reset();
+		expect(getByRole("switch")).toBeChecked();
+		expect(new FormData(form).get("wifi")).toBe("on");
+	});
+
+	it("goes back to its default when a reset button is clicked", () => {
+		let form!: HTMLFormElement;
+		const { getByRole } = render(() => (
+			<form ref={form}>
+				<Switch.Root name="wifi" defaultChecked>
+					<Switch.Input />
+				</Switch.Root>
+			</form>
+		));
+		fireEvent.click(getByRole("switch"));
+		flush();
+		expect(getByRole("switch")).not.toBeChecked();
+
+		// On a real click the browser runs microtasks, so also Solid's updates,
+		// between the reset event and the reset of the inputs.
+		form.addEventListener("reset", () => flush());
+		form.reset();
+		expect(getByRole("switch")).toBeChecked();
+		expect(new FormData(form).get("wifi")).toBe("on");
+	});
+
+	it("submits its default right after a reset from a script", () => {
+		let form!: HTMLFormElement;
+		const { getByRole } = render(() => (
+			<form ref={form}>
+				<Switch.Root name="wifi">
+					<Switch.Input />
+				</Switch.Root>
+			</form>
+		));
+		fireEvent.click(getByRole("switch"));
+		flush();
+		expect(new FormData(form).has("wifi")).toBe(true);
+
+		form.reset();
+		expect(new FormData(form).has("wifi")).toBe(false);
+	});
+
 	it("should generate default ids", () => {
 		const { getByTestId } = render(() => (
 			<Switch.Root data-testid="switch">

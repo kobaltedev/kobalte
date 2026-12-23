@@ -570,6 +570,48 @@ describe("Checkbox", () => {
 		expect(new FormData(form).getAll("terms")).toEqual(["yes"]);
 	});
 
+	it("goes back to its default when a reset button is clicked", () => {
+		let form!: HTMLFormElement;
+		const { getByRole } = render(() => (
+			<form ref={form}>
+				<Checkbox.Root name="terms" value="yes" defaultChecked>
+					<Checkbox.Input />
+				</Checkbox.Root>
+			</form>
+		));
+
+		// On a real click the browser runs microtasks, so also Solid's updates,
+		// between the reset event and the reset of the inputs.
+		form.addEventListener("reset", () => flush());
+		form.reset();
+		expect(getByRole("checkbox")).toBeChecked();
+
+		fireEvent.click(getByRole("checkbox"));
+		flush();
+		expect(getByRole("checkbox")).not.toBeChecked();
+
+		form.reset();
+		expect(getByRole("checkbox")).toBeChecked();
+		expect(new FormData(form).get("terms")).toBe("yes");
+	});
+
+	it("submits its default right after a reset from a script", () => {
+		let form!: HTMLFormElement;
+		const { getByRole } = render(() => (
+			<form ref={form}>
+				<Checkbox.Root name="terms">
+					<Checkbox.Input />
+				</Checkbox.Root>
+			</form>
+		));
+		fireEvent.click(getByRole("checkbox"));
+		flush();
+		expect(new FormData(form).has("terms")).toBe(true);
+
+		form.reset();
+		expect(new FormData(form).has("terms")).toBe(false);
+	});
+
 	it("restores the default after a form reset", async () => {
 		let form!: HTMLFormElement;
 		const { getByTestId } = render(() => (

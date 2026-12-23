@@ -177,6 +177,17 @@ export function CheckboxInput<T extends ValidComponent = "input">(
 		},
 	);
 
+	// Keep the `checked` content attribute (`defaultChecked`) in sync with the
+	// toggle state, because a native form reset puts it back into the input.
+	createEffect(
+		() => [ref(), context.checked()] as const,
+		([el, checked]) => {
+			if (el) {
+				el.defaultChecked = checked;
+			}
+		},
+	);
+
 	return (
 		<Polymorphic<CheckboxInputRenderProps>
 			as="input"
