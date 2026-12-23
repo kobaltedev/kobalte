@@ -235,9 +235,11 @@ describe("Drawer", () => {
 				clientY: 100,
 				pointerType: "touch",
 			});
-			expect(
-				addSpy.mock.calls.filter(([type]) => type === "touchmove"),
-			).toHaveLength(1);
+			const touchMoveAdds = addSpy.mock.calls.filter(
+				([type]) => type === "touchmove",
+			);
+			expect(touchMoveAdds).toHaveLength(1);
+			const touchMoveListener = touchMoveAdds[0]![1];
 			fireEvent.touchStart(content, {
 				touches: [{ clientX: 100, clientY: 100 }],
 			});
@@ -258,6 +260,12 @@ describe("Drawer", () => {
 			);
 			flush();
 			expect(content.style.transitionDuration).toBe("0ms");
+			expect(
+				removeSpy.mock.calls.filter(
+					([type, listener]) =>
+						type === "touchmove" && listener === touchMoveListener,
+				),
+			).toHaveLength(0);
 
 			fireEvent.touchMove(content, {
 				touches: [{ clientX: 100, clientY: 180 }],
@@ -265,12 +273,17 @@ describe("Drawer", () => {
 			flush();
 			expect(content.style.transitionDuration).toBe("0ms");
 
-			// Ending touch finishes the drag and removes listeners.
+			// Ending touch finishes the drag and removes listeners. Other code (e.g.
+			// createPreventScroll when the drawer closes) may also remove its own
+			// touchmove listener, so match the drawer's handler specifically.
 			fireEvent.touchEnd(content, { touches: [] });
 			flush();
 			expect(content.style.transitionDuration).toBe("");
 			expect(
-				removeSpy.mock.calls.filter(([type]) => type === "touchmove"),
+				removeSpy.mock.calls.filter(
+					([type, listener]) =>
+						type === "touchmove" && listener === touchMoveListener,
+				),
 			).toHaveLength(1);
 		} finally {
 			addSpy.mockRestore();
