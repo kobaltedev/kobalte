@@ -1178,6 +1178,245 @@ describe("Listbox selectionBehavior reactivity", () => {
 	});
 });
 
+describe("Listbox typeahead", () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+		vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+			cb(0);
+			return 0;
+		});
+	});
+
+	afterEach(() => {
+		// @ts-expect-error
+		window.requestAnimationFrame.mockRestore();
+		vi.clearAllTimers();
+		vi.useRealTimers();
+	});
+
+	it("stays on the first matching option across multi-letter searches and handles Space mid-search (#862)", async () => {
+		const options = [
+			{ key: "today", label: "Today", textValue: "Today", disabled: false },
+			{
+				key: "week",
+				label: "This week",
+				textValue: "This week",
+				disabled: false,
+			},
+			{
+				key: "month",
+				label: "This month",
+				textValue: "This month",
+				disabled: false,
+			},
+		];
+
+		const onChange = vi.fn();
+
+		const { getByRole, getAllByRole } = render(() => (
+			<Listbox.Root
+				options={options}
+				optionValue="key"
+				optionTextValue="textValue"
+				optionDisabled="disabled"
+				selectionMode="single"
+				onChange={onChange}
+				renderItem={(item) => (
+					<Listbox.Item item={item}>{item.rawValue.label}</Listbox.Item>
+				)}
+			/>
+		));
+
+		const listbox = getByRole("listbox");
+		const items = getAllByRole("option");
+
+		fireEvent.focusIn(listbox);
+		await Promise.resolve();
+		expect(document.activeElement).toBe(items[0]);
+
+		for (const key of ["t", "h", "i", "s"]) {
+			fireEvent.keyDown(document.activeElement!, { key });
+			await Promise.resolve();
+		}
+
+		expect(document.activeElement).toBe(items[1]);
+		expect(onChange).not.toHaveBeenCalled();
+
+		// Space mid-search extends the search and must not select the focused option.
+		fireEvent.keyDown(document.activeElement!, { key: " " });
+		await Promise.resolve();
+		expect(onChange).not.toHaveBeenCalled();
+
+		fireEvent.keyDown(document.activeElement!, { key: "m" });
+		await Promise.resolve();
+		expect(document.activeElement).toBe(items[2]);
+		expect(onChange).not.toHaveBeenCalled();
+
+		// After the timeout expires, Space selects the focused option normally.
+		vi.advanceTimersByTime(500);
+		fireEvent.keyDown(document.activeElement!, { key: " " });
+		await Promise.resolve();
+		expect(onChange).toHaveBeenCalledTimes(1);
+		expect(items[2]).toHaveAttribute("aria-selected", "true");
+	});
+
+	it("does not double-append Space when dispatched directly on the listbox element", async () => {
+		const options = [
+			{ key: "today", label: "Today", textValue: "Today", disabled: false },
+			{
+				key: "week",
+				label: "This week",
+				textValue: "This week",
+				disabled: false,
+			},
+			{
+				key: "month",
+				label: "This month",
+				textValue: "This month",
+				disabled: false,
+			},
+		];
+
+		const { getByRole, getAllByRole } = render(() => (
+			<Listbox.Root
+				options={options}
+				optionValue="key"
+				optionTextValue="textValue"
+				optionDisabled="disabled"
+				selectionMode="single"
+				renderItem={(item) => (
+					<Listbox.Item item={item}>{item.rawValue.label}</Listbox.Item>
+				)}
+			/>
+		));
+
+		const listbox = getByRole("listbox");
+		const items = getAllByRole("option");
+
+		fireEvent.focusIn(listbox);
+		await Promise.resolve();
+
+		for (const key of ["t", "h", "i", "s", " ", "m"]) {
+			fireEvent.keyDown(listbox, { key });
+			await Promise.resolve();
+		}
+
+		expect(document.activeElement).toBe(items[2]);
+	});
+
+	it("does not poison the next letter when Space is pressed with no active search", async () => {
+		const options = [
+			{ key: "apple", label: "Apple", textValue: "Apple", disabled: false },
+			{ key: "banana", label: "Banana", textValue: "Banana", disabled: false },
+		];
+
+		const { getByRole, getAllByRole } = render(() => (
+			<Listbox.Root
+				options={options}
+				optionValue="key"
+				optionTextValue="textValue"
+				optionDisabled="disabled"
+				selectionMode="single"
+				renderItem={(item) => (
+					<Listbox.Item item={item}>{item.rawValue.label}</Listbox.Item>
+				)}
+			/>
+		));
+
+		const listbox = getByRole("listbox");
+		const items = getAllByRole("option");
+
+		fireEvent.focusIn(listbox);
+		await Promise.resolve();
+		expect(document.activeElement).toBe(items[0]);
+
+		// Press Space with no active search (selects Apple), then immediately type "b".
+		fireEvent.keyDown(document.activeElement!, { key: " " });
+		await Promise.resolve();
+		expect(items[0]).toHaveAttribute("aria-selected", "true");
+
+		fireEvent.keyDown(document.activeElement!, { key: "b" });
+		await Promise.resolve();
+		expect(document.activeElement).toBe(items[1]);
+	});
+
+	it("cycles through matches when repeating the same letter, even past a doubled-letter option", async () => {
+		const options = [
+			{ key: "apple", label: "Apple", textValue: "Apple", disabled: false },
+			{ key: "bbq", label: "Bbq", textValue: "Bbq", disabled: false },
+			{ key: "berry", label: "Berry", textValue: "Berry", disabled: false },
+		];
+
+		const { getByRole, getAllByRole } = render(() => (
+			<Listbox.Root
+				options={options}
+				optionValue="key"
+				optionTextValue="textValue"
+				optionDisabled="disabled"
+				selectionMode="single"
+				renderItem={(item) => (
+					<Listbox.Item item={item}>{item.rawValue.label}</Listbox.Item>
+				)}
+			/>
+		));
+
+		const listbox = getByRole("listbox");
+		const items = getAllByRole("option");
+
+		fireEvent.focusIn(listbox);
+		await Promise.resolve();
+		expect(document.activeElement).toBe(items[0]);
+
+		fireEvent.keyDown(document.activeElement!, { key: "b" });
+		await Promise.resolve();
+		expect(document.activeElement).toBe(items[1]);
+
+		fireEvent.keyDown(document.activeElement!, { key: "b" });
+		await Promise.resolve();
+		expect(document.activeElement).toBe(items[2]);
+
+		fireEvent.keyDown(document.activeElement!, { key: "b" });
+		await Promise.resolve();
+		expect(document.activeElement).toBe(items[1]);
+	});
+
+	it("lets a consumer onKeyDown preventDefault stop typeahead", async () => {
+		const options = [
+			{ key: "apple", label: "Apple", textValue: "Apple", disabled: false },
+			{ key: "banana", label: "Banana", textValue: "Banana", disabled: false },
+		];
+
+		const { getByRole, getAllByRole } = render(() => (
+			<Listbox.Root
+				options={options}
+				optionValue="key"
+				optionTextValue="textValue"
+				optionDisabled="disabled"
+				selectionMode="single"
+				onKeyDown={(e) => {
+					if (e.key === "b") {
+						e.preventDefault();
+					}
+				}}
+				renderItem={(item) => (
+					<Listbox.Item item={item}>{item.rawValue.label}</Listbox.Item>
+				)}
+			/>
+		));
+
+		const listbox = getByRole("listbox");
+		const items = getAllByRole("option");
+
+		fireEvent.focusIn(listbox);
+		await Promise.resolve();
+		expect(document.activeElement).toBe(items[0]);
+
+		fireEvent.keyDown(document.activeElement!, { key: "b" });
+		await Promise.resolve();
+		expect(document.activeElement).toBe(items[0]);
+	});
+});
+
 describe("Listbox focus move reruns", () => {
 	/** Counts the nodes that rerun when focus moves from the first to the second option. */
 	function countFocusMoveReruns(size: number, shouldUseVirtualFocus: boolean) {

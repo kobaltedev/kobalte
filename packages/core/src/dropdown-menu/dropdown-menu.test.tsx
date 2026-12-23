@@ -669,6 +669,40 @@ describe("DropdownMenu", () => {
 			warn.mockRestore();
 		}
 	});
+
+	it("treats Space as part of an active typeahead search without selecting the focused item", async () => {
+		const onSelect = vi.fn();
+
+		render(() => (
+			<DropdownMenu.Root open>
+				<DropdownMenu.Trigger>Range</DropdownMenu.Trigger>
+				<DropdownMenu.Portal>
+					<DropdownMenu.Content>
+						<DropdownMenu.Item onSelect={onSelect}>Today</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={onSelect}>This week</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={onSelect}>
+							This month
+						</DropdownMenu.Item>
+					</DropdownMenu.Content>
+				</DropdownMenu.Portal>
+			</DropdownMenu.Root>
+		));
+
+		await flush();
+
+		const menu = screen.getByRole("menu");
+		const items = screen.getAllByRole("menuitem");
+		items[0]!.focus();
+
+		for (const key of ["t", "h", "i", "s", " ", "m"]) {
+			fireEvent.keyDown(document.activeElement ?? menu, { key });
+			await Promise.resolve();
+		}
+
+		expect(onSelect).not.toHaveBeenCalled();
+		expect(items[2]).toHaveAttribute("data-highlighted");
+		expect(document.activeElement).toBe(items[2]);
+	});
 });
 
 describe("DropdownMenu exit animation", () => {
