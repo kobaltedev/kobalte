@@ -1,5 +1,53 @@
 # @kobalte/core
 
+## 2.1.2
+
+### Patch Changes
+
+- ## v2.1.2 (December 23, 2026)
+
+  **Bug fixes**
+
+  - Slider: keep a fractional minValue's decimals when snapping to a step ([#882](https://github.com/kobaltedev/kobalte/pull/882))
+  - Tabs, Collapsible, Accordion: render ARIA links in SSR output ([#883](https://github.com/kobaltedev/kobalte/pull/883))
+  - Menu: keep portalled child overlays out of the modal menu's inert sweep ([#884](https://github.com/kobaltedev/kobalte/pull/884))
+  - Menu, Listbox: memoize item highlight so focus moves update only two items ([#885](https://github.com/kobaltedev/kobalte/pull/885))
+  - Read reactive inputs in effect compute, not apply (NumberField, Resizable, ColorMode) ([#887](https://github.com/kobaltedev/kobalte/pull/887))
+  - Slider, ColorWheel, Select: hide nested form inputs from assistive technology ([#888](https://github.com/kobaltedev/kobalte/pull/888))
+  - FileField: make Dropzone a plain drop region and respect allowDragAndDrop ([#889](https://github.com/kobaltedev/kobalte/pull/889))
+  - Tabs: derive the focused and auto-selected tab instead of relaying them ([#890](https://github.com/kobaltedev/kobalte/pull/890))
+  - Menu, Menubar, NavigationMenu, Select: derive relayed state instead of copying it in effects ([#891](https://github.com/kobaltedev/kobalte/pull/891))
+  - DateField, TimeField, Calendar: derive relayed state instead of copying it in effects ([#892](https://github.com/kobaltedev/kobalte/pull/892))
+  - Calendar: clamp the day once when a duration has years and months ([#895](https://github.com/kobaltedev/kobalte/pull/895))
+  - Select: keep non-modal close from stealing focus on unmount ([#898](https://github.com/kobaltedev/kobalte/pull/898))
+  - Toast: render Toast.List and Toast.Root as div by default ([#899](https://github.com/kobaltedev/kobalte/pull/899))
+  - Tabs: follow the dir attribute for arrow keys and the indicator ([#900](https://github.com/kobaltedev/kobalte/pull/900))
+  - FileField: count files already in the field toward maxFiles ([#901](https://github.com/kobaltedev/kobalte/pull/901))
+  - Tooltip: cancel the open delay when the trigger is clicked ([#904](https://github.com/kobaltedev/kobalte/pull/904))
+  - Select: do not call onChange when the options change but the selection stays ([#905](https://github.com/kobaltedev/kobalte/pull/905))
+  - NumberField: announce an empty field as empty ([#906](https://github.com/kobaltedev/kobalte/pull/906))
+  - Slider: call onChangeEnd on blur after Home or End ([#908](https://github.com/kobaltedev/kobalte/pull/908))
+  - Slider: sync Slider.Input value after form reset ([#910](https://github.com/kobaltedev/kobalte/pull/910))
+  - NumberField: keep displayed and submitted values in sync on form reset ([#916](https://github.com/kobaltedev/kobalte/pull/916))
+  - TextField: warn when value is passed to the native input ([#919](https://github.com/kobaltedev/kobalte/pull/919))
+  - Progress: avoid NaN percent when minValue equals maxValue ([#920](https://github.com/kobaltedev/kobalte/pull/920))
+  - FileField: remove deleted files from hidden input ([#921](https://github.com/kobaltedev/kobalte/pull/921))
+  - Cache formatters and fix hot-path listeners and layout thrashing ([#932](https://github.com/kobaltedev/kobalte/pull/932))
+  - Solid 2.0 hydration and SSR safety rules ([#934](https://github.com/kobaltedev/kobalte/pull/934))
+  - FileField: reject empty files below minFileSize ([#936](https://github.com/kobaltedev/kobalte/pull/936))
+  - FileField: move ItemSize to the next unit when rounding reaches 1024 ([#938](https://github.com/kobaltedev/kobalte/pull/938))
+  - Dialog: respect preventDefault in modal onCloseAutoFocus ([#940](https://github.com/kobaltedev/kobalte/pull/940))
+  - Dialog: disable overlay pointer events while closing ([#942](https://github.com/kobaltedev/kobalte/pull/942))
+  - Selection: escape item keys in data-key selectors ([#946](https://github.com/kobaltedev/kobalte/pull/946))
+  - Combobox: don't select all options on ctrl+a in the input ([#947](https://github.com/kobaltedev/kobalte/pull/947))
+  - Popper: make fitViewport limit the content width ([#948](https://github.com/kobaltedev/kobalte/pull/948))
+  - Listbox: rerun only the options whose highlight changes on a focus move ([#950](https://github.com/kobaltedev/kobalte/pull/950))
+  - Rating: let Tab reach a rating without a value ([#954](https://github.com/kobaltedev/kobalte/pull/954))
+  - Rating: keep the value valid when the form is reset ([#956](https://github.com/kobaltedev/kobalte/pull/956))
+
+- Updated dependencies
+  - @kobalte/utils@2.0.1
+
 ## 2.1.1
 
 ### Patch Changes
