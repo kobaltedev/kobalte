@@ -69,6 +69,28 @@ describe("RadioGroup", () => {
 		expect(new FormData(form).get("pet")).toBe("cats");
 	});
 
+	it("submits its default right after a reset from a script", () => {
+		let form!: HTMLFormElement;
+		const { getAllByRole } = render(() => (
+			<form ref={form}>
+				<RadioGroup.Root name="pet" defaultValue="cats">
+					<RadioGroup.Item value="dogs">
+						<RadioGroup.ItemInput />
+					</RadioGroup.Item>
+					<RadioGroup.Item value="cats">
+						<RadioGroup.ItemInput />
+					</RadioGroup.Item>
+				</RadioGroup.Root>
+			</form>
+		));
+		fireEvent.click(getAllByRole("radio")[0]);
+		flush();
+		expect(new FormData(form).get("pet")).toBe("dogs");
+
+		form.reset();
+		expect(new FormData(form).get("pet")).toBe("cats");
+	});
+
 	it("handles defaults", async () => {
 		const onChangeSpy = vi.fn();
 

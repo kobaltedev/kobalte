@@ -595,6 +595,23 @@ describe("Checkbox", () => {
 		expect(new FormData(form).get("terms")).toBe("yes");
 	});
 
+	it("submits its default right after a reset from a script", () => {
+		let form!: HTMLFormElement;
+		const { getByRole } = render(() => (
+			<form ref={form}>
+				<Checkbox.Root name="terms">
+					<Checkbox.Input />
+				</Checkbox.Root>
+			</form>
+		));
+		fireEvent.click(getByRole("checkbox"));
+		flush();
+		expect(new FormData(form).has("terms")).toBe(true);
+
+		form.reset();
+		expect(new FormData(form).has("terms")).toBe(false);
+	});
+
 	it("restores the default after a form reset", async () => {
 		let form!: HTMLFormElement;
 		const { getByTestId } = render(() => (

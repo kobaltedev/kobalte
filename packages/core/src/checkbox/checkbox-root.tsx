@@ -16,6 +16,7 @@ import {
 	createMemo,
 	createSignal,
 	createUniqueId,
+	flush,
 	merge,
 	omit,
 	type Ref,
@@ -256,6 +257,9 @@ export function CheckboxRoot<T extends ValidComponent = "div">(
 	createFormResetListener(ref, () => {
 		if (!group) {
 			state.setIsSelected(mergedProps.defaultChecked ?? false);
+			// Update the inputs now: the native reset that follows this event puts back
+			// their `defaultChecked`, which is in sync with the state.
+			flush();
 		}
 	});
 

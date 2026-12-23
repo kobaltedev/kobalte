@@ -62,6 +62,23 @@ describe("Switch", () => {
 		expect(new FormData(form).get("wifi")).toBe("on");
 	});
 
+	it("submits its default right after a reset from a script", () => {
+		let form!: HTMLFormElement;
+		const { getByRole } = render(() => (
+			<form ref={form}>
+				<Switch.Root name="wifi">
+					<Switch.Input />
+				</Switch.Root>
+			</form>
+		));
+		fireEvent.click(getByRole("switch"));
+		flush();
+		expect(new FormData(form).has("wifi")).toBe(true);
+
+		form.reset();
+		expect(new FormData(form).has("wifi")).toBe(false);
+	});
+
 	it("should generate default ids", () => {
 		const { getByTestId } = render(() => (
 			<Switch.Root data-testid="switch">
