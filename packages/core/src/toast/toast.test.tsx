@@ -821,6 +821,90 @@ describe("Toast", () => {
 			},
 		);
 
+		it("resumes timers when the hovered toast is dismissed", async () => {
+			const duration = 1000;
+
+			const { getByRole, getByTestId } = render(() => (
+				<>
+					<button
+						type="button"
+						data-testid="trigger"
+						onClick={() => showToast()}
+					>
+						Show
+					</button>
+					<Toast.Region duration={duration} pauseOnInteraction>
+						<Toast.List data-testid="list" />
+					</Toast.Region>
+				</>
+			));
+
+			fireEvent.click(getByTestId("trigger"));
+			await Promise.resolve();
+
+			fireEvent(
+				getByTestId("list"),
+				createPointerEvent("pointermove", {
+					pointerId: 1,
+					pointerType: "mouse",
+				}),
+			);
+			await Promise.resolve();
+
+			// The toast is removed from under the pointer, so no pointerleave fires.
+			fireEvent.click(getByTestId("manual-dismiss"));
+			await Promise.resolve();
+
+			fireEvent.click(getByTestId("trigger"));
+			await Promise.resolve();
+
+			const toast = getByRole("status");
+
+			vi.advanceTimersByTime(duration);
+			flush();
+
+			expect(toast).toHaveAttribute("data-closed");
+		});
+
+		it("resumes timers when the focused toast is dismissed", async () => {
+			const duration = 1000;
+
+			const { getByRole, getByTestId } = render(() => (
+				<>
+					<button
+						type="button"
+						data-testid="trigger"
+						onClick={() => showToast()}
+					>
+						Show
+					</button>
+					<Toast.Region duration={duration} pauseOnInteraction>
+						<Toast.List />
+					</Toast.Region>
+				</>
+			));
+
+			fireEvent.click(getByTestId("trigger"));
+			await Promise.resolve();
+
+			getByTestId("manual-dismiss").focus();
+			await Promise.resolve();
+
+			// The focused toast is removed, so no focusout reaches the list.
+			fireEvent.click(getByTestId("manual-dismiss"));
+			await Promise.resolve();
+
+			fireEvent.click(getByTestId("trigger"));
+			await Promise.resolve();
+
+			const toast = getByRole("status");
+
+			vi.advanceTimersByTime(duration);
+			flush();
+
+			expect(toast).toHaveAttribute("data-closed");
+		});
+
 		it("focuses the list when pressing the hotkey", async () => {
 			render(() => (
 				<Portal>

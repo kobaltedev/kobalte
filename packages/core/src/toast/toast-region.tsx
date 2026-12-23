@@ -15,6 +15,7 @@
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
+	createEffect,
 	createMemo,
 	createSignal,
 	createUniqueId,
@@ -170,6 +171,12 @@ export function ToastRegion<T extends ValidComponent = "div">(
 	const [isPaused, setIsPaused] = createSignal(false);
 
 	const hasToasts = () => toasts().length > 0;
+
+	// Removing the hovered or focused toast doesn't fire pointerleave or focusout
+	// on the list, so resume the timers once the list is empty.
+	createEffect(hasToasts, (hasToasts) => {
+		if (!hasToasts) setIsPaused(false);
+	});
 
 	const hotkeyLabel = () => {
 		return mergedProps
