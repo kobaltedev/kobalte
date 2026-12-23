@@ -125,19 +125,20 @@ async function pointerClick(element: Element) {
 
 /**
  * Simulates moving the mouse over a trigger and clicking it: the browser fires
- * "mouseover" before "pointerdown", and focuses the trigger after it.
+ * "mouseover" before "pointerdown", and focuses the trigger after it unless the
+ * "pointerdown" was prevented.
  */
 async function hoverAndClick(element: HTMLElement) {
 	fireEvent.mouseOver(element);
 	await flush();
 
-	fireEvent(
+	const shouldFocus = fireEvent(
 		element,
 		createPointerEvent("pointerdown", { pointerId: 1, pointerType: "mouse" }),
 	);
 	await Promise.resolve();
 
-	element.focus();
+	if (shouldFocus) element.focus();
 	await Promise.resolve();
 
 	fireEvent(
@@ -365,6 +366,7 @@ describe("Menubar", () => {
 		await hoverAndClick(getByText("Test 2"));
 		expect(getByText("Test 1")).toHaveAttribute("aria-expanded", "false");
 		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "true");
+		expect(within(document.body).getByText("Item A")).toHaveFocus();
 
 		await hoverAndClick(getByText("Test 2"));
 		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "false");

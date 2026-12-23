@@ -152,8 +152,6 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 					optionalMenubarContext.setAutoFocusMenu(true);
 				}
 				context.open(false);
-			} else if (openedByHover) {
-				openedByHover = false;
 			} else {
 				if (optionalMenubarContext.value() === key())
 					optionalMenubarContext.closeMenu();
@@ -170,7 +168,14 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 
 		// For consistency with native, open the select on mouse down (main button), but touch up.
 		if (!mergedProps.disabled && e.pointerType !== "touch" && e.button === 0) {
-			handleClick();
+			if (openedByHover && context.isOpen()) {
+				// Prevent trigger from stealing focus from the active item.
+				e.preventDefault();
+			} else {
+				handleClick();
+			}
+
+			openedByHover = false;
 		}
 	};
 
