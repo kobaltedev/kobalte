@@ -11,6 +11,8 @@ export interface NumberFieldContextValue {
 	/** The text the input shows: the formatted value, or the text being typed. */
 	displayValue: Accessor<string>;
 	format: (rawValue?: number) => void;
+	/** Formats typed text that `change` was not fired for. */
+	commitTypedText: () => void;
 	onInput: JSX.EventHandlerUnion<HTMLInputElement, InputEvent>;
 	textValue: Accessor<string | undefined>;
 	minValue: Accessor<number>;

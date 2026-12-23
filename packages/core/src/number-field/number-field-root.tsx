@@ -351,6 +351,9 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 	});
 
 	let caretPosition: number | null | undefined;
+	// Whether the input was written to after the last key, e.g. to take back a
+	// rejected one. WebKit doesn't fire `change` for the typed text after that.
+	let isInputRewritten = false;
 
 	const onInput: JSX.EventHandlerUnion<HTMLInputElement, InputEvent> = (e) => {
 		if (formControlContext.isReadOnly() || formControlContext.isDisabled()) {
@@ -373,6 +376,7 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 		}
 
 		caretPosition = cursorPosition;
+		isInputRewritten = false;
 		setInputEventCount((count) => count + 1);
 	};
 
@@ -406,6 +410,7 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 			if (!input || input.value === text) return;
 
 			input.value = text;
+			isInputRewritten = true;
 
 			if (typeof input.selectionStart === "number") {
 				const position = Math.min(caretPosition ?? text.length, text.length);
@@ -424,6 +429,7 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 		displayValue: shownText,
 		format: (nextRawValue?: number) => {
 			setTypedText(undefined);
+			isInputRewritten = false;
 			if (!mergedProps.format) return;
 			// A caller that just wrote the value passes it: the write is not
 			// visible to `context.rawValue()` until the next flush.
@@ -443,6 +449,13 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 			if (inputRef()) inputRef()!.value = formattedValue;
 
 			if (hiddenInputRef()) hiddenInputRef()!.value = String(rawValue);
+		},
+		commitTypedText: () => {
+			const typed = typedText();
+			if (typed === undefined) return;
+			// The value has changed to another one since.
+			if (shownText() !== typed) setTypedText(undefined);
+			else if (isInputRewritten) context.format();
 		},
 		onInput,
 		textValue: () => mergedProps.textValue,

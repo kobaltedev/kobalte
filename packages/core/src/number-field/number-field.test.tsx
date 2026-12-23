@@ -1129,6 +1129,9 @@ describe("NumberField typing", () => {
 				fireEvent.change(input);
 				flush();
 			},
+			// user-event fires a `change` of its own on blur.
+			blockChange: () =>
+				form.addEventListener("change", (e) => e.stopPropagation(), true),
 		};
 	};
 
@@ -1203,6 +1206,86 @@ describe("NumberField typing", () => {
 
 		await type("5");
 		expect(input.value).toBe("1.5");
+	});
+
+	// WebKit doesn't fire `change` when the last key was rejected.
+	for (const [name, leave] of [
+		["blur", (input: HTMLElement) => fireEvent.blur(input)],
+		["Enter", (input: HTMLElement) => fireEvent.keyUp(input, { key: "Enter" })],
+	] as const) {
+		it(`commits on ${name} without a change event after a rejected key`, async () => {
+			for (const [text, committed, props] of [
+				["1234x", "1,234", {}],
+				["1.x", "1", {}],
+				["-x", "", {}],
+				["150x", "100", { maxValue: 100 }],
+				["1.x", "1", { format: false }],
+				["-x", "", { format: false }],
+			] as const) {
+				const { input, type, blockChange, unmount } = setup(props);
+				blockChange();
+
+				await type(text);
+				expect(input.value).toBe(text.slice(0, -1));
+
+				leave(input);
+				flush();
+				expect(input.value).toBe(committed);
+				unmount();
+			}
+		});
+	}
+
+	it("commits once when both change and blur are fired", async () => {
+		const onChange = vi.fn();
+		const onRawValueChange = vi.fn();
+		const { input, type, blockChange } = setup({
+			maxValue: 1000,
+			onChange,
+			onRawValueChange,
+		});
+
+		await type("1234x");
+		onChange.mockClear();
+		onRawValueChange.mockClear();
+
+		// No flush in between, as when a script moves the focus.
+		fireEvent.change(input);
+		blockChange();
+		fireEvent.blur(input);
+		flush();
+		fireEvent.keyUp(input, { key: "Enter" });
+		flush();
+		expect(input.value).toBe("1,000");
+		expect(onChange.mock.calls).toEqual([["1,000"]]);
+		expect(onRawValueChange.mock.calls).toEqual([[1000]]);
+	});
+
+	it("forgets typed text that a parent replaced on blur", async () => {
+		const onChange = vi.fn();
+		const [value, setValue] = createSignal<string | number>("");
+		const { input, type, blockChange } = setup({
+			get value() {
+				return value();
+			},
+			onChange: (next: string | number) => {
+				onChange(next);
+				setValue(next);
+			},
+		});
+		blockChange();
+
+		await type("1.");
+		setValue(7000);
+		flush();
+		onChange.mockClear();
+		fireEvent.blur(input);
+		flush();
+		expect(onChange).not.toHaveBeenCalled();
+
+		setValue(1);
+		flush();
+		expect(input.value).toBe("1");
 	});
 
 	it("rejects a minus when `minValue` is not negative", async () => {
