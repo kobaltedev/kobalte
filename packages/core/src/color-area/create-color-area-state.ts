@@ -57,12 +57,14 @@ interface StateOpts {
 	onChange?: (value: Color) => void;
 	onChangeEnd?: (value: Color) => void;
 	isDisabled?: Accessor<boolean>;
+	isReadOnly?: Accessor<boolean>;
 }
 
 export function createColorAreaState(props: StateOpts): ColorAreaState {
 	const mergedProps: StateOpts = merge(
 		{
 			isDisabled: () => false,
+			isReadOnly: () => false,
 			defaultValue: () => parseColor("hsl(0, 100%, 50%)"),
 		},
 		props,
@@ -126,12 +128,12 @@ export function createColorAreaState(props: StateOpts): ColorAreaState {
 	const yValue = () => color().getChannelValue(channels()!.yChannel);
 
 	const setXValue = (value: number) => {
-		if (value === xValue()) return;
+		if (mergedProps.isReadOnly!() || value === xValue()) return;
 		setValue(color().withChannelValue(channels().xChannel, value));
 	};
 
 	const setYValue = (value: number) => {
-		if (value === yValue()) return;
+		if (mergedProps.isReadOnly!() || value === yValue()) return;
 		setValue(color().withChannelValue(channels().yChannel, value));
 	};
 
@@ -187,7 +189,7 @@ export function createColorAreaState(props: StateOpts): ColorAreaState {
 	};
 
 	const updateValue = (value: { x: number; y: number }) => {
-		if (mergedProps.isDisabled!()) return;
+		if (mergedProps.isDisabled!() || mergedProps.isReadOnly!()) return;
 		const xSnappedValue = snapValueToStep(
 			value.x,
 			xMinValue(),
@@ -232,7 +234,8 @@ export function createColorAreaState(props: StateOpts): ColorAreaState {
 	};
 
 	const updateDragging = (dragging: boolean) => {
-		if (mergedProps.isDisabled!()) return;
+		if (mergedProps.isDisabled!() || (dragging && mergedProps.isReadOnly!()))
+			return;
 		const wasDragging = isDragging();
 		setIsDragging(dragging);
 
