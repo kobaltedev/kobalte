@@ -153,7 +153,7 @@ export function RatingRoot<T extends ValidComponent = "div">(
 
 	const { formControlContext } = createFormControl(formControlProps);
 
-	createFormResetListener(ref, () => setValue(mergedProps.defaultValue!));
+	createFormResetListener(ref, () => setValue(mergedProps.defaultValue ?? 0));
 
 	const ariaLabelledBy = () => {
 		return formControlContext.getAriaLabelledBy(
