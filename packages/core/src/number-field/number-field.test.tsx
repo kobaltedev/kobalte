@@ -1,3 +1,4 @@
+import { NumberParser } from "@internationalized/number";
 import { captureReactivityDiagnostics } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
@@ -1236,5 +1237,30 @@ describe("NumberField aria-valuetext", () => {
 			"aria-valuetext",
 			"no limit",
 		);
+	});
+
+	it("memoizes rawValue so typing parses the input value once per change", () => {
+		const parseSpy = vi.spyOn(NumberParser.prototype, "parse");
+
+		try {
+			const { getByRole } = render(() => (
+				<NumberField.Root defaultValue={10}>
+					<NumberField.Label>Amount</NumberField.Label>
+					<NumberField.Input />
+					<NumberField.HiddenInput />
+				</NumberField.Root>
+			));
+			flush();
+
+			const input = getByRole("spinbutton") as HTMLInputElement;
+			parseSpy.mockClear();
+
+			fireEvent.input(input, { target: { value: "123" } });
+			flush();
+
+			expect(parseSpy).toHaveBeenCalledTimes(1);
+		} finally {
+			parseSpy.mockRestore();
+		}
 	});
 });

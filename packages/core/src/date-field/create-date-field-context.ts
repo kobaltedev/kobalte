@@ -1,6 +1,12 @@
+import { NumberParser } from "@internationalized/number";
 import { createFocusGroup, type FocusGroup } from "@solid-primitives/focus";
 import { isServer } from "@solidjs/web";
-import { type Accessor, createSignal } from "solid-js";
+import { type Accessor, createMemo, createSignal } from "solid-js";
+import {
+	createDateFormatter,
+	createFilter,
+	useLocale,
+} from "../i18n/index.tsx";
 import type { DateFieldState } from "./create-date-field-state.ts";
 import type {
 	DateFieldContextValue,
@@ -31,6 +37,47 @@ export function createDateFieldContextValue(
 	options: CreateDateFieldContextValueOptions,
 ): DateFieldContextValue {
 	const [inputRef, setInputRef] = createSignal<HTMLElement>();
+	const { locale } = useLocale();
+
+	// Shared across all segments in this field instead of allocating per segment.
+	const filter = createFilter({ sensitivity: "base" });
+
+	const numberParser = createMemo(() => {
+		return new NumberParser(locale(), { maximumFractionDigits: 0 });
+	});
+
+	const monthDateFormatter = createDateFormatter(() => ({
+		month: "long",
+		timeZone: state.dateFormatterResolvedOptions().timeZone,
+	}));
+
+	const hourDateFormatter = createDateFormatter(() => ({
+		hour: "numeric",
+		hour12: state.dateFormatterResolvedOptions().hour12,
+		timeZone: state.dateFormatterResolvedOptions().timeZone,
+	}));
+
+	const amPmFormatter = createDateFormatter({
+		hour: "numeric",
+		hour12: true,
+	});
+
+	const am = createMemo(() => {
+		return (
+			amPmFormatter()
+				.formatToParts(new Date(2024, 0, 1, 0, 0, 0))
+				.find((part) => part.type === "dayPeriod")?.value ?? ""
+		);
+	});
+
+	const pm = createMemo(() => {
+		return (
+			amPmFormatter()
+				.formatToParts(new Date(2024, 0, 1, 12, 0, 0))
+				.find((part) => part.type === "dayPeriod")?.value ?? ""
+		);
+	});
+
 	// The hidden value description is rendered while there is a value, so its id is derived
 	// from the value rather than registered by an effect one flush after the value changes.
 	const valueDescriptionDefaultId = options.generateId("value-description");
@@ -82,6 +129,12 @@ export function createDateFieldContextValue(
 		setInputRef,
 		valueDescriptionId,
 		generateId: options.generateId,
+		numberParser,
+		filter,
+		monthDateFormatter,
+		hourDateFormatter,
+		am,
+		pm,
 		fieldAriaLabel,
 		fieldAriaLabelledBy,
 		fieldAriaDescribedBy,

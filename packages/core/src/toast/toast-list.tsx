@@ -16,6 +16,7 @@ import { callHandler } from "@kobalte/utils";
 import { isServer, type JSX, type ValidComponent } from "@solidjs/web";
 import {
 	createEffect,
+	createMemo,
 	createSignal,
 	For,
 	omit,
@@ -129,10 +130,12 @@ export function ToastList<T extends ValidComponent = "div">(
 		}
 	};
 
+	const hasToasts = createMemo(() => context.toasts().length > 0);
+
 	createEffect(
 		() => [context.hotkey(), ref()] as const,
 		([hotkey, el]) => {
-			if (isServer || !el) return;
+			if (isServer || !el || hotkey.length === 0) return;
 
 			const doc = el.ownerDocument ?? document;
 
@@ -153,9 +156,9 @@ export function ToastList<T extends ValidComponent = "div">(
 	);
 
 	createEffect(
-		() => context.pauseOnPageIdle(),
-		(pauseOnPageIdle) => {
-			if (!pauseOnPageIdle) return;
+		() => [context.pauseOnPageIdle(), hasToasts()] as const,
+		([pauseOnPageIdle, active]) => {
+			if (isServer || !pauseOnPageIdle || !active) return;
 
 			const win = untrack(ref)?.ownerDocument?.defaultView ?? window;
 

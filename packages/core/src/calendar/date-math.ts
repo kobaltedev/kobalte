@@ -127,6 +127,11 @@ export function getDaysInMonth(date: Date): number {
 	return fromFields(date.getFullYear(), date.getMonth() + 1, 0).getDate();
 }
 
+const weekInfoCache = new Map<
+	string,
+	{ firstDay: number; weekend: number[] }
+>();
+
 /**
  * The locale's first day of week (0 = Sunday .. 6 = Saturday) and weekend days.
  * Prefers the native `Intl.Locale.prototype.getWeekInfo()` (a method, not a `.weekInfo`
@@ -137,6 +142,13 @@ export function getWeekInfo(locale: string): {
 	firstDay: number;
 	weekend: number[];
 } {
+	const cached = weekInfoCache.get(locale);
+	if (cached) {
+		return cached;
+	}
+
+	let result: { firstDay: number; weekend: number[] } | undefined;
+
 	try {
 		const intlLocale = new Intl.Locale(locale) as Intl.Locale & {
 			getWeekInfo?: () => { firstDay: number; weekend: number[] };
@@ -145,7 +157,7 @@ export function getWeekInfo(locale: string): {
 		if (typeof intlLocale.getWeekInfo === "function") {
 			const info = intlLocale.getWeekInfo();
 			// `getWeekInfo` reports `firstDay` as ISO 1 (Monday) .. 7 (Sunday); normalize to 0-6 (Sunday-first).
-			return {
+			result = {
 				firstDay: info.firstDay % 7,
 				weekend: info.weekend.map((day) => day % 7),
 			};
@@ -154,9 +166,14 @@ export function getWeekInfo(locale: string): {
 		// Fall through to the static table below (invalid/unrecognized locale, or no Intl.Locale support).
 	}
 
-	const language = locale.split("-")[0]!.toLowerCase();
-	const firstDay = FIRST_DAY_OF_WEEK[language] ?? FIRST_DAY_OF_WEEK.default!;
-	return { firstDay, weekend: DEFAULT_WEEKEND };
+	if (!result) {
+		const language = locale.split("-")[0]!.toLowerCase();
+		const firstDay = FIRST_DAY_OF_WEEK[language] ?? FIRST_DAY_OF_WEEK.default!;
+		result = { firstDay, weekend: DEFAULT_WEEKEND };
+	}
+
+	weekInfoCache.set(locale, result);
+	return result;
 }
 
 /**

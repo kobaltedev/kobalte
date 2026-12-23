@@ -23,6 +23,7 @@ import {
 	createUniqueId,
 	merge,
 	omit,
+	onCleanup,
 	onSettled,
 	type Ref,
 	Show,
@@ -271,13 +272,14 @@ export function ToastRoot<T extends ValidComponent = "div">(
 
 		const hasSwipeMoveStarted = Boolean(swipeDelta);
 
-		const isHorizontalSwipe = ["left", "right"].includes(
-			rootContext.swipeDirection(),
-		);
+		const swipeDirection = rootContext.swipeDirection();
+		const isHorizontalSwipe =
+			swipeDirection === "left" || swipeDirection === "right";
 
-		const clamp = ["left", "up"].includes(rootContext.swipeDirection())
-			? Math.min
-			: Math.max;
+		const clamp =
+			swipeDirection === "left" || swipeDirection === "up"
+				? Math.min
+				: Math.max;
 
 		const clampedX = isHorizontalSwipe ? clamp(0, x) : 0;
 		const clampedY = !isHorizontalSwipe ? clamp(0, y) : 0;
@@ -300,9 +302,7 @@ export function ToastRoot<T extends ValidComponent = "div">(
 			e.currentTarget.setAttribute("data-swipe", "move");
 			e.currentTarget.style.setProperty("--kb-toast-swipe-move-x", `${x}px`);
 			e.currentTarget.style.setProperty("--kb-toast-swipe-move-y", `${y}px`);
-		} else if (
-			isDeltaInDirection(delta, rootContext.swipeDirection(), moveStartBuffer)
-		) {
+		} else if (isDeltaInDirection(delta, swipeDirection, moveStartBuffer)) {
 			swipeDelta = delta;
 
 			handleAndDispatchCustomEvent(
@@ -391,9 +391,23 @@ export function ToastRoot<T extends ValidComponent = "div">(
 		}
 	});
 
+	onCleanup(() => {
+		if (closeTimerId !== -1) {
+			window.clearTimeout(closeTimerId);
+		}
+	});
+
+	let hasPauseInitialized = false;
 	createEffect(
 		() => rootContext.isPaused(),
 		(isPaused) => {
+			if (!hasPauseInitialized) {
+				hasPauseInitialized = true;
+				return;
+			}
+			if (!untrack(isOpen)) {
+				return;
+			}
 			if (isPaused) {
 				pauseTimer();
 			} else {
@@ -406,10 +420,15 @@ export function ToastRoot<T extends ValidComponent = "div">(
 	// we include `open` in deps because closed !== unmounted when animating,
 	// so it could reopen before being completely unmounted
 	createEffect(
-		() => [isOpen(), duration(), rootContext.isPaused()] as const,
-		([isOpenVal, durationVal, isPaused]) => {
-			if (isOpenVal && !isPaused) {
-				startTimer(durationVal);
+		() => [isOpen(), duration()] as const,
+		([isOpenVal, durationVal]) => {
+			if (isOpenVal) {
+				closeTimerRemainingTime = durationVal;
+				if (!untrack(rootContext.isPaused)) {
+					startTimer(durationVal);
+				}
+			} else {
+				window.clearTimeout(closeTimerId);
 			}
 		},
 	);
