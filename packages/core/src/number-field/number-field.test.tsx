@@ -1092,179 +1092,6 @@ describe("NumberField form reset", () => {
 	});
 });
 
-describe("NumberField controlled rawValue", () => {
-	it("follows a signal-driven rawValue without reactivity diagnostics", () => {
-		const diagnostics = captureReactivityDiagnostics();
-
-		try {
-			const [raw, setRaw] = createSignal(1234);
-
-			const { getByRole, getByTestId } = render(() => (
-				<NumberField.Root rawValue={raw()}>
-					<NumberField.Label>Favorite Number</NumberField.Label>
-					<NumberField.Input />
-					<NumberField.HiddenInput data-testid="hidden-input" />
-				</NumberField.Root>
-			));
-			flush();
-
-			const input = getByRole("spinbutton") as HTMLInputElement;
-			const hiddenInput = getByTestId("hidden-input") as HTMLInputElement;
-
-			setRaw(5678);
-			flush();
-
-			expect(input.value).toBe("5,678");
-			expect(hiddenInput.value).toBe("5678");
-			expect(diagnostics.messages()).toEqual([]);
-		} finally {
-			diagnostics.stop();
-		}
-	});
-
-	it("clamps every out-of-range controlled rawValue", () => {
-		const diagnostics = captureReactivityDiagnostics();
-
-		try {
-			const [raw, setRaw] = createSignal(50);
-
-			const { getByRole, getByTestId } = render(() => (
-				<NumberField.Root rawValue={raw()} maxValue={100}>
-					<NumberField.Label>Favorite Number</NumberField.Label>
-					<NumberField.Input />
-					<NumberField.HiddenInput data-testid="hidden-input" />
-				</NumberField.Root>
-			));
-			flush();
-
-			const input = getByRole("spinbutton") as HTMLInputElement;
-			const hiddenInput = getByTestId("hidden-input") as HTMLInputElement;
-
-			setRaw(150);
-			flush();
-			expect(input.value).toBe("100");
-
-			setRaw(2000000);
-			flush();
-			expect(input.value).toBe("100");
-			expect(hiddenInput.value).toBe("100");
-			expect(diagnostics.messages()).toEqual([]);
-		} finally {
-			diagnostics.stop();
-		}
-	});
-
-	it("clamps to a bound of 0 when the input value is committed", async () => {
-		const { getByRole } = render(() => (
-			<NumberField.Root defaultValue={-5} maxValue={0}>
-				<NumberField.Label>Favorite Number</NumberField.Label>
-				<NumberField.Input />
-			</NumberField.Root>
-		));
-
-		const input = getByRole("spinbutton") as HTMLInputElement;
-
-		fireEvent.input(input, { target: { value: "3" } });
-		flush();
-		expect(input.value).toBe("3");
-		fireEvent.change(input);
-		flush();
-
-		expect(input.value).toBe("0");
-	});
-});
-
-describe("NumberField aria-valuetext", () => {
-	it("announces an empty uncontrolled field as empty", () => {
-		const { getByRole } = render(() => (
-			<NumberField.Root>
-				<NumberField.Label>Amount</NumberField.Label>
-				<NumberField.Input />
-			</NumberField.Root>
-		));
-
-		expect(getByRole("spinbutton")).toHaveAttribute("aria-valuetext", "Empty");
-	});
-
-	it("announces an empty controlled rawValue (NaN) as empty", () => {
-		const { getByRole } = render(() => (
-			<NumberField.Root rawValue={Number.NaN}>
-				<NumberField.Label>Amount</NumberField.Label>
-				<NumberField.Input />
-			</NumberField.Root>
-		));
-
-		expect(getByRole("spinbutton")).toHaveAttribute("aria-valuetext", "Empty");
-	});
-
-	it("announces a field emptied by the user as empty", async () => {
-		const { getByRole } = render(() => (
-			<NumberField.Root defaultValue={5}>
-				<NumberField.Label>Amount</NumberField.Label>
-				<NumberField.Input />
-			</NumberField.Root>
-		));
-
-		const input = getByRole("spinbutton");
-
-		expect(input).toHaveAttribute("aria-valuetext", "5");
-
-		await userEvent.clear(input);
-
-		expect(input).toHaveAttribute("aria-valuetext", "Empty");
-	});
-
-	it("uses the translated empty text", () => {
-		const { getByRole } = render(() => (
-			<NumberField.Root rawValue={Number.NaN}>
-				<NumberField.Label>Amount</NumberField.Label>
-				<NumberField.Input translations={{ empty: "Leer" }} />
-			</NumberField.Root>
-		));
-
-		expect(getByRole("spinbutton")).toHaveAttribute("aria-valuetext", "Leer");
-	});
-
-	it("keeps a caller's textValue", () => {
-		const { getByRole } = render(() => (
-			<NumberField.Root rawValue={Number.NaN} textValue="no limit">
-				<NumberField.Label>Amount</NumberField.Label>
-				<NumberField.Input />
-			</NumberField.Root>
-		));
-
-		expect(getByRole("spinbutton")).toHaveAttribute(
-			"aria-valuetext",
-			"no limit",
-		);
-	});
-
-	it("memoizes rawValue so typing parses the input value once per change", () => {
-		const parseSpy = vi.spyOn(NumberParser.prototype, "parse");
-
-		try {
-			const { getByRole } = render(() => (
-				<NumberField.Root defaultValue={10}>
-					<NumberField.Label>Amount</NumberField.Label>
-					<NumberField.Input />
-					<NumberField.HiddenInput />
-				</NumberField.Root>
-			));
-			flush();
-
-			const input = getByRole("spinbutton") as HTMLInputElement;
-			parseSpy.mockClear();
-
-			fireEvent.input(input, { target: { value: "123" } });
-			flush();
-
-			expect(parseSpy).toHaveBeenCalledTimes(1);
-		} finally {
-			parseSpy.mockRestore();
-		}
-	});
-});
-
 describe("NumberField typing", () => {
 	const setup = (
 		props: NumberField.NumberFieldRootProps = {},
@@ -1453,6 +1280,179 @@ describe("NumberField typing", () => {
 			commit();
 			expect(input.value).toBe("");
 			unmount();
+		}
+	});
+});
+
+describe("NumberField controlled rawValue", () => {
+	it("follows a signal-driven rawValue without reactivity diagnostics", () => {
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			const [raw, setRaw] = createSignal(1234);
+
+			const { getByRole, getByTestId } = render(() => (
+				<NumberField.Root rawValue={raw()}>
+					<NumberField.Label>Favorite Number</NumberField.Label>
+					<NumberField.Input />
+					<NumberField.HiddenInput data-testid="hidden-input" />
+				</NumberField.Root>
+			));
+			flush();
+
+			const input = getByRole("spinbutton") as HTMLInputElement;
+			const hiddenInput = getByTestId("hidden-input") as HTMLInputElement;
+
+			setRaw(5678);
+			flush();
+
+			expect(input.value).toBe("5,678");
+			expect(hiddenInput.value).toBe("5678");
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+		}
+	});
+
+	it("clamps every out-of-range controlled rawValue", () => {
+		const diagnostics = captureReactivityDiagnostics();
+
+		try {
+			const [raw, setRaw] = createSignal(50);
+
+			const { getByRole, getByTestId } = render(() => (
+				<NumberField.Root rawValue={raw()} maxValue={100}>
+					<NumberField.Label>Favorite Number</NumberField.Label>
+					<NumberField.Input />
+					<NumberField.HiddenInput data-testid="hidden-input" />
+				</NumberField.Root>
+			));
+			flush();
+
+			const input = getByRole("spinbutton") as HTMLInputElement;
+			const hiddenInput = getByTestId("hidden-input") as HTMLInputElement;
+
+			setRaw(150);
+			flush();
+			expect(input.value).toBe("100");
+
+			setRaw(2000000);
+			flush();
+			expect(input.value).toBe("100");
+			expect(hiddenInput.value).toBe("100");
+			expect(diagnostics.messages()).toEqual([]);
+		} finally {
+			diagnostics.stop();
+		}
+	});
+
+	it("clamps to a bound of 0 when the input value is committed", async () => {
+		const { getByRole } = render(() => (
+			<NumberField.Root defaultValue={-5} maxValue={0}>
+				<NumberField.Label>Favorite Number</NumberField.Label>
+				<NumberField.Input />
+			</NumberField.Root>
+		));
+
+		const input = getByRole("spinbutton") as HTMLInputElement;
+
+		fireEvent.input(input, { target: { value: "3" } });
+		flush();
+		expect(input.value).toBe("3");
+		fireEvent.change(input);
+		flush();
+
+		expect(input.value).toBe("0");
+	});
+});
+
+describe("NumberField aria-valuetext", () => {
+	it("announces an empty uncontrolled field as empty", () => {
+		const { getByRole } = render(() => (
+			<NumberField.Root>
+				<NumberField.Label>Amount</NumberField.Label>
+				<NumberField.Input />
+			</NumberField.Root>
+		));
+
+		expect(getByRole("spinbutton")).toHaveAttribute("aria-valuetext", "Empty");
+	});
+
+	it("announces an empty controlled rawValue (NaN) as empty", () => {
+		const { getByRole } = render(() => (
+			<NumberField.Root rawValue={Number.NaN}>
+				<NumberField.Label>Amount</NumberField.Label>
+				<NumberField.Input />
+			</NumberField.Root>
+		));
+
+		expect(getByRole("spinbutton")).toHaveAttribute("aria-valuetext", "Empty");
+	});
+
+	it("announces a field emptied by the user as empty", async () => {
+		const { getByRole } = render(() => (
+			<NumberField.Root defaultValue={5}>
+				<NumberField.Label>Amount</NumberField.Label>
+				<NumberField.Input />
+			</NumberField.Root>
+		));
+
+		const input = getByRole("spinbutton");
+
+		expect(input).toHaveAttribute("aria-valuetext", "5");
+
+		await userEvent.clear(input);
+
+		expect(input).toHaveAttribute("aria-valuetext", "Empty");
+	});
+
+	it("uses the translated empty text", () => {
+		const { getByRole } = render(() => (
+			<NumberField.Root rawValue={Number.NaN}>
+				<NumberField.Label>Amount</NumberField.Label>
+				<NumberField.Input translations={{ empty: "Leer" }} />
+			</NumberField.Root>
+		));
+
+		expect(getByRole("spinbutton")).toHaveAttribute("aria-valuetext", "Leer");
+	});
+
+	it("keeps a caller's textValue", () => {
+		const { getByRole } = render(() => (
+			<NumberField.Root rawValue={Number.NaN} textValue="no limit">
+				<NumberField.Label>Amount</NumberField.Label>
+				<NumberField.Input />
+			</NumberField.Root>
+		));
+
+		expect(getByRole("spinbutton")).toHaveAttribute(
+			"aria-valuetext",
+			"no limit",
+		);
+	});
+
+	it("memoizes rawValue so typing parses the input value once per change", () => {
+		const parseSpy = vi.spyOn(NumberParser.prototype, "parse");
+
+		try {
+			const { getByRole } = render(() => (
+				<NumberField.Root defaultValue={10}>
+					<NumberField.Label>Amount</NumberField.Label>
+					<NumberField.Input />
+					<NumberField.HiddenInput />
+				</NumberField.Root>
+			));
+			flush();
+
+			const input = getByRole("spinbutton") as HTMLInputElement;
+			parseSpy.mockClear();
+
+			fireEvent.input(input, { target: { value: "123" } });
+			flush();
+
+			expect(parseSpy).toHaveBeenCalledTimes(1);
+		} finally {
+			parseSpy.mockRestore();
 		}
 	});
 });
