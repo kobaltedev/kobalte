@@ -72,6 +72,9 @@ export function ToastList<T extends ValidComponent = "div">(
 		"onPointerLeave",
 	);
 
+	// A touch pointer is gone once lifted, but `:hover` can stay set after a tap.
+	let isTouchPointer = false;
+
 	const onFocusIn: JSX.EventHandlerUnion<HTMLElement, FocusEvent> = (e) => {
 		callHandler(
 			e,
@@ -109,6 +112,8 @@ export function ToastList<T extends ValidComponent = "div">(
 				| undefined,
 		);
 
+		isTouchPointer = e.pointerType === "touch";
+
 		if (context.pauseOnInteraction() && !context.isPaused()) {
 			context.pauseAllTimer();
 		}
@@ -131,6 +136,27 @@ export function ToastList<T extends ValidComponent = "div">(
 	};
 
 	const hasToasts = createMemo(() => context.toasts().length > 0);
+
+	// Removing the hovered or focused toast doesn't fire pointerleave or focusout
+	// on the list, so resume the timers when a toast is removed and neither focus
+	// nor the pointer is still inside the list.
+	createEffect(
+		() => context.toasts().map((toast) => toast.id),
+		(ids, prevIds) => {
+			if (!prevIds?.some((id) => !ids.includes(id))) return;
+
+			const el = untrack(ref);
+
+			const isFocusInside = el?.contains(
+				(el.ownerDocument ?? document).activeElement,
+			);
+			const isPointerInside = !isTouchPointer && el?.matches(":hover");
+
+			if (!isFocusInside && !isPointerInside) {
+				context.resumeAllTimer();
+			}
+		},
+	);
 
 	createEffect(
 		() => [context.hotkey(), ref()] as const,
