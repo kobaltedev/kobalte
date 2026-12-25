@@ -33,10 +33,7 @@ import {
 } from "./popover-context.tsx";
 
 export interface PopoverRootOptions
-	extends Omit<
-		PopperRootOptions,
-		"anchorRef" | "contentRef" | "onCurrentPlacementChange"
-	> {
+	extends Omit<PopperRootOptions, "anchorRef" | "contentRef"> {
 	/**
 	 * A ref for the anchor element.
 	 * Useful if you want to use an element outside `Popover` as the popover anchor.
