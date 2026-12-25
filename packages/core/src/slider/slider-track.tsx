@@ -17,6 +17,7 @@ export interface SliderTrackCommonProps<T extends HTMLElement = HTMLElement> {
 	onPointerDown: JSX.EventHandlerUnion<T, PointerEvent>;
 	onPointerMove: JSX.EventHandlerUnion<T, PointerEvent>;
 	onPointerUp: JSX.EventHandlerUnion<T, PointerEvent>;
+	onPointerCancel: JSX.EventHandlerUnion<T, PointerEvent>;
 }
 
 export interface SliderTrackRenderProps
@@ -42,6 +43,7 @@ export function SliderTrack<T extends ValidComponent = "div">(
 		"onPointerDown",
 		"onPointerMove",
 		"onPointerUp",
+		"onPointerCancel",
 	);
 
 	const [sRect, setRect] = createSignal<DOMRect>();
@@ -123,6 +125,14 @@ export function SliderTrack<T extends ValidComponent = "div">(
 		}
 	};
 
+	const endSlide = (target: HTMLElement, pointerId: number) => {
+		if (target.hasPointerCapture(pointerId)) {
+			target.releasePointerCapture(pointerId);
+			setRect(undefined);
+			context.onSlideEnd?.();
+		}
+	};
+
 	const onPointerUp: JSX.EventHandlerUnion<HTMLElement, PointerEvent> = (e) => {
 		callHandler(
 			e,
@@ -130,14 +140,19 @@ export function SliderTrack<T extends ValidComponent = "div">(
 				| JSX.EventHandlerUnion<HTMLElement, PointerEvent>
 				| undefined,
 		);
+		endSlide(e.target as HTMLElement, e.pointerId);
+	};
 
-		const target = e.target as HTMLElement;
-
-		if (target.hasPointerCapture(e.pointerId)) {
-			target.releasePointerCapture(e.pointerId);
-			setRect(undefined);
-			context.onSlideEnd?.();
-		}
+	const onPointerCancel: JSX.EventHandlerUnion<HTMLElement, PointerEvent> = (
+		e,
+	) => {
+		callHandler(
+			e,
+			props.onPointerCancel as
+				| JSX.EventHandlerUnion<HTMLElement, PointerEvent>
+				| undefined,
+		);
+		endSlide(e.target as HTMLElement, e.pointerId);
 	};
 
 	return (
@@ -147,6 +162,7 @@ export function SliderTrack<T extends ValidComponent = "div">(
 			onPointerDown={onPointerDown}
 			onPointerMove={onPointerMove}
 			onPointerUp={onPointerUp}
+			onPointerCancel={onPointerCancel}
 			{...context.dataset()}
 			{...others}
 		/>
