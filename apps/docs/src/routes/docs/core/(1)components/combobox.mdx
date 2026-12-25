@@ -438,6 +438,12 @@ function HTMLFormExample() {
 
 :::
 
+`Combobox.HiddenSelect` accepts the attributes of a native `<select>`. Set `autocomplete` on it to hint what kind of value the browser can autofill. See [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/autocomplete).
+
+```tsx
+<Combobox.HiddenSelect autocomplete="country" />
+```
+
 ### Using object as options
 
 Objects can be used as options instead of plain strings. In this case you have to tell the combobox how it should work with the provided options. For this you **have to use** the following props:
@@ -765,7 +771,6 @@ We expose a CSS custom property `--kb-combobox-content-transform-origin` which c
 | required                      | `boolean` <br/> Whether the user must select an item before the owning form can be submitted.                                                                                                                                                                                                                                                                                             |
 | disabled                      | `boolean` <br/> Whether the combobox is disabled.                                                                                                                                                                                                                                                                                                                                         |
 | readOnly                      | `boolean` <br/> Whether the combobox items can be selected but not changed by the user.                                                                                                                                                                                                                                                                                                   |
-| autoComplete                  | `string` <br/> Describes the type of autocomplete functionality the input should provide if any. See [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#htmlattrdefautocomplete)                                                                                                                                                                                       |
 | translations                  | [`ComboboxIntlTranslations`](https://github.com/kobaltedev/kobalte/blob/main/packages/core/src/combobox/combobox.intl.ts) <br/> Localization strings.                                                                                                                                                                                                                                     |
 | noResetInputOnBlur            | `boolean` <br/> Prevents input reset on combobox blur when content is displayed.                                                                                                                                                                                                                                                                                                          |
 
