@@ -1042,6 +1042,143 @@ describe("Toast", () => {
 			expect(toasts[0]).not.toHaveAttribute("data-closed");
 		});
 
+		it.each([{ pauseOnInteraction: true }, { pauseOnInteraction: false }])(
+			"keeps timers paused when a toast is dismissed while the window is blurred (pauseOnInteraction: $pauseOnInteraction)",
+			async ({ pauseOnInteraction }) => {
+				const duration = 1000;
+
+				const { getAllByRole } = render(() => (
+					<Toast.Region
+						duration={duration}
+						pauseOnInteraction={pauseOnInteraction}
+						pauseOnPageIdle
+					>
+						<Toast.List />
+					</Toast.Region>
+				));
+
+				const firstId = showToast();
+				showToast();
+				await Promise.resolve();
+
+				fireEvent.blur(window);
+				await Promise.resolve();
+
+				toaster.dismiss(firstId);
+				await Promise.resolve();
+
+				const toasts = getAllByRole("status");
+
+				expect(toasts).toHaveLength(1);
+
+				vi.advanceTimersByTime(duration);
+				flush();
+
+				expect(toasts[0]).not.toHaveAttribute("data-closed");
+
+				fireEvent.focus(window);
+				await Promise.resolve();
+
+				vi.advanceTimersByTime(duration);
+				flush();
+
+				expect(toasts[0]).toHaveAttribute("data-closed");
+			},
+		);
+
+		it("resumes timers when the last toast is dismissed while the window is blurred", async () => {
+			const duration = 1000;
+
+			const { getByRole, queryByRole } = render(() => (
+				<Toast.Region duration={duration} pauseOnInteraction pauseOnPageIdle>
+					<Toast.List />
+				</Toast.Region>
+			));
+
+			const id = showToast();
+			await Promise.resolve();
+
+			fireEvent.blur(window);
+			await Promise.resolve();
+
+			toaster.dismiss(id);
+			await Promise.resolve();
+
+			expect(queryByRole("status")).toBeNull();
+
+			fireEvent.focus(window);
+			await Promise.resolve();
+
+			showToast();
+			await Promise.resolve();
+
+			const toast = getByRole("status");
+
+			vi.advanceTimersByTime(duration);
+			flush();
+
+			expect(toast).toHaveAttribute("data-closed");
+		});
+
+		it.each([
+			{ pointerType: "touch", closes: true },
+			{ pointerType: "mouse", closes: false },
+		])(
+			"handles a sticky :hover after a $pointerType press without pointer movement",
+			async ({ pointerType, closes }) => {
+				const duration = 1000;
+
+				const { getAllByRole, getAllByTestId, getByTestId } = render(() => (
+					<Toast.Region duration={duration} pauseOnInteraction>
+						<Toast.List data-testid="list" />
+					</Toast.Region>
+				));
+
+				showToast();
+				showToast();
+				await Promise.resolve();
+
+				const list = getByTestId("list");
+
+				// jsdom never matches `:hover`.
+				const matches = list.matches.bind(list);
+				vi.spyOn(list, "matches").mockImplementation(
+					(selector) => selector === ":hover" || matches(selector),
+				);
+
+				// An earlier mouse move must not make the tap count as a mouse.
+				fireEvent(
+					list,
+					createPointerEvent("pointermove", {
+						pointerId: 1,
+						pointerType: "mouse",
+					}),
+				);
+				await Promise.resolve();
+
+				const dismissButton = getAllByTestId("manual-dismiss")[0];
+
+				fireEvent(
+					dismissButton,
+					createPointerEvent("pointerdown", { pointerId: 2, pointerType }),
+				);
+				dismissButton.focus();
+				await Promise.resolve();
+
+				fireEvent.click(dismissButton);
+				await Promise.resolve();
+
+				const toasts = getAllByRole("status");
+
+				expect(toasts).toHaveLength(1);
+
+				vi.advanceTimersByTime(duration);
+				flush();
+
+				expect(toasts[0].hasAttribute("data-closed")).toBe(closes);
+			},
+		);
+
 		it("focuses the list when pressing the hotkey", async () => {
 			render(() => (
 				<Portal>
