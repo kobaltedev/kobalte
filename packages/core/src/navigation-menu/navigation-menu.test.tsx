@@ -3,6 +3,7 @@ import {
 	installAnimationsMock,
 } from "@kobalte/tests";
 import { render } from "@solidjs/testing-library";
+import userEvent from "@testing-library/user-event";
 import { createSignal } from "solid-js";
 import { vi } from "vitest";
 
@@ -104,6 +105,63 @@ describe("NavigationMenu", () => {
 		} finally {
 			warn.mockRestore();
 		}
+	});
+
+	describe("closeOnSelect", () => {
+		const renderMenu = (closeOnSelect?: boolean) =>
+			render(() => (
+				<NavigationMenu.Root>
+					<NavigationMenu.Menu value="learn">
+						<NavigationMenu.Trigger>Learn</NavigationMenu.Trigger>
+						<NavigationMenu.Portal>
+							<NavigationMenu.Content>
+								<NavigationMenu.Item closeOnSelect={closeOnSelect ?? true}>
+									Item
+								</NavigationMenu.Item>
+							</NavigationMenu.Content>
+						</NavigationMenu.Portal>
+					</NavigationMenu.Menu>
+					<NavigationMenu.Viewport data-testid="viewport" />
+				</NavigationMenu.Root>
+			));
+
+		it("closes when an item is clicked, with the pointer still over it", async () => {
+			const user = userEvent.setup();
+			const { getByText, getByTestId, queryByTestId } = renderMenu();
+
+			await user.click(getByText("Learn"));
+			await wait();
+			expect(getByTestId("viewport")).toBeInTheDocument();
+
+			await user.click(getByText("Item"));
+			await wait();
+			expect(queryByTestId("viewport")).not.toBeInTheDocument();
+		});
+
+		it("closes when an item is selected with the keyboard", async () => {
+			const user = userEvent.setup();
+			const { getByTestId, queryByTestId } = renderMenu();
+
+			await user.tab();
+			await user.keyboard("{Enter}");
+			await wait();
+			expect(getByTestId("viewport")).toBeInTheDocument();
+
+			await user.keyboard("{Enter}");
+			await wait();
+			expect(queryByTestId("viewport")).not.toBeInTheDocument();
+		});
+
+		it("stays open when closeOnSelect is false", async () => {
+			const user = userEvent.setup();
+			const { getByText, getByTestId } = renderMenu(false);
+
+			await user.click(getByText("Learn"));
+			await wait();
+			await user.click(getByText("Item"));
+			await wait();
+			expect(getByTestId("viewport")).toBeInTheDocument();
+		});
 	});
 
 	describe("reactivity", () => {

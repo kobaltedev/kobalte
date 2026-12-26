@@ -19,6 +19,7 @@ import {
 	untrack,
 } from "solid-js";
 
+import { useOptionalNavigationMenuContext } from "../navigation-menu/navigation-menu-context.tsx";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -107,6 +108,7 @@ export function MenuItemBase<T extends ValidComponent = "div">(
 
 	const rootContext = useMenuRootContext();
 	const menuContext = useMenuContext();
+	const optionalNavigationMenuContext = useOptionalNavigationMenuContext();
 
 	const mergedProps = merge(
 		{
@@ -163,6 +165,8 @@ export function MenuItemBase<T extends ValidComponent = "div">(
 			setTimeout(
 				() => {
 					menuContext.close(true);
+					// The viewport follows `autoFocusMenu`, not the open state of the menu.
+					optionalNavigationMenuContext?.setAutoFocusMenu(false);
 				},
 				// Fix #446
 				// Requires a delay for NavigationMenu to work on mobile.
