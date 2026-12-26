@@ -6,7 +6,7 @@
  * https://github.com/adobe/react-spectrum/blob/c183944ce6a8ca1cf280a1c7b88d2ba393dd0252/packages/@react-aria/accordion/src/useAccordion.ts
  */
 
-import { composeEventHandlers } from "@kobalte/utils";
+import { callHandler, composeEventHandlers } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
 	createSignal,
@@ -135,6 +135,14 @@ export function AccordionRoot<T extends ValidComponent = "div">(
 		ref,
 	);
 
+	const onKeyDown: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent> = (e) => {
+		// `createSelectableCollection` prevents `Escape` and clears the selection,
+		// but an accordion should leave the key to its parent layer (e.g. a `Dialog`).
+		if (e.key !== "Escape") {
+			callHandler(e, selectableList.onKeyDown);
+		}
+	};
+
 	const context: AccordionContextValue = {
 		listState: () => listState,
 		generateId: (suffix: string) => `${untrack(id)}-${suffix}`,
@@ -147,10 +155,7 @@ export function AccordionRoot<T extends ValidComponent = "div">(
 					as="div"
 					id={id()}
 					ref={[setRef, untrack(() => mergedProps.ref)]}
-					onKeyDown={composeEventHandlers([
-						mergedProps.onKeyDown,
-						selectableList.onKeyDown,
-					])}
+					onKeyDown={composeEventHandlers([mergedProps.onKeyDown, onKeyDown])}
 					onMouseDown={composeEventHandlers([
 						mergedProps.onMouseDown,
 						selectableList.onMouseDown,

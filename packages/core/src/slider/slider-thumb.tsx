@@ -51,6 +51,8 @@ export interface SliderThumbCommonProps<T extends HTMLElement = HTMLElement> {
 	onPointerDown: JSX.EventHandlerUnion<T, PointerEvent>;
 	onPointerMove: JSX.EventHandlerUnion<T, PointerEvent>;
 	onPointerUp: JSX.EventHandlerUnion<T, PointerEvent>;
+	onPointerCancel: JSX.EventHandlerUnion<T, PointerEvent>;
+	onLostPointerCapture: JSX.EventHandlerUnion<T, PointerEvent>;
 	onFocus: JSX.EventHandlerUnion<T, FocusEvent>;
 	onBlur: JSX.EventHandlerUnion<T, FocusEvent>;
 	"aria-label": string | undefined;
@@ -102,6 +104,8 @@ export function SliderThumb<T extends ValidComponent = "span">(
 		"onPointerDown",
 		"onPointerMove",
 		"onPointerUp",
+		"onPointerCancel",
+		"onLostPointerCapture",
 		"onFocus",
 		"onBlur",
 		...FORM_CONTROL_FIELD_PROP_NAMES,
@@ -198,14 +202,31 @@ export function SliderThumb<T extends ValidComponent = "span">(
 		}
 	};
 
+	const endSlide = (target: HTMLElement, pointerId: number) => {
+		if (target.hasPointerCapture(pointerId)) {
+			target.releasePointerCapture(pointerId);
+			context.onSlideEnd?.();
+		}
+	};
+
 	const onPointerUp: JSX.EventHandlerUnion<any, PointerEvent> = (e) => {
 		e.stopPropagation();
 		callHandler(e, mergedProps.onPointerUp);
+		endSlide(e.currentTarget as HTMLElement, e.pointerId);
+	};
 
-		const target = e.currentTarget as HTMLElement;
+	const onPointerCancel: JSX.EventHandlerUnion<any, PointerEvent> = (e) => {
+		e.stopPropagation();
+		callHandler(e, mergedProps.onPointerCancel);
+		endSlide(e.currentTarget as HTMLElement, e.pointerId);
+	};
 
-		if (target.hasPointerCapture(e.pointerId)) {
-			target.releasePointerCapture(e.pointerId);
+	const onLostPointerCapture: JSX.EventHandlerUnion<any, PointerEvent> = (
+		e,
+	) => {
+		e.stopPropagation();
+		callHandler(e, mergedProps.onLostPointerCapture);
+		if (context.state.isThumbDragging(index())) {
 			context.onSlideEnd?.();
 		}
 	};
@@ -269,6 +290,8 @@ export function SliderThumb<T extends ValidComponent = "span">(
 				onPointerDown={onPointerDown}
 				onPointerMove={onPointerMove}
 				onPointerUp={onPointerUp}
+				onPointerCancel={onPointerCancel}
+				onLostPointerCapture={onLostPointerCapture}
 				onFocus={onFocus}
 				onBlur={onBlur}
 				{...context.dataset()}
