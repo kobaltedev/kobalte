@@ -149,3 +149,62 @@ describe("hovering menu items without an editable focused", () => {
 		expect(onItemASelect).toHaveBeenCalled();
 	});
 });
+
+describe("closing with a tap outside (#575)", () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+
+	afterEach(() => {
+		vi.clearAllTimers();
+		vi.useRealTimers();
+	});
+
+	const fireTouch = (target: Element, type: "pointerdown" | "pointerup") =>
+		fireEvent(
+			target,
+			Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true }), {
+				pointerId: 1,
+				pointerType: "touch",
+			}),
+		);
+
+	it("doesn't highlight the first item", () => {
+		render(() => (
+			<DropdownMenu.Root forceMount>
+				<DropdownMenu.Trigger data-testid="trigger">Open</DropdownMenu.Trigger>
+				<DropdownMenu.Portal>
+					<DropdownMenu.Content>
+						<DropdownMenu.Item data-testid="item">Commit</DropdownMenu.Item>
+					</DropdownMenu.Content>
+				</DropdownMenu.Portal>
+			</DropdownMenu.Root>
+		));
+
+		fireTouch(screen.getByTestId("trigger"), "pointerdown");
+		fireEvent.click(screen.getByTestId("trigger"));
+		vi.runAllTimers();
+
+		const item = screen.getByTestId("item");
+		expect(item).not.toHaveAttribute("data-highlighted");
+
+		// A tap outside, in the order a touch device fires it. Outside a modal menu the
+		// body has `pointer-events: none`, so the tap lands on the root element.
+		const root = document.documentElement;
+		fireTouch(root, "pointerdown");
+		fireTouch(root, "pointerup");
+		// jsdom doesn't move focus on `mousedown`; do what a browser does.
+		if (fireEvent.mouseDown(root)) {
+			(document.activeElement as HTMLElement).blur();
+		}
+		fireEvent.mouseUp(root);
+		fireEvent.click(root);
+		vi.runAllTimers();
+
+		expect(screen.getByTestId("trigger")).toHaveAttribute(
+			"aria-expanded",
+			"false",
+		);
+		expect(item).not.toHaveAttribute("data-highlighted");
+	});
+});

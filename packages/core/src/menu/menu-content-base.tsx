@@ -11,6 +11,7 @@ import {
 	callHandler,
 	composeEventHandlers,
 	contains,
+	getDocument,
 	mergeDefaultProps,
 	mergeRefs,
 } from "@kobalte/utils";
@@ -189,6 +190,33 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 		},
 		() => ref,
 	);
+
+	// On touch devices a tap outside only dismisses the menu on `click`, after the
+	// `mousedown` that moves focus out of the content. The focus scope would then
+	// move it back in, which highlights the first item (#575). Pointer events are
+	// disabled outside a modal menu, so such a tap lands on the root element and
+	// shouldn't move focus at all.
+	createEffect(() => {
+		const content = context.contentRef();
+
+		if (!content || !isRootModalContent() || !context.isOpen()) {
+			return;
+		}
+
+		const ownerDocument = getDocument(content);
+
+		const onMouseDown = (e: MouseEvent) => {
+			if (e.target === ownerDocument.documentElement) {
+				e.preventDefault();
+			}
+		};
+
+		ownerDocument.addEventListener("mousedown", onMouseDown, true);
+
+		onCleanup(() => {
+			ownerDocument.removeEventListener("mousedown", onMouseDown, true);
+		});
+	});
 
 	const onKeyDown: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent> = (e) => {
 		// Submenu key events bubble through portals. We only care about keys in this menu.
