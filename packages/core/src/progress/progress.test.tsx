@@ -8,7 +8,7 @@
  */
 
 import { render } from "@solidjs/testing-library";
-import { flush } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { vi } from "vitest";
 
 import * as Progress from ".";
@@ -274,6 +274,231 @@ describe("Progress", () => {
 			}
 		});
 	});
+
+	describe("circle", () => {
+		const circumferenceOf = (size: number, thickness: number) =>
+			2 * Math.PI * ((size - thickness) / 2);
+
+		function renderCircle(props: {
+			value?: number;
+			minValue?: number;
+			maxValue?: number;
+			indeterminate?: boolean;
+			size?: number;
+			thickness?: number;
+		}) {
+			return render(() => (
+				<Progress.Root
+					value={props.value}
+					minValue={props.minValue}
+					maxValue={props.maxValue}
+					indeterminate={props.indeterminate}
+				>
+					<Progress.Label>Uploading</Progress.Label>
+					<Progress.Circle
+						data-testid="circle"
+						size={props.size}
+						thickness={props.thickness}
+					>
+						<Progress.CircleTrack data-testid="track" />
+						<Progress.CircleRange data-testid="range" />
+					</Progress.Circle>
+				</Progress.Root>
+			));
+		}
+
+		it("renders an aria-hidden svg sized by the size prop", () => {
+			const { getByTestId } = renderCircle({ value: 10, size: 64 });
+
+			const circle = getByTestId("circle");
+			expect(circle.tagName.toLowerCase()).toBe("svg");
+			expect(circle).toHaveAttribute("aria-hidden", "true");
+			expect(circle).toHaveAttribute("width", "64");
+			expect(circle).toHaveAttribute("height", "64");
+			expect(circle).toHaveAttribute("viewBox", "0 0 64 64");
+			expect(circle.style.getPropertyValue("--kb-progress-circle-size")).toBe(
+				"64px",
+			);
+			expect(
+				circle.style.getPropertyValue("--kb-progress-circle-thickness"),
+			).toBe("4px");
+			expect(circle.style.getPropertyValue("--kb-progress-circle-radius")).toBe(
+				"30px",
+			);
+			expect(
+				Number.parseFloat(
+					circle.style.getPropertyValue("--kb-progress-circle-circumference"),
+				),
+			).toBeCloseTo(circumferenceOf(64, 4));
+		});
+
+		it("uses default size and thickness", () => {
+			const { getByTestId } = renderCircle({ value: 10 });
+
+			const track = getByTestId("track");
+			expect(track.tagName.toLowerCase()).toBe("circle");
+			expect(track).toHaveAttribute("cx", "24");
+			expect(track).toHaveAttribute("cy", "24");
+			expect(track).toHaveAttribute("r", "22");
+			expect(track).toHaveAttribute("stroke-width", "4");
+			expect(track).toHaveAttribute("fill", "none");
+		});
+
+		it("does not remove the progressbar semantics from the root", () => {
+			const { getByRole } = renderCircle({ value: 25 });
+
+			const progressBar = getByRole("progressbar");
+			expect(progressBar).toHaveAttribute("aria-valuenow", "25");
+			expect(progressBar).toHaveAttribute("aria-valuetext", "25%");
+		});
+
+		it.each([
+			[0, 1],
+			[50, 0.5],
+			[100, 0],
+		])("sets the range dashoffset at value %i", (value, remaining) => {
+			const { getByTestId } = renderCircle({
+				value,
+				size: 100,
+				thickness: 10,
+			});
+
+			const range = getByTestId("range");
+			const circumference = circumferenceOf(100, 10);
+
+			expect(Number(range.getAttribute("stroke-dasharray"))).toBeCloseTo(
+				circumference,
+			);
+			expect(Number(range.getAttribute("stroke-dashoffset"))).toBeCloseTo(
+				circumference * remaining,
+			);
+			expect(range).toHaveAttribute("transform", "rotate(-90 50 50)");
+		});
+
+		it.each([
+			[50, 1],
+			[100, 0.5],
+			[150, 0],
+		])(
+			"sets the range dashoffset at value %i with a custom min/max",
+			(value, remaining) => {
+				const { getByTestId } = renderCircle({
+					value,
+					minValue: 50,
+					maxValue: 150,
+					size: 100,
+					thickness: 10,
+				});
+
+				const range = getByTestId("range");
+				expect(Number(range.getAttribute("stroke-dashoffset"))).toBeCloseTo(
+					circumferenceOf(100, 10) * remaining,
+				);
+			},
+		);
+
+		it("updates the dashoffset when the value changes", () => {
+			const [value, setValue] = createSignal(0);
+
+			const { getByTestId } = render(() => (
+				<Progress.Root value={value()}>
+					<Progress.Circle data-testid="circle" size={100} thickness={10}>
+						<Progress.CircleTrack />
+						<Progress.CircleRange data-testid="range" />
+					</Progress.Circle>
+				</Progress.Root>
+			));
+
+			const circle = getByTestId("circle");
+			const range = getByTestId("range");
+			const cssOffset = () =>
+				Number.parseFloat(
+					circle.style.getPropertyValue("--kb-progress-circle-offset"),
+				);
+			const circumference = circumferenceOf(100, 10);
+			expect(Number(range.getAttribute("stroke-dashoffset"))).toBeCloseTo(
+				circumference,
+			);
+			expect(cssOffset()).toBeCloseTo(circumference);
+
+			setValue(75);
+			flush();
+
+			expect(Number(range.getAttribute("stroke-dashoffset"))).toBeCloseTo(
+				circumference * 0.25,
+			);
+			expect(cssOffset()).toBeCloseTo(circumference * 0.25);
+			expect(range).toHaveAttribute("data-progress", "loading");
+
+			setValue(100);
+			flush();
+
+			expect(Number(range.getAttribute("stroke-dashoffset"))).toBeCloseTo(0);
+			expect(cssOffset()).toBeCloseTo(0);
+			expect(range).toHaveAttribute("data-progress", "complete");
+		});
+
+		it("renders a partial arc and data-indeterminate when indeterminate", () => {
+			const { getByTestId } = renderCircle({
+				indeterminate: true,
+				size: 100,
+				thickness: 10,
+			});
+
+			const circumference = circumferenceOf(100, 10);
+
+			for (const id of ["circle", "track", "range"]) {
+				const el = getByTestId(id);
+				expect(el).toHaveAttribute("data-indeterminate");
+				expect(el).not.toHaveAttribute("data-progress");
+			}
+
+			expect(
+				Number(getByTestId("range").getAttribute("stroke-dashoffset")),
+			).toBeCloseTo(circumference * 0.75);
+		});
+
+		it("merges user styles with the css variables", () => {
+			const { getByTestId } = render(() => (
+				<Progress.Root value={50}>
+					<Progress.Circle data-testid="circle" style={{ color: "red" }}>
+						<Progress.CircleRange />
+					</Progress.Circle>
+				</Progress.Root>
+			));
+
+			const circle = getByTestId("circle");
+			expect(circle.style.color).toBe("red");
+			expect(
+				Number.parseFloat(
+					circle.style.getPropertyValue("--kb-progress-circle-offset"),
+				),
+			).toBeCloseTo(circumferenceOf(48, 4) * 0.5);
+		});
+
+		it("renders a complete ring when minValue equals maxValue", () => {
+			const { getByTestId } = renderCircle({
+				value: 0,
+				minValue: 5,
+				maxValue: 5,
+				size: 100,
+				thickness: 10,
+			});
+
+			const offset = Number(
+				getByTestId("range").getAttribute("stroke-dashoffset"),
+			);
+			expect(Number.isFinite(offset)).toBe(true);
+			expect(offset).toBeCloseTo(0);
+			expect(
+				Number.parseFloat(
+					getByTestId("circle").style.getPropertyValue(
+						"--kb-progress-circle-offset",
+					),
+				),
+			).toBeCloseTo(0);
+		});
+	});
 });
 
 describe("Progress strict reads", () => {
@@ -289,11 +514,15 @@ describe("Progress strict reads", () => {
 					<Progress.Track {...extra}>
 						<Progress.Fill {...extra} />
 					</Progress.Track>
+					<Progress.Circle {...extra}>
+						<Progress.CircleTrack {...extra} />
+						<Progress.CircleRange {...extra} />
+					</Progress.Circle>
 				</Progress.Root>
 			));
 			flush();
 
-			expect(container.querySelectorAll("[data-extra]")).toHaveLength(5);
+			expect(container.querySelectorAll("[data-extra]")).toHaveLength(8);
 
 			const strict = warn.mock.calls
 				.map((c) => c.join(" "))
