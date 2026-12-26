@@ -137,7 +137,6 @@ export function RadioGroupItemInput<T extends ValidComponent = "input">(
 			//
 			// To prevent this, we need to force the input `checked` state to be in sync with our state.
 			target.checked = untrack(() => radioContext.isSelected());
-			radioGroupContext.syncInputs();
 		}
 		setIsInternalChangeEvent(false);
 	};

@@ -5,7 +5,6 @@ export interface RadioGroupContextValue {
 	isDefaultValue: (value: string) => boolean;
 	isSelectedValue: (value: string) => boolean;
 	setSelectedValue: (value: string) => void;
-	syncInputs: () => void;
 }
 
 export const RadioGroupContext = createContext<RadioGroupContextValue>();
