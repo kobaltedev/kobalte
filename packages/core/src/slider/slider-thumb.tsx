@@ -52,6 +52,7 @@ export interface SliderThumbCommonProps<T extends HTMLElement = HTMLElement> {
 	onPointerMove: JSX.EventHandlerUnion<T, PointerEvent>;
 	onPointerUp: JSX.EventHandlerUnion<T, PointerEvent>;
 	onPointerCancel: JSX.EventHandlerUnion<T, PointerEvent>;
+	onLostPointerCapture: JSX.EventHandlerUnion<T, PointerEvent>;
 	onFocus: JSX.EventHandlerUnion<T, FocusEvent>;
 	onBlur: JSX.EventHandlerUnion<T, FocusEvent>;
 	"aria-label": string | undefined;
@@ -104,6 +105,7 @@ export function SliderThumb<T extends ValidComponent = "span">(
 		"onPointerMove",
 		"onPointerUp",
 		"onPointerCancel",
+		"onLostPointerCapture",
 		"onFocus",
 		"onBlur",
 		...FORM_CONTROL_FIELD_PROP_NAMES,
@@ -219,6 +221,16 @@ export function SliderThumb<T extends ValidComponent = "span">(
 		endSlide(e.currentTarget as HTMLElement, e.pointerId);
 	};
 
+	const onLostPointerCapture: JSX.EventHandlerUnion<any, PointerEvent> = (
+		e,
+	) => {
+		e.stopPropagation();
+		callHandler(e, mergedProps.onLostPointerCapture);
+		if (context.state.isThumbDragging(index())) {
+			context.onSlideEnd?.();
+		}
+	};
+
 	const onFocus: JSX.EventHandlerUnion<any, FocusEvent> = (e) => {
 		callHandler(e, mergedProps.onFocus);
 		context.state.setFocusedThumb(index());
@@ -279,6 +291,7 @@ export function SliderThumb<T extends ValidComponent = "span">(
 				onPointerMove={onPointerMove}
 				onPointerUp={onPointerUp}
 				onPointerCancel={onPointerCancel}
+				onLostPointerCapture={onLostPointerCapture}
 				onFocus={onFocus}
 				onBlur={onBlur}
 				{...context.dataset()}

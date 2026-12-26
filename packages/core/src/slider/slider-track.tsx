@@ -18,6 +18,7 @@ export interface SliderTrackCommonProps<T extends HTMLElement = HTMLElement> {
 	onPointerMove: JSX.EventHandlerUnion<T, PointerEvent>;
 	onPointerUp: JSX.EventHandlerUnion<T, PointerEvent>;
 	onPointerCancel: JSX.EventHandlerUnion<T, PointerEvent>;
+	onLostPointerCapture: JSX.EventHandlerUnion<T, PointerEvent>;
 }
 
 export interface SliderTrackRenderProps
@@ -44,6 +45,7 @@ export function SliderTrack<T extends ValidComponent = "div">(
 		"onPointerMove",
 		"onPointerUp",
 		"onPointerCancel",
+		"onLostPointerCapture",
 	);
 
 	const [sRect, setRect] = createSignal<DOMRect>();
@@ -155,6 +157,20 @@ export function SliderTrack<T extends ValidComponent = "div">(
 		endSlide(e.target as HTMLElement, e.pointerId);
 	};
 
+	const onLostPointerCapture: JSX.EventHandlerUnion<
+		HTMLElement,
+		PointerEvent
+	> = (e) => {
+		callHandler(
+			e,
+			props.onLostPointerCapture as
+				| JSX.EventHandlerUnion<HTMLElement, PointerEvent>
+				| undefined,
+		);
+		setRect(undefined);
+		context.onSlideEnd?.();
+	};
+
 	return (
 		<Polymorphic<SliderTrackRenderProps>
 			as="div"
@@ -163,6 +179,7 @@ export function SliderTrack<T extends ValidComponent = "div">(
 			onPointerMove={onPointerMove}
 			onPointerUp={onPointerUp}
 			onPointerCancel={onPointerCancel}
+			onLostPointerCapture={onLostPointerCapture}
 			{...context.dataset()}
 			{...others}
 		/>

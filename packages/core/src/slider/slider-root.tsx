@@ -308,7 +308,7 @@ export function SliderRoot<T extends ValidComponent = "div">(
 			state.setThumbDragging(activeThumb, false);
 
 			// Don't steal the focus back if it moved away during the drag.
-			if (state.focusedThumb() !== undefined) {
+			if (state.focusedThumb() === activeThumb) {
 				(thumbs()[activeThumb].ref() as HTMLElement).focus();
 			}
 		}
