@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@solidjs/testing-library";
-import { flush } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { vi } from "vitest";
 
 import { FormValidationContext } from "../form-control/form-validation-context.ts";
@@ -163,6 +163,133 @@ describe("DatePicker", () => {
 		};
 		expect(range.start.getDate()).toBe(10);
 		expect(range.end.getDate()).toBe(20);
+	});
+
+	describe("form reset", () => {
+		const jan = (day: number) => new Date(2024, 0, day);
+
+		async function select(...isoDates: string[]) {
+			fireEvent.click(screen.getByRole("button", { expanded: false }));
+			await Promise.resolve();
+			for (const isoDate of isoDates) {
+				fireEvent.click(getCell(isoDate));
+				await Promise.resolve();
+			}
+		}
+
+		function renderInForm(props: any, onReset?: (e: Event) => void) {
+			const { container } = render(() => (
+				<form onReset={onReset}>
+					<DatePickerExample name="date" {...props} />
+				</form>
+			));
+			const form = container.querySelector("form")!;
+			return {
+				form,
+				submitted: () => new FormData(form).get("date"),
+				trigger: container.querySelector("button")!,
+			};
+		}
+
+		it.each([
+			{
+				selectionMode: "single",
+				defaultValue: jan(15),
+				picked: ["2024-01-20"],
+				changed: "2024-01-20",
+				initial: "2024-01-15",
+				text: "January 15, 2024",
+			},
+			{
+				selectionMode: "single",
+				placeholderValue: jan(15),
+				picked: ["2024-01-20"],
+				changed: "2024-01-20",
+				initial: "",
+				text: "Pick a date",
+			},
+			{
+				selectionMode: "multiple",
+				defaultValue: [jan(15), jan(16)],
+				picked: ["2024-01-20"],
+				changed: "2024-01-15,2024-01-16,2024-01-20",
+				initial: "2024-01-15,2024-01-16",
+				text: "January 15, 2024, January 16, 2024",
+			},
+			{
+				selectionMode: "range",
+				defaultValue: { start: jan(15), end: jan(16) },
+				picked: ["2024-01-20", "2024-01-22"],
+				changed: "2024-01-20/2024-01-22",
+				initial: "2024-01-15/2024-01-16",
+				text: "January 15, 2024 – January 16, 2024",
+			},
+		])(
+			"goes back to '$initial' in '$selectionMode' selection mode",
+			async ({ picked, changed, initial, text, ...props }) => {
+				const { form, submitted, trigger } = renderInForm({
+					...props,
+					closeOnSelect: true,
+				});
+
+				// Reset the untouched picker first, then twice after a change.
+				form.reset();
+				expect(submitted()).toBe(initial);
+
+				for (let i = 0; i < 2; i++) {
+					await select(...picked);
+					expect(submitted()).toBe(changed);
+					vi.runAllTimers();
+					await Promise.resolve();
+
+					form.reset();
+					expect(submitted()).toBe(initial);
+					expect(trigger).toHaveTextContent(text);
+				}
+			},
+		);
+
+		it("asks for the default of a controlled value without changing it", () => {
+			const onChange = vi.fn();
+			const { form, submitted, trigger } = renderInForm({
+				value: jan(20),
+				defaultValue: jan(15),
+				onChange,
+			});
+
+			form.reset();
+			expect(onChange).toHaveBeenCalledTimes(1);
+			expect(onChange).toHaveBeenCalledWith(jan(15));
+			expect(submitted()).toBe("2024-01-20");
+			expect(trigger).toHaveTextContent("January 20, 2024");
+		});
+
+		it("submits the default a controlled value is set to", () => {
+			const [value, setValue] = createSignal(jan(20));
+			const { form, submitted } = renderInForm({
+				get value() {
+					return value();
+				},
+				defaultValue: jan(15),
+				onChange: setValue,
+			});
+
+			form.reset();
+			expect(submitted()).toBe("2024-01-15");
+		});
+
+		it("keeps the selected date when the reset is canceled", async () => {
+			const { form, submitted, trigger } = renderInForm(
+				{ defaultValue: jan(15) },
+				(e) => e.preventDefault(),
+			);
+			await select("2024-01-20");
+
+			form.reset();
+			flush();
+			expect(submitted()).toBe("2024-01-20");
+			expect(trigger).toHaveTextContent("January 20, 2024");
+		});
 	});
 
 	it("marks the root invalid with a form error for its name", () => {

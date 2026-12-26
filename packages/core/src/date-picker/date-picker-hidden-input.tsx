@@ -1,4 +1,5 @@
 import { type RangeValue, visuallyHiddenStyles } from "@kobalte/utils";
+import { createEffect, createSignal } from "solid-js";
 
 import { toLocalISOString } from "../calendar/date-math.ts";
 import type { CalendarSelectionMode, DateValue } from "../calendar/types.ts";
@@ -21,6 +22,10 @@ export interface DatePickerHiddenInputProps {
  * there's no segmented text input to serve that role in this composition.
  */
 export function DatePickerHiddenInput(props: DatePickerHiddenInputProps) {
+	const [ref, setRef] = createSignal<HTMLInputElement | undefined>(undefined, {
+		ownedWrite: true,
+	});
+
 	const serializedValue = () => {
 		if (props.value == null) {
 			return "";
@@ -48,8 +53,20 @@ export function DatePickerHiddenInput(props: DatePickerHiddenInputProps) {
 		return `${toLocalISOString(range.start, "day")}/${toLocalISOString(range.end, "day")}`;
 	};
 
+	// Keep the `value` content attribute (`defaultValue`) in sync with the
+	// selection, because a native form reset puts it back into the input.
+	createEffect(
+		() => [ref(), serializedValue()] as const,
+		([el, value]) => {
+			if (el) {
+				el.defaultValue = value;
+			}
+		},
+	);
+
 	return (
 		<input
+			ref={setRef}
 			type="text"
 			tabindex={-1}
 			style={visuallyHiddenStyles}
