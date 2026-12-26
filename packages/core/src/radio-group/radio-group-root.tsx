@@ -185,15 +185,13 @@ export function RadioGroupRoot<T extends ValidComponent = "div">(
 	};
 
 	const setSelectedValue = (value: string) => {
-		if (formControlContext.isReadOnly() || formControlContext.isDisabled()) {
-			return;
+		if (!formControlContext.isReadOnly() && !formControlContext.isDisabled()) {
+			setSelected(value);
 		}
 
-		setSelected(value);
-
 		// Sync all radio input checked state in the group with the selected value.
-		// This is necessary because checked state might be out of sync
-		// (ex: when using controlled radio-group).
+		// This is necessary because checked state might be out of sync with our state
+		// (ex: when using controlled or readonly radio-group).
 		const rootEl = untrack(ref);
 		if (rootEl) {
 			for (const el of rootEl.querySelectorAll("[type='radio']")) {
