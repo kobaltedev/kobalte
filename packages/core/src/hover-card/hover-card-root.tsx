@@ -290,10 +290,8 @@ export function HoverCardRoot(props: HoverCardRootProps) {
 			<Popper
 				anchorRef={triggerRef}
 				contentRef={contentRef}
-				onCurrentPlacementChange={(value) => {
-					invalidatePolygon();
-					setCurrentPlacement(value);
-				}}
+				onPositionUpdate={invalidatePolygon}
+				onCurrentPlacementChange={setCurrentPlacement}
 				{...others}
 			/>
 		</HoverCardContext>
