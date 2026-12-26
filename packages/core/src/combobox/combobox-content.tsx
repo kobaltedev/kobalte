@@ -1,11 +1,9 @@
 import { createFocusTrap } from "@solid-primitives/focus";
-import {
-	createInertOthers,
-	type FocusOutsideEvent,
-	type InteractOutsideEvent,
-	type PointerDownOutsideEvent,
+import type {
+	FocusOutsideEvent,
+	InteractOutsideEvent,
+	PointerDownOutsideEvent,
 } from "@solid-primitives/interaction";
-
 import { combineStyle } from "@solid-primitives/props";
 import { createPreventScroll } from "@solid-primitives/scroll";
 import type { JSX, ValidComponent } from "@solidjs/web";
@@ -17,6 +15,7 @@ import {
 } from "../dismissable-layer/index.ts";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { Popper } from "../popper/index.tsx";
+import { createInertOutside } from "../primitives/create-inert-outside/index.ts";
 import {
 	type ComboboxDataSet,
 	useComboboxContext,
@@ -108,7 +107,8 @@ export function ComboboxContent<T extends ValidComponent = "div">(
 
 	// Inert everything except the content and control (better supported equivalent to setting aria-modal).
 	// Also include nested portalled layers. See: #766
-	createInertOthers(
+	createInertOutside(
+		ref,
 		() =>
 			[
 				ref(),
@@ -116,7 +116,6 @@ export function ComboboxContent<T extends ValidComponent = "div">(
 				...(nestedLayers() as HTMLElement[]),
 			].filter(Boolean) as HTMLElement[],
 		() => context.isOpen() && context.isModal(),
-		{ ignoreSelector: "[data-kb-top-layer], [data-live-announcer]" },
 	);
 
 	createPreventScroll({

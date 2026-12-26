@@ -31,6 +31,7 @@ import {
 	untrack,
 } from "solid-js";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
+import { createInsertionSignal } from "../primitives/create-insertion-signal/index.ts";
 import {
 	DismissableLayerContext,
 	type DismissableLayerContextValue,
@@ -229,16 +230,22 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 		{ preventDefault: false },
 	);
 
+	const [insertedElement, waitForInsertion] = createInsertionSignal();
+
 	// Register the layer whenever the element becomes available. This must react
 	// to `ref()` instead of running once on settle: when the content mounts late
 	// (e.g. Drawer opens after a state-machine step) the ref write has not landed
 	// yet at settle time, so a one-shot registration would be skipped for good and
 	// the layer would ignore Escape and outside interactions.
 	createEffect(
-		() => ref(),
-		(element) => {
+		() => [ref(), insertedElement()] as const,
+		([element]) => {
 			if (!element) {
 				return;
+			}
+
+			if (!element.isConnected) {
+				return waitForInsertion(element);
 			}
 
 			untrack(() => {
@@ -272,7 +279,8 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 	createEffect(
 		() => ({ ref: ref(), disabled: isPointerBlocking() }),
 		({ ref, disabled: disableOutsidePointerEvents }) => {
-			if (!ref) return;
+			// A detached layer isn't registered yet, see above.
+			if (!ref?.isConnected) return;
 
 			const layer = layerStack.find(ref);
 
