@@ -226,7 +226,7 @@ export function FileField<T extends ValidComponent = "div">(
 		// trigger on change
 		mergedProps.onFileChange?.({
 			acceptedFiles: remainingAcceptedFiles,
-			rejectedFiles: [...snapshot(rejectedFilesState)],
+			rejectedFiles: [],
 		});
 	};
 

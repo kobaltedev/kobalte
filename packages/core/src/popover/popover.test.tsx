@@ -46,6 +46,46 @@ describe("Popover", () => {
 		}
 	});
 
+	it("calls 'onCurrentPlacementChange' with the flipped placement (#547)", async () => {
+		// JSDOM has no layout, so give the viewport a size to flip in.
+		const root = document.documentElement;
+		const width = vi.spyOn(root, "clientWidth", "get").mockReturnValue(1000);
+		const height = vi.spyOn(root, "clientHeight", "get").mockReturnValue(1000);
+
+		try {
+			const onCurrentPlacementChange = vi.fn();
+
+			const { getByTestId } = render(() => (
+				<Popover.Root
+					defaultOpen
+					placement="top"
+					getAnchorRect={() => ({ x: 100, y: 0, width: 40, height: 20 })}
+					onCurrentPlacementChange={onCurrentPlacementChange}
+				>
+					<Popover.Trigger>trigger</Popover.Trigger>
+					<Popover.Content>
+						<Popover.Arrow data-testid="arrow" />
+						content
+					</Popover.Content>
+				</Popover.Root>
+			));
+
+			await waitFor(() => {
+				expect(onCurrentPlacementChange).toHaveBeenCalledExactlyOnceWith(
+					"bottom",
+				);
+			});
+
+			// The popover keeps following the placement itself.
+			await waitFor(() => {
+				expect(getByTestId("arrow").style.bottom).toBe("100%");
+			});
+		} finally {
+			width.mockRestore();
+			height.mockRestore();
+		}
+	});
+
 	describe("exit animation", () => {
 		const animations = installAnimationsMock();
 

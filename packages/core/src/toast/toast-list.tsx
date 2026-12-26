@@ -37,6 +37,7 @@ export interface ToastListCommonProps<T extends HTMLElement = HTMLElement> {
 	ref: Ref<T>;
 	onFocusIn: JSX.EventHandlerUnion<T, FocusEvent>;
 	onFocusOut: JSX.EventHandlerUnion<T, FocusEvent>;
+	onPointerDown: JSX.EventHandlerUnion<T, PointerEvent>;
 	onPointerMove: JSX.EventHandlerUnion<T, PointerEvent>;
 	onPointerLeave: JSX.EventHandlerUnion<T, PointerEvent>;
 }
@@ -68,9 +69,46 @@ export function ToastList<T extends ValidComponent = "div">(
 		"ref",
 		"onFocusIn",
 		"onFocusOut",
+		"onPointerDown",
 		"onPointerMove",
 		"onPointerLeave",
 	);
+
+	// A touch pointer is gone once lifted, but `:hover` can stay set after a tap.
+	let isTouchPointer = false;
+	let lastPointer: { x: number; y: number } | undefined;
+
+	// Whether `pauseOnPageIdle` is currently holding the timers.
+	let isWindowBlurred = false;
+
+	const isFocusInside = (el: HTMLElement | undefined) =>
+		Boolean(el?.contains((el.ownerDocument ?? document).activeElement));
+
+	const isPointerInside = (
+		el: HTMLElement | undefined,
+		hasOpenToasts: boolean,
+	) => {
+		if (!el || !hasOpenToasts || isTouchPointer || !el.matches(":hover")) {
+			return false;
+		}
+
+		// `:hover` can remain stale synchronously right after a toast is removed
+		// before the browser re-runs hit testing. When layout bounds and pointer
+		// coordinates are available, check whether the pointer is still in the list.
+		if (lastPointer) {
+			const rect = el.getBoundingClientRect();
+			if (rect.width > 0 || rect.height > 0) {
+				return (
+					lastPointer.x >= rect.left &&
+					lastPointer.x <= rect.right &&
+					lastPointer.y >= rect.top &&
+					lastPointer.y <= rect.bottom
+				);
+			}
+		}
+
+		return true;
+	};
 
 	const onFocusIn: JSX.EventHandlerUnion<HTMLElement, FocusEvent> = (e) => {
 		callHandler(
@@ -94,9 +132,24 @@ export function ToastList<T extends ValidComponent = "div">(
 		);
 
 		// The newly focused element isn't inside the toast list.
-		if (!ref()?.contains(e.relatedTarget as HTMLElement)) {
+		if (!isWindowBlurred && !ref()?.contains(e.relatedTarget as HTMLElement)) {
 			context.resumeAllTimer();
 		}
+	};
+
+	const onPointerDown: JSX.EventHandlerUnion<HTMLElement, PointerEvent> = (
+		e,
+	) => {
+		callHandler(
+			e,
+			props.onPointerDown as
+				| JSX.EventHandlerUnion<HTMLElement, PointerEvent>
+				| undefined,
+		);
+
+		// A tap may not fire pointermove.
+		isTouchPointer = e.pointerType === "touch";
+		lastPointer = isTouchPointer ? undefined : { x: e.clientX, y: e.clientY };
 	};
 
 	const onPointerMove: JSX.EventHandlerUnion<HTMLElement, PointerEvent> = (
@@ -108,6 +161,9 @@ export function ToastList<T extends ValidComponent = "div">(
 				| JSX.EventHandlerUnion<HTMLElement, PointerEvent>
 				| undefined,
 		);
+
+		isTouchPointer = e.pointerType === "touch";
+		lastPointer = isTouchPointer ? undefined : { x: e.clientX, y: e.clientY };
 
 		if (context.pauseOnInteraction() && !context.isPaused()) {
 			context.pauseAllTimer();
@@ -124,13 +180,40 @@ export function ToastList<T extends ValidComponent = "div">(
 				| undefined,
 		);
 
+		lastPointer = undefined;
+
 		// The current active element isn't inside the toast list.
-		if (!ref()?.contains((ref()?.ownerDocument ?? document).activeElement)) {
+		if (!isWindowBlurred && !isFocusInside(ref())) {
 			context.resumeAllTimer();
 		}
 	};
 
 	const hasToasts = createMemo(() => context.toasts().length > 0);
+
+	// Removing the hovered or focused toast doesn't fire pointerleave or focusout
+	// on the list, so resume the timers when a toast is removed and neither focus
+	// nor the pointer is still inside the list. While the window is blurred, they
+	// resume on window focus instead.
+	createEffect(
+		() => context.toasts().map((toast) => toast.id),
+		(ids, prevIds) => {
+			if (!prevIds?.some((id) => !ids.includes(id))) return;
+
+			if (
+				isWindowBlurred ||
+				!untrack(context.isPaused) ||
+				!untrack(context.pauseOnInteraction)
+			) {
+				return;
+			}
+
+			const el = untrack(ref);
+
+			if (!isFocusInside(el) && !isPointerInside(el, ids.length > 0)) {
+				context.resumeAllTimer();
+			}
+		},
+	);
 
 	createEffect(
 		() => [context.hotkey(), ref()] as const,
@@ -162,12 +245,37 @@ export function ToastList<T extends ValidComponent = "div">(
 
 			const win = untrack(ref)?.ownerDocument?.defaultView ?? window;
 
-			win.addEventListener("blur", context.pauseAllTimer);
-			win.addEventListener("focus", context.resumeAllTimer);
+			const onBlur = () => {
+				isWindowBlurred = true;
+				context.pauseAllTimer();
+			};
+
+			const onFocus = () => {
+				isWindowBlurred = false;
+				context.resumeAllTimer();
+			};
+
+			win.addEventListener("blur", onBlur);
+			win.addEventListener("focus", onFocus);
 
 			return () => {
-				win.removeEventListener("blur", context.pauseAllTimer);
-				win.removeEventListener("focus", context.resumeAllTimer);
+				win.removeEventListener("blur", onBlur);
+				win.removeEventListener("focus", onFocus);
+
+				// The window focus event would be missed from here on.
+				if (isWindowBlurred) {
+					isWindowBlurred = false;
+
+					const el = untrack(ref);
+					const open = untrack(hasToasts);
+					if (
+						!open ||
+						!untrack(context.pauseOnInteraction) ||
+						(!isFocusInside(el) && !isPointerInside(el, open))
+					) {
+						context.resumeAllTimer();
+					}
+				}
 			};
 		},
 	);
@@ -179,6 +287,7 @@ export function ToastList<T extends ValidComponent = "div">(
 			tabindex={-1}
 			onFocusIn={onFocusIn}
 			onFocusOut={onFocusOut}
+			onPointerDown={onPointerDown}
 			onPointerMove={onPointerMove}
 			onPointerLeave={onPointerLeave}
 			{...others}
