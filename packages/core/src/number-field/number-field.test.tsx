@@ -1092,6 +1092,281 @@ describe("NumberField form reset", () => {
 	});
 });
 
+describe("NumberField typing", () => {
+	const setup = (
+		props: NumberField.NumberFieldRootProps = {},
+		locale = "en-US",
+	) => {
+		const utils = render(() => (
+			<I18nProvider locale={locale}>
+				<form>
+					<NumberField.Root name="amount" {...props}>
+						<NumberField.Label>Amount</NumberField.Label>
+						<NumberField.Input />
+						<NumberField.HiddenInput />
+						<NumberField.IncrementTrigger>
+							Increment
+						</NumberField.IncrementTrigger>
+					</NumberField.Root>
+					<button type="reset">Reset</button>
+				</form>
+			</I18nProvider>
+		));
+		const input = utils.getByRole("spinbutton") as HTMLInputElement;
+		const form = input.form!;
+
+		return {
+			...utils,
+			input,
+			submitted: () => new FormData(form).get("amount"),
+			type: async (text: string) => {
+				for (const char of text) {
+					await userEvent.type(input, char);
+					flush();
+				}
+			},
+			commit: () => {
+				fireEvent.change(input);
+				flush();
+			},
+			// user-event fires a `change` of its own on blur.
+			blockChange: () =>
+				form.addEventListener("change", (e) => e.stopPropagation(), true),
+		};
+	};
+
+	for (const format of [true, false]) {
+		for (const text of ["1.5", "1.05", "-3", "-0.5", ".5"]) {
+			it(`types "${text}" key by key with format={${format}}`, async () => {
+				const onRawValueChange = vi.fn();
+				const { input, type, commit, submitted } = setup({
+					format,
+					onRawValueChange,
+				});
+
+				await type(text);
+				expect(input.value).toBe(text);
+				expect(onRawValueChange).toHaveBeenLastCalledWith(Number(text));
+
+				commit();
+				expect(input.value).toBe(String(Number(text)));
+				expect(submitted()).toBe(String(Number(text)));
+			});
+		}
+
+		it(`types a decimal into a controlled value with format={${format}}`, async () => {
+			const [value, setValue] = createSignal<string | number>("");
+			const { input, type } = setup({
+				format,
+				get value() {
+					return value();
+				},
+				// Hands the number back, so "1." comes back as 1.
+				onChange: (next: string | number) =>
+					setValue(next === "" ? "" : Number(next)),
+			});
+
+			await type("-1.05");
+			expect(input.value).toBe("-1.05");
+			expect(value()).toBe(-1.05);
+		});
+
+		it(`types a decimal into a controlled rawValue with format={${format}}`, async () => {
+			const [raw, setRaw] = createSignal(Number.NaN);
+			const { input, type } = setup({
+				format,
+				get rawValue() {
+					return raw();
+				},
+				onRawValueChange: setRaw,
+			});
+
+			await type("-1.05");
+			expect(input.value).toBe("-1.05");
+			expect(raw()).toBe(-1.05);
+		});
+	}
+
+	it("types the decimal separator of the locale and groups on commit", async () => {
+		const { input, type, commit, submitted } = setup({}, "de-DE");
+
+		await type("1234,05");
+		expect(input.value).toBe("1234,05");
+
+		commit();
+		expect(input.value).toBe("1.234,05");
+		expect(submitted()).toBe("1234.05");
+	});
+
+	it("keeps the typed text when a key is rejected", async () => {
+		const { input, type } = setup();
+
+		await type("1.x");
+		expect(input.value).toBe("1.");
+
+		await type("5");
+		expect(input.value).toBe("1.5");
+	});
+
+	// WebKit doesn't fire `change` when the last key was rejected.
+	for (const [name, leave] of [
+		["blur", (input: HTMLElement) => fireEvent.blur(input)],
+		["Enter", (input: HTMLElement) => fireEvent.keyUp(input, { key: "Enter" })],
+	] as const) {
+		it(`commits on ${name} without a change event after a rejected key`, async () => {
+			for (const [text, committed, props] of [
+				["1234x", "1,234", {}],
+				["1.x", "1", {}],
+				["-x", "", {}],
+				["150x", "100", { maxValue: 100 }],
+				["1.x", "1", { format: false }],
+				["-x", "", { format: false }],
+			] as const) {
+				const { input, type, blockChange, unmount } = setup(props);
+				blockChange();
+
+				await type(text);
+				expect(input.value).toBe(text.slice(0, -1));
+
+				leave(input);
+				flush();
+				expect(input.value).toBe(committed);
+				unmount();
+			}
+		});
+	}
+
+	it("commits once when both change and blur are fired", async () => {
+		const onChange = vi.fn();
+		const onRawValueChange = vi.fn();
+		const { input, type, blockChange } = setup({
+			maxValue: 1000,
+			onChange,
+			onRawValueChange,
+		});
+
+		await type("1234x");
+		onChange.mockClear();
+		onRawValueChange.mockClear();
+
+		// No flush in between, as when a script moves the focus.
+		fireEvent.change(input);
+		blockChange();
+		fireEvent.blur(input);
+		flush();
+		fireEvent.keyUp(input, { key: "Enter" });
+		flush();
+		expect(input.value).toBe("1,000");
+		expect(onChange.mock.calls).toEqual([["1,000"]]);
+		expect(onRawValueChange.mock.calls).toEqual([[1000]]);
+	});
+
+	it("forgets typed text that a parent replaced on blur", async () => {
+		const onChange = vi.fn();
+		const [value, setValue] = createSignal<string | number>("");
+		const { input, type, blockChange } = setup({
+			get value() {
+				return value();
+			},
+			onChange: (next: string | number) => {
+				onChange(next);
+				setValue(next);
+			},
+		});
+		blockChange();
+
+		await type("1.");
+		setValue(7000);
+		flush();
+		onChange.mockClear();
+		fireEvent.blur(input);
+		flush();
+		expect(onChange).not.toHaveBeenCalled();
+
+		setValue(1);
+		flush();
+		expect(input.value).toBe("1");
+	});
+
+	it("rejects a minus when `minValue` is not negative", async () => {
+		for (const format of [true, false]) {
+			const { input, type, unmount } = setup({ format, minValue: 0 });
+
+			await type("-");
+			expect(input.value).toBe("");
+			unmount();
+		}
+	});
+
+	it("shows the value of a parent that rejects the typed one", async () => {
+		const { input, type } = setup({ value: "", onChange: () => {} });
+
+		await type("-");
+		expect(input.value).toBe("");
+	});
+
+	it("shows the value a parent sets while the user is typing", async () => {
+		const [value, setValue] = createSignal<string | number>("");
+		const { input, type } = setup({
+			get value() {
+				return value();
+			},
+			onChange: setValue,
+		});
+
+		await type("-");
+		expect(input.value).toBe("-");
+		setValue("");
+		flush();
+		expect(input.value).toBe("");
+
+		await type("1.");
+		setValue(7000);
+		flush();
+		expect(input.value).toBe("7,000");
+	});
+
+	it("steps from the typed value and formats the result", async () => {
+		const { input, type, getByText } = setup();
+
+		await type("1000");
+		fireEvent.keyDown(input, { key: "ArrowUp" });
+		flush();
+		expect(input.value).toBe("1,001");
+		fireEvent.keyDown(input, { key: "ArrowDown" });
+		flush();
+		expect(input.value).toBe("1,000");
+
+		await userEvent.clear(input);
+		await type("1.");
+		fireEvent.click(getByText("Increment"));
+		flush();
+		expect(input.value).toBe("2");
+	});
+
+	it("drops the typed text on a form reset", async () => {
+		const { input, type, submitted, getByText } = setup();
+
+		await type("-");
+		fireEvent.click(getByText("Reset"));
+		flush();
+		expect(input.value).toBe("");
+		expect(submitted()).toBe("");
+	});
+
+	it("clears a lone minus on commit", async () => {
+		for (const format of [true, false]) {
+			const { input, type, commit, unmount } = setup({ format });
+
+			await type("-");
+			expect(input.value).toBe("-");
+			commit();
+			expect(input.value).toBe("");
+			unmount();
+		}
+	});
+});
+
 describe("NumberField controlled rawValue", () => {
 	it("follows a signal-driven rawValue without reactivity diagnostics", () => {
 		const diagnostics = captureReactivityDiagnostics();
