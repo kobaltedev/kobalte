@@ -231,6 +231,11 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 			: Number(value);
 	};
 
+	// The start of a number that `Number()` can't read yet: "-", "." or "-.".
+	const isPartialNumber = (value: string) =>
+		/^-?\.?$/.test(value) &&
+		(!value.startsWith("-") || mergedProps.minValue! < 0);
+
 	const isValidPartialValue = (value: string | number | undefined) =>
 		mergedProps.format && typeof value !== "number"
 			? numberParser().isValidPartialNumber(
@@ -238,9 +243,9 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 					mergedProps.minValue,
 					mergedProps.maxValue,
 				)
-			: !Number.isNaN(Number(value));
+			: !Number.isNaN(Number(value)) || isPartialNumber(String(value));
 
-	const [value, setValue] = createControllableSignal({
+	const [value, writeValue] = createControllableSignal({
 		value: () => mergedProps.value,
 		defaultValue: () => mergedProps.defaultValue ?? mergedProps.rawValue,
 		onChange: (value) => {
@@ -265,6 +270,33 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 		if (mergedProps.allowedInput !== undefined)
 			return mergedProps.allowedInput.test(char);
 		return true;
+	}
+
+	// The text the user is typing. Formatting it on every key would drop the
+	// parts that don't change the number yet ("-", "1.", "1.0"), so it is shown
+	// as typed until the input is committed or the value changes to another one.
+	const [typedText, setTypedText] = createSignal<string | undefined>(
+		undefined,
+		{ ownedWrite: true },
+	);
+	const shownText = createMemo(() => {
+		const typed = typedText();
+		const current = value();
+		const isCurrent =
+			typed !== undefined &&
+			(current === typed ||
+				// A controlled value can come back as the number that was typed.
+				(current !== undefined &&
+					current !== "" &&
+					Object.is(parseRawValue(typed), rawValue())));
+
+		return isCurrent ? typed : displayValue();
+	});
+
+	// Every write but typing replaces the typed text.
+	function setValue(next: string | number) {
+		setTypedText(undefined);
+		writeValue(next);
 	}
 
 	const { formControlContext } = createFormControl(formControlProps);
@@ -319,6 +351,9 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 	});
 
 	let caretPosition: number | null | undefined;
+	// Whether the input was written to after the last key, e.g. to take back a
+	// rejected one. WebKit doesn't fire `change` for the typed text after that.
+	let isInputRewritten = false;
 
 	const onInput: JSX.EventHandlerUnion<HTMLInputElement, InputEvent> = (e) => {
 		if (formControlContext.isReadOnly() || formControlContext.isDisabled()) {
@@ -331,7 +366,8 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 
 		if (isValidPartialValue(target.value)) {
 			if (e.inputType !== "insertText" || isAllowedInput(e.data || "")) {
-				setValue(target.value);
+				setTypedText(target.value);
+				writeValue(target.value);
 			}
 		} else {
 			if (e.inputType === "deleteContentBackward") {
@@ -340,6 +376,7 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 		}
 
 		caretPosition = cursorPosition;
+		isInputRewritten = false;
 		setInputEventCount((count) => count + 1);
 	};
 
@@ -366,10 +403,14 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 			// A reset button can also flush a parent's value or format change
 			// before native reset, so keep the defaults in sync with the result.
 			syncResetValues(values);
-			const { input, text } = values;
+			const { input } = values;
+			// Typed text that is dropped without a new value is replaced by the
+			// `value` binding of the input.
+			const text = untrack(shownText);
 			if (!input || input.value === text) return;
 
 			input.value = text;
+			isInputRewritten = true;
 
 			if (typeof input.selectionStart === "number") {
 				const position = Math.min(caretPosition ?? text.length, text.length);
@@ -385,8 +426,10 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 		generateId: (suffix: string) =>
 			`${untrack(() => access(formControlProps.id))}-${suffix}`,
 		formatNumber,
-		displayValue,
+		displayValue: shownText,
 		format: (nextRawValue?: number) => {
+			setTypedText(undefined);
+			isInputRewritten = false;
 			if (!mergedProps.format) return;
 			// A caller that just wrote the value passes it: the write is not
 			// visible to `context.rawValue()` until the next flush.
@@ -406,6 +449,13 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 			if (inputRef()) inputRef()!.value = formattedValue;
 
 			if (hiddenInputRef()) hiddenInputRef()!.value = String(rawValue);
+		},
+		commitTypedText: () => {
+			const typed = typedText();
+			if (typed === undefined) return;
+			// The value has changed to another one since.
+			if (shownText() !== typed) setTypedText(undefined);
+			else if (isInputRewritten) context.format();
 		},
 		onInput,
 		textValue: () => mergedProps.textValue,
