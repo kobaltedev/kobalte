@@ -10,10 +10,15 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { createRovingCollection } from "../primitives/create-roving-collection/index.ts";
 import {
 	type ComboboxDataSet,
 	useComboboxContext,
 } from "./combobox-context.tsx";
+import {
+	ComboboxControlContext,
+	type ComboboxControlContextValue,
+} from "./combobox-control-context.tsx";
 
 export interface ComboboxControlState<Option> {
 	/** The selected options. */
@@ -68,6 +73,22 @@ export function ComboboxControl<Option, T extends ValidComponent = "div">(
 
 	const selectionManager = () => context.listState().selectionManager();
 
+	// Backs the optional `Combobox.ControlItem` chips (roving focus between
+	// selected options). Unused, and effectively free, when the consumer
+	// renders `selectedOptions()` some other way instead.
+	const {
+		DomCollectionProvider,
+		listState: rovingListState,
+		focusItemAt,
+		focusLastItem,
+	} = createRovingCollection();
+
+	const controlContext: ComboboxControlContextValue = {
+		rovingListState,
+		focusItemAt,
+		focusLastItem,
+	};
+
 	return (
 		<Polymorphic<ComboboxControlRenderProps>
 			as="div"
@@ -81,15 +102,19 @@ export function ComboboxControl<Option, T extends ValidComponent = "div">(
 			{...formControlContext.dataset()}
 			{...others}
 		>
-			<ComboboxControlChild
-				state={{
-					selectedOptions: () => context.selectedOptions(),
-					remove: (option) => context.removeOptionFromSelection(option),
-					clear: () => selectionManager().clearSelection(),
-				}}
-			>
-				{props.children}
-			</ComboboxControlChild>
+			<ComboboxControlContext value={controlContext}>
+				<DomCollectionProvider>
+					<ComboboxControlChild
+						state={{
+							selectedOptions: () => context.selectedOptions(),
+							remove: (option) => context.removeOptionFromSelection(option),
+							clear: () => selectionManager().clearSelection(),
+						}}
+					>
+						{props.children}
+					</ComboboxControlChild>
+				</DomCollectionProvider>
+			</ComboboxControlContext>
 		</Polymorphic>
 	);
 }
