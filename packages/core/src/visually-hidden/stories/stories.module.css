@@ -1,0 +1,11 @@
+.wrapper {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	font-family: sans-serif;
+	font-size: 14px;
+}
+
+.outlined {
+	outline: 1px dashed hsl(0 72% 51%);
+}
