@@ -122,6 +122,7 @@ export function ComboboxContent<T extends ValidComponent = "div">(
 	createPreventScroll({
 		element: ref,
 		enabled: () => context.contentPresent() && context.preventScroll(),
+		allowPinchZoom: true,
 	});
 
 	createFocusTrap({

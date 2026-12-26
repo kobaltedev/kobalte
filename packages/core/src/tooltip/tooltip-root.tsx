@@ -434,8 +434,8 @@ export function TooltipRoot(props: TooltipRootProps) {
 			<Popper
 				anchorRef={triggerRef}
 				contentRef={contentRef}
+				onPositionUpdate={invalidatePolygon}
 				onCurrentPlacementChange={(value) => {
-					invalidatePolygon();
 					setCurrentPlacement(value);
 					mergedProps.onCurrentPlacementChange?.(value);
 				}}
