@@ -372,6 +372,21 @@ describe("Menubar", () => {
 		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "false");
 	});
 
+	it("closes a hover-opened menu on the first click after the pointer leaves the trigger", async () => {
+		const { getByText } = render(commonUI);
+
+		await hoverAndClick(getByText("Test 1"));
+		fireEvent.mouseOver(getByText("Test 2"));
+		await flush();
+		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "true");
+
+		fireEvent.mouseLeave(getByText("Test 2"));
+		await flush();
+
+		await hoverAndClick(getByText("Test 2"));
+		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "false");
+	});
+
 	it("opens another menu on the first click after an item is selected", async () => {
 		const { getByText } = render(commonUI);
 

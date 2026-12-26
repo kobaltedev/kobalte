@@ -37,6 +37,7 @@ export interface MenuTriggerCommonProps<T extends HTMLElement = HTMLElement>
 	onClick: JSX.EventHandlerUnion<T, MouseEvent>;
 	onKeyDown: JSX.EventHandlerUnion<T, KeyboardEvent>;
 	onMouseOver: JSX.EventHandlerUnion<T, MouseEvent>;
+	onMouseLeave: JSX.EventHandlerUnion<T, MouseEvent>;
 	onFocus: JSX.EventHandlerUnion<T, FocusEvent>;
 }
 
@@ -101,6 +102,7 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 		"onClick",
 		"onKeyDown",
 		"onMouseOver",
+		"onMouseLeave",
 		"onFocus",
 	);
 
@@ -137,12 +139,17 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 	// The click that follows must keep it open instead of closing it.
 	let openedByHover = false;
 
-	createEffect(
-		() => context.isOpen(),
-		(isOpen) => {
-			if (!isOpen) openedByHover = false;
-		},
-	);
+	if (
+		optionalMenubarContext !== undefined &&
+		optionalNavigationMenuContext === undefined
+	) {
+		createEffect(
+			() => context.isOpen(),
+			(isOpen) => {
+				if (!isOpen) openedByHover = false;
+			},
+		);
+	}
 
 	const handleClick = () => {
 		if (optionalMenubarContext !== undefined) {
@@ -261,6 +268,12 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 		}
 	};
 
+	const onMouseLeave: JSX.EventHandlerUnion<HTMLElement, MouseEvent> = (e) => {
+		callHandler(e, mergedProps.onMouseLeave);
+
+		openedByHover = false;
+	};
+
 	const onFocus: JSX.EventHandlerUnion<HTMLElement, FocusEvent> = (e) => {
 		callHandler(e, mergedProps.onFocus);
 
@@ -311,6 +324,7 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 			}
 			onPointerDown={onPointerDown}
 			onMouseOver={onMouseOver}
+			onMouseLeave={onMouseLeave}
 			onClick={onClick}
 			onKeyDown={onKeyDown}
 			onFocus={onFocus}
