@@ -72,6 +72,23 @@ export type MenubarRootProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
 > = MenubarRootOptions & Partial<MenubarRootCommonProps<ElementOf<T>>>;
 
+interface MenuEntry {
+	value: string;
+	refs: Array<HTMLElement>;
+	triggerRef?: Accessor<HTMLElement | undefined>;
+}
+
+/** The trigger accessor identifies a menu even when its value changes. */
+function isSameMenu(
+	menu: MenuEntry,
+	value: string,
+	triggerRef: MenuEntry["triggerRef"],
+) {
+	return triggerRef !== undefined
+		? menu.triggerRef === triggerRef
+		: menu.value === value;
+}
+
 /**
  * A visually persistent menu common in desktop applications that provides quick access to a consistent set of commands.
  */
@@ -116,29 +133,35 @@ export function MenubarRoot<T extends ValidComponent = "div">(
 		{ ownedWrite: true },
 	);
 
-	const [menuRefs, setMenuRefs] = createSignal<Map<string, Array<HTMLElement>>>(
-		new Map<string, Array<HTMLElement>>(),
+	const [menuEntries, setMenuEntries] = createSignal<MenuEntry[]>([]);
+
+	const menuRefs = createMemo(
+		() => new Map(menuEntries().map(({ value, refs }) => [value, refs])),
 	);
 
-	const menuTriggers = new Map<string, Accessor<HTMLElement | undefined>>();
-
-	const moveMenu = (direction: 1 | -1) => {
-		const menus = [...menuRefs().keys()];
+	const findMenu = (direction: 1 | -1) => {
+		const menus = [...menuEntries()];
 		const current = value();
 		if (direction === -1 && current != null) menus.reverse();
 
-		const currentIndex = current == null ? -1 : menus.indexOf(current);
-		const isEnabled = (menu: string) =>
-			!menuTriggers
-				.get(menu)?.()
-				?.matches(":disabled, [data-disabled], [aria-disabled='true']");
-		const next =
+		const currentIndex =
+			current == null ? -1 : menus.findIndex((menu) => menu.value === current);
+		const isEnabled = ({ triggerRef }: MenuEntry) =>
+			!triggerRef?.()?.matches(
+				":disabled, [data-disabled], [aria-disabled='true']",
+			);
+
+		return (
 			menus.slice(currentIndex + 1).find(isEnabled) ??
 			(mergedProps.loop
-				? menus.slice(0, currentIndex).find(isEnabled)
-				: undefined);
+				? menus.slice(0, Math.max(currentIndex, 0)).find(isEnabled)
+				: undefined)
+		);
+	};
 
-		if (next !== undefined) setValue(next);
+	const moveMenu = (direction: 1 | -1) => {
+		const next = findMenu(direction);
+		if (next !== undefined) setValue(next.value);
 	};
 
 	const [autoFocusMenu, setAutoFocusMenu] = createControllableSignal({
@@ -165,28 +188,25 @@ export function MenubarRoot<T extends ValidComponent = "div">(
 		menus: () => new Set([...menuRefs().keys()]),
 		menuRefs: () => [...menuRefs().values()].flat(),
 		menuRefMap: () => menuRefs(),
-		registerMenu: (value, refs, triggerRef = () => undefined) => {
-			menuTriggers.set(value, triggerRef);
-			setMenuRefs((prev) => {
-				const map = new Map<string, Array<HTMLElement>>();
-				for (const [key, val] of prev) {
-					map.set(key, val);
-				}
-				map.set(value, refs);
-				return map;
+		registerMenu: (value, refs, triggerRef) => {
+			setMenuEntries((prev) => {
+				const entry = { value, refs, triggerRef };
+				const index = prev.findIndex((menu) =>
+					isSameMenu(menu, value, triggerRef),
+				);
+				// Replace in place so a menu keeps its position when its value changes.
+				return index === -1
+					? [...prev, entry]
+					: prev.map((menu, i) => (i === index ? entry : menu));
 			});
 		},
-		unregisterMenu: (value: string) => {
-			menuTriggers.delete(value);
-			setMenuRefs((prev) => {
-				prev.delete(value);
-				const map = new Map<string, Array<HTMLElement>>();
-				for (const [key, val] of prev) {
-					map.set(key, val);
-				}
-				return map;
-			});
+		unregisterMenu: (value, triggerRef) => {
+			setMenuEntries((prev) =>
+				prev.filter((menu) => !isSameMenu(menu, value, triggerRef)),
+			);
 		},
+		hasNextMenu: () => findMenu(1) !== undefined,
+		hasPreviousMenu: () => findMenu(-1) !== undefined,
 		nextMenu: () => moveMenu(1),
 		previousMenu: () => moveMenu(-1),
 		closeMenu: () => {

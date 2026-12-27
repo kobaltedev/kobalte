@@ -285,7 +285,7 @@ export function Menu(props: MenuProps) {
 	// REACTIVE_WRITE_IN_OWNED_SCOPE for a signal write inside `onCleanup`.
 	onSettled(() => () => {
 		if (parentMenuContext !== undefined) return;
-		optionalMenubarContext?.unregisterMenu(rootContext.value()!);
+		optionalMenubarContext?.unregisterMenu(rootContext.value()!, triggerRef);
 	});
 
 	const dataset: Accessor<MenuDataSet> = createMemo(() => ({

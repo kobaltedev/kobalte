@@ -36,7 +36,14 @@ export interface MenubarContextValue {
 		refs: Array<HTMLElement>,
 		triggerRef?: Accessor<HTMLElement | undefined>,
 	) => void;
-	unregisterMenu: (value: string) => void;
+	unregisterMenu: (
+		value: string,
+		triggerRef?: Accessor<HTMLElement | undefined>,
+	) => void;
+	/** Whether `nextMenu` has an enabled menu to move to. */
+	hasNextMenu: () => boolean;
+	/** Whether `previousMenu` has an enabled menu to move to. */
+	hasPreviousMenu: () => boolean;
 	nextMenu: () => void;
 	previousMenu: () => void;
 	closeMenu: () => void;

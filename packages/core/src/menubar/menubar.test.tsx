@@ -913,5 +913,64 @@ describe("Menubar", () => {
 			await flush();
 			expect(onValueChange).not.toHaveBeenCalled();
 		});
+
+		it.each(["ArrowRight", "ArrowLeft"])(
+			"keeps the menu open on %s when there is no other menu to move to",
+			async (key) => {
+				const { getByText, setDisableLast } = renderMenubar();
+				setDisableLast(true);
+				await flush();
+				await pointerClick(getByText("First"));
+				const item = getByText("First item");
+				item.focus();
+
+				fireEvent.keyDown(item, { key });
+				await flush();
+				expect(getByText("First item")).toBeVisible();
+				expect(getByText("First")).toHaveAttribute("aria-expanded", "true");
+				expect(document.body).not.toHaveFocus();
+			},
+		);
+	});
+
+	describe("navigation after a menu value changes", () => {
+		const renderMenubar = () => {
+			const [values, setValues] = createSignal(["a", "b", "c"]);
+			const onValueChange = vi.fn();
+			const menu = (index: number) => (
+				<Menubar.Menu value={values()[index]}>
+					<Menubar.Trigger>{`Trigger ${index}`}</Menubar.Trigger>
+				</Menubar.Menu>
+			);
+			return {
+				...render(() => (
+					<Menubar.Root onValueChange={onValueChange}>
+						{menu(0)}
+						{menu(1)}
+						{menu(2)}
+					</Menubar.Root>
+				)),
+				setValues,
+				onValueChange,
+			};
+		};
+
+		it.each([
+			{ name: "renamed", values: ["a", "b2", "c"] },
+			{ name: "swapped", values: ["b", "a", "c"] },
+		])("keeps the menu order when values are $name", async ({ values }) => {
+			const { getByText, setValues, onValueChange } = renderMenubar();
+			setValues(values);
+			await flush();
+			fireEvent.focus(getByText("Trigger 2"));
+			await flush();
+
+			for (const index of [1, 0, 2]) {
+				fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" });
+				await flush();
+				expect(onValueChange).toHaveBeenLastCalledWith(values[index]);
+				expect(getByText(`Trigger ${index}`)).toHaveFocus();
+			}
+		});
 	});
 });
