@@ -470,6 +470,8 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 		hiddenInputRef,
 		setHiddenInputRef,
 		varyValue: (offset) => {
+			if (formControlContext.isReadOnly() || formControlContext.isDisabled())
+				return;
 			let rawValue = context.rawValue() ?? 0;
 			if (Number.isNaN(rawValue)) rawValue = 0;
 
