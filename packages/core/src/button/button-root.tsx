@@ -12,7 +12,7 @@
  * https://github.com/ariakit/ariakit/blob/8a13899ff807bbf39f3d89d2d5964042ba4d5287/packages/ariakit/src/button/button.ts
  */
 
-import type { ValidComponent } from "@solidjs/web";
+import type { JSX, ValidComponent } from "@solidjs/web";
 import {
 	createMemo,
 	createSignal,
@@ -35,7 +35,9 @@ export interface ButtonRootOptions {}
 export interface ButtonRootCommonProps<T extends HTMLElement = HTMLElement> {
 	/** Whether the button is disabled. */
 	disabled: boolean | undefined;
-	type: string | undefined;
+	type: T extends HTMLButtonElement
+		? JSX.ButtonHTMLAttributes<T>["type"]
+		: string | undefined;
 	ref: Ref<T>;
 	tabindex: number | string | undefined;
 }
