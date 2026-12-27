@@ -421,7 +421,9 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 					/>
 				}
 			>
-				<Popper.Positioner>
+				<Popper.Positioner
+					style={{ "pointer-events": context.isOpen() ? undefined : "none" }}
+				>
 					<DismissableLayer<
 						Component<
 							Omit<

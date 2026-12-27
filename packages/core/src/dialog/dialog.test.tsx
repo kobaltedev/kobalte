@@ -16,6 +16,7 @@ import { createSignal, flush } from "solid-js";
 import { vi } from "vitest";
 
 import { DismissableLayer } from "../dismissable-layer/index.ts";
+import * as Popover from "../popover/index.tsx";
 import * as Dialog from ".";
 
 describe("Dialog", () => {
@@ -232,12 +233,16 @@ describe("Dialog", () => {
 		it("should keep the content mounted until its exit animation finishes", async () => {
 			const { getByRole, queryByRole, queryByTestId, setOpen } = renderDialog();
 
-			const finish = animations.animate(getByRole("dialog"));
+			const content = getByRole("dialog");
+			expect(content.style.pointerEvents).toBe("auto");
+			const finish = animations.animate(content);
 
 			setOpen(false);
 			await wait();
 
 			expect(queryByRole("dialog")).toBeInTheDocument();
+			expect(content).toHaveAttribute("data-closed");
+			expect(content.style.pointerEvents).toBe("none");
 			expect(queryByTestId("overlay")).not.toBeInTheDocument();
 
 			finish();
@@ -266,6 +271,63 @@ describe("Dialog", () => {
 			await wait();
 
 			expect(queryByTestId("overlay")).not.toBeInTheDocument();
+		});
+
+		const renderNested = async (forceMount?: boolean) => {
+			const [open, setOpen] = createSignal(true);
+
+			render(() => (
+				<Dialog.Root open={open()} forceMount={forceMount}>
+					<Dialog.Portal>
+						<Dialog.Content data-testid="outer">
+							<Popover.Root defaultOpen>
+								<Popover.Trigger>trigger</Popover.Trigger>
+								<Popover.Portal>
+									<Popover.Content data-testid="inner">inner</Popover.Content>
+								</Popover.Portal>
+							</Popover.Root>
+						</Dialog.Content>
+					</Dialog.Portal>
+				</Dialog.Root>
+			));
+
+			await wait();
+			const inner = screen.getByTestId("inner");
+			const positioner = inner.closest<HTMLElement>(
+				"[data-popper-positioner]",
+			)!;
+
+			return { setOpen, inner, positioner };
+		};
+
+		it("should let clicks through open layers nested in exiting content", async () => {
+			const { setOpen, inner, positioner } = await renderNested();
+			expect(inner.style.pointerEvents).toBe("auto");
+			expect(positioner.style.pointerEvents).not.toBe("none");
+
+			animations.animate(screen.getByTestId("outer"));
+			setOpen(false);
+			await wait();
+
+			expect(inner).toBeInTheDocument();
+			expect(inner.style.pointerEvents).toBe("none");
+			expect(positioner.style.pointerEvents).toBe("none");
+
+			setOpen(true);
+			await wait();
+			expect(inner.style.pointerEvents).toBe("auto");
+			expect(positioner.style.pointerEvents).not.toBe("none");
+		});
+
+		it("should keep open layers nested in closed force-mounted content interactive", async () => {
+			const { setOpen, inner, positioner } = await renderNested(true);
+
+			setOpen(false);
+			await wait();
+
+			expect(screen.getByTestId("outer").style.pointerEvents).toBe("none");
+			expect(inner.style.pointerEvents).toBe("auto");
+			expect(positioner.style.pointerEvents).not.toBe("none");
 		});
 
 		it("should respect custom overlay pointer events during exit", async () => {

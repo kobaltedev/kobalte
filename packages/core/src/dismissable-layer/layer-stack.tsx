@@ -15,6 +15,7 @@
 export interface LayerModel {
 	node: HTMLElement;
 	isPointerBlocking?: boolean;
+	isClosed: boolean;
 	dismiss?: VoidFunction;
 }
 
@@ -84,11 +85,14 @@ function removeLayer(node: HTMLElement) {
 	layers.splice(index, 1);
 }
 
+function assignPointerEventToLayer({ node, isClosed }: LayerModel) {
+	node.style.pointerEvents =
+		isClosed || isBelowPointerBlockingLayer(node) ? "none" : "auto";
+}
+
 function assignPointerEventToLayers() {
-	for (const { node } of layers) {
-		node.style.pointerEvents = isBelowPointerBlockingLayer(node)
-			? "none"
-			: "auto";
+	for (const layer of layers) {
+		assignPointerEventToLayer(layer);
 	}
 }
 
@@ -135,6 +139,7 @@ export const layerStack = {
 	removeLayer,
 	indexOf,
 	find,
+	assignPointerEventToLayer,
 	assignPointerEventToLayers,
 	disableBodyPointerEvents,
 	restoreBodyPointerEvents,
