@@ -318,6 +318,36 @@ describe("TimeField", () => {
 		expect(getExplicitGroup("group")).toHaveAttribute("aria-invalid");
 	});
 
+	it.each<[string, Time, TimeField.TimeFieldRootOptions, boolean]>([
+		["only a minute", { minute: 30 }, { min: { hour: 9 } }, false],
+		[
+			"an hour min can still allow",
+			{ hour: 10 },
+			{ min: { hour: 10, minute: 30 } },
+			false,
+		],
+		["an hour before min", { hour: 8 }, { min: { hour: 9 } }, true],
+		["an hour after max", { hour: 18 }, { max: { hour: 17, minute: 0 } }, true],
+		[
+			"a missing second that can't reach min",
+			{ hour: 8, minute: 59 },
+			{ min: { hour: 9 }, granularity: "second" },
+			true,
+		],
+		[
+			"a hidden minute, which counts as 0",
+			{ hour: 9 },
+			{ min: { hour: 9, minute: 30 }, granularity: "hour" },
+			true,
+		],
+	])("validates a partial time with %s", (_, value, props, isInvalid) => {
+		const { getByRole } = render(() => (
+			<TimeFieldExample value={value} {...props} />
+		));
+
+		expect(getByRole("group").hasAttribute("aria-invalid")).toBe(isInvalid);
+	});
+
 	it("serializes the display string into the hidden input", () => {
 		const { container } = render(() => (
 			<TimeFieldExample
