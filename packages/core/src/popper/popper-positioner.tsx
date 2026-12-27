@@ -1,6 +1,7 @@
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { omit, type Ref, untrack } from "solid-js";
+import { useOptionalDismissableLayerContext } from "../dismissable-layer/dismissable-layer-context.tsx";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -34,6 +35,7 @@ export function PopperPositioner<T extends ValidComponent = "div">(
 	props: PolymorphicProps<T, PopperPositionerProps<T>>,
 ) {
 	const context = usePopperContext();
+	const parentLayer = useOptionalDismissableLayerContext();
 
 	const others = omit(props as PopperPositionerProps, "ref", "style");
 
@@ -48,13 +50,17 @@ export function PopperPositioner<T extends ValidComponent = "div">(
 			}
 			data-popper-positioner=""
 			style={combineStyle(
-				{
-					position: "absolute",
-					top: 0,
-					left: 0,
-					"min-width": "max-content",
-				},
-				props.style,
+				combineStyle(
+					{
+						position: "absolute",
+						top: 0,
+						left: 0,
+						"min-width": "max-content",
+					},
+					props.style,
+				),
+				// Portalled content doesn't inherit this from the exiting layer.
+				parentLayer?.isExiting() ? { "pointer-events": "none" } : {},
 			)}
 			{...others}
 		/>
