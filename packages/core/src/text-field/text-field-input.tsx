@@ -122,6 +122,7 @@ export function TextFieldInputBase<T extends ValidComponent = "input">(
 			aria-label={fieldProps.ariaLabel()}
 			aria-labelledby={fieldProps.ariaLabelledBy()}
 			aria-describedby={fieldProps.ariaDescribedBy()}
+			aria-errormessage={formControlContext.errorMessageId()}
 			aria-invalid={
 				formControlContext.validationState() === "invalid" ? "true" : undefined
 			}
