@@ -1,6 +1,6 @@
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { omit, type Ref, untrack } from "solid-js";
+import { omit, onSettled, type Ref, untrack } from "solid-js";
 import { useOptionalDismissableLayerContext } from "../dismissable-layer/dismissable-layer-context.tsx";
 import {
 	type ElementOf,
@@ -39,14 +39,27 @@ export function PopperPositioner<T extends ValidComponent = "div">(
 
 	const others = omit(props as PopperPositionerProps, "ref", "style");
 
+	let element: HTMLElement | undefined;
+
+	const setRef = (el: HTMLElement) => {
+		element = el;
+		context.setPositionerRef(el);
+	};
+
+	// The popper root outlives the positioner, so clear the ref to stop
+	// `autoUpdate` once the content is unmounted. A positioner that was mounted
+	// in the meantime keeps its own ref.
+	// Clear it through onSettled's cleanup: Solid 2.0.5 throws
+	// REACTIVE_WRITE_IN_OWNED_SCOPE for a signal write inside `onCleanup`.
+	onSettled(() => () => {
+		context.setPositionerRef((prev) => (prev === element ? undefined : prev));
+	});
+
 	return (
 		<Polymorphic<PopperPositionerRenderProps>
 			as="div"
 			ref={
-				[
-					context.setPositionerRef,
-					untrack(() => props.ref) as (el: HTMLElement) => void,
-				] as any
+				[setRef, untrack(() => props.ref) as (el: HTMLElement) => void] as any
 			}
 			data-popper-positioner=""
 			style={combineStyle(
