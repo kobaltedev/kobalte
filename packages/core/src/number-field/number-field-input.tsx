@@ -271,6 +271,8 @@ export function NumberFieldInput<T extends ValidComponent = "input">(
 				callHandler(e, mergedProps.onWheel);
 				if (
 					!context.changeOnWheel() ||
+					formControlContext.isDisabled() ||
+					formControlContext.isReadOnly() ||
 					document.activeElement !== context.inputRef()
 				)
 					return;

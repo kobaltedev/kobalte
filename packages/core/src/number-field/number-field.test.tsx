@@ -449,6 +449,50 @@ describe("NumberField", () => {
 		expect(input).toHaveAttribute("aria-readonly", "true");
 	});
 
+	it("does not change value via triggers or wheel when readOnly", () => {
+		const onChange = vi.fn();
+		const { getByRole, getByTestId } = render(() => (
+			<NumberField.Root defaultValue={5} readOnly onChange={onChange}>
+				<NumberField.Input />
+				<NumberField.IncrementTrigger data-testid="inc" />
+				<NumberField.DecrementTrigger data-testid="dec" />
+			</NumberField.Root>
+		));
+		flush();
+		const input = getByRole("spinbutton") as HTMLInputElement;
+		const inc = getByTestId("inc");
+		const dec = getByTestId("dec");
+		expect(inc).toBeDisabled();
+		expect(dec).toBeDisabled();
+		fireEvent.click(inc);
+		fireEvent.click(dec);
+		input.focus();
+		const wheel = new WheelEvent("wheel", { deltaY: -1, cancelable: true });
+		input.dispatchEvent(wheel);
+		flush();
+		expect(wheel.defaultPrevented).toBe(false);
+		expect(input.value).toBe("5");
+		expect(onChange).not.toHaveBeenCalled();
+	});
+
+	it("does not change value via non-button triggers when disabled", () => {
+		const onChange = vi.fn();
+		const { getByRole, getByTestId } = render(() => (
+			<NumberField.Root defaultValue={5} disabled onChange={onChange}>
+				<NumberField.Input />
+				<NumberField.IncrementTrigger as="div" data-testid="inc" />
+				<NumberField.DecrementTrigger as="div" data-testid="dec" />
+			</NumberField.Root>
+		));
+		flush();
+		for (const id of ["inc", "dec"]) {
+			fireEvent.click(getByTestId(id));
+			flush();
+			expect(getByRole("spinbutton")).toHaveValue("5");
+		}
+		expect(onChange).not.toHaveBeenCalled();
+	});
+
 	it("syncs input and hidden input", async () => {
 		const { getByTestId } = render(() => (
 			<NumberField.Root defaultValue={4}>
