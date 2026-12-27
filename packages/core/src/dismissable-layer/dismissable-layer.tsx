@@ -39,6 +39,9 @@ import {
 import { isInTopLayer, layerStack } from "./layer-stack.tsx";
 
 export interface DismissableLayerOptions {
+	/** Closed content can remain mounted during its exit animation or with forceMount. */
+	"data-closed"?: string;
+
 	/**
 	 * When `true`, hover/focus/click interactions will be disabled on elements outside
 	 * the layer. Users will need to click twice on outside elements to
@@ -123,6 +126,7 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 		"bypassTopMostLayerCheck",
 		"_nestedLayersSetter",
 	);
+	const isClosed = () => props["data-closed"] != null;
 	const isPointerBlocking = createMemo(() => props.disableOutsidePointerEvents);
 	// Child layers registered with this one. Every change is also handed to the
 	// owning content component through `_nestedLayersSetter`, so it can keep
@@ -245,6 +249,7 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 				layerStack.addLayer({
 					node: element,
 					isPointerBlocking: isPointerBlocking(),
+					isClosed: isClosed(),
 					dismiss: props.onDismiss,
 				});
 
@@ -267,6 +272,19 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 				layerStack.restoreBodyPointerEvents(element);
 			};
 		},
+	);
+
+	// A non-modal layer can close without changing the body's pointer lock.
+	createEffect(
+		isClosed,
+		(closed) => {
+			const layer = layerStack.find(untrack(ref));
+			if (layer) {
+				layer.isClosed = closed;
+				layerStack.assignPointerEventToLayer(layer);
+			}
+		},
+		{ defer: true },
 	);
 
 	createEffect(

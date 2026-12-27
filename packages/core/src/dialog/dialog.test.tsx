@@ -232,12 +232,16 @@ describe("Dialog", () => {
 		it("should keep the content mounted until its exit animation finishes", async () => {
 			const { getByRole, queryByRole, queryByTestId, setOpen } = renderDialog();
 
-			const finish = animations.animate(getByRole("dialog"));
+			const content = getByRole("dialog");
+			expect(content.style.pointerEvents).toBe("auto");
+			const finish = animations.animate(content);
 
 			setOpen(false);
 			await wait();
 
 			expect(queryByRole("dialog")).toBeInTheDocument();
+			expect(content).toHaveAttribute("data-closed");
+			expect(content.style.pointerEvents).toBe("none");
 			expect(queryByTestId("overlay")).not.toBeInTheDocument();
 
 			finish();

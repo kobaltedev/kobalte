@@ -125,7 +125,13 @@ export function NavigationMenuViewport<T extends ValidComponent = "li">(
 
 	return (
 		<Show when={context.viewportPresent()}>
-			<Popper.Positioner role="presentation">
+			<Popper.Positioner
+				role="presentation"
+				style={{
+					"pointer-events":
+						context.dataset()["data-closed"] != null ? "none" : undefined,
+				}}
+			>
 				<DismissableLayer<
 					Component<
 						Omit<

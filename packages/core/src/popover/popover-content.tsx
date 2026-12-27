@@ -306,7 +306,9 @@ export function PopoverContent<T extends ValidComponent = "div">(
 
 	return (
 		<Show when={context.contentPresent()}>
-			<Popper.Positioner>
+			<Popper.Positioner
+				style={{ "pointer-events": context.isOpen() ? undefined : "none" }}
+			>
 				<DismissableLayer<
 					Component<
 						Omit<PopoverContentRenderProps, keyof DismissableLayerRenderProps>
