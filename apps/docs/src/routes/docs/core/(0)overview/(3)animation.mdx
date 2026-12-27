@@ -40,6 +40,8 @@ You can use CSS animation to animate both mount and unmount phases of several Ko
 }
 ```
 
+While the popover fades out, its closed content and positioner no longer intercept clicks on elements underneath.
+
 ## Delegating unmounting for JavaScript animation
 
 When many stateful Kobalte components are hidden from view, they are actually removed from the DOM. JavaScript animation libraries need control of the unmounting phase, so we provide the `forceMount` prop on many components to allow consumers to delegate the mounting and unmounting of children based on the animation state determined by those libraries.
