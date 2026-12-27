@@ -45,6 +45,7 @@ export interface TextFieldInputRenderProps
 	disabled: boolean | undefined;
 	readonly: boolean | undefined;
 	"aria-invalid": "true" | undefined;
+	"aria-errormessage": string | undefined;
 	"aria-required": "true" | undefined;
 	"aria-disabled": "true" | undefined;
 	"aria-readonly": "true" | undefined;
