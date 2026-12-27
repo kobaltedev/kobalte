@@ -182,4 +182,16 @@ describe("Button", () => {
 
 		expect(button).toHaveAttribute("data-disabled");
 	});
+
+	// Vitest doesn't check types: these expectations are checked by `pnpm typecheck`.
+	it("should type 'type' from the rendered element", () => {
+		type ButtonType = NonNullable<Button.ButtonRootProps<"button">["type"]>;
+
+		expectTypeOf<ButtonType>().toEqualTypeOf<
+			"submit" | "reset" | "button" | "menu" | false
+		>();
+		expectTypeOf<Button.ButtonRootProps<"input">["type"]>().toEqualTypeOf<
+			string | undefined
+		>();
+	});
 });
