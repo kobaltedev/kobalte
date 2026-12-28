@@ -12,6 +12,7 @@ import {
 } from "solid-js";
 
 import { useFormControlContext } from "../form-control/index.ts";
+import { getElementDirection } from "../i18n/get-element-direction.ts";
 import { useLocale } from "../i18n/index.tsx";
 import {
 	type ElementOf,
@@ -124,7 +125,10 @@ export function RatingItem<T extends ValidComponent = "div">(
 		);
 	};
 
-	const { direction } = useLocale();
+	const { direction: localeDirection } = useLocale();
+	// Half values and arrow keys follow the visual layout, so a `dir` attribute
+	// on the item or an ancestor wins over the locale's direction.
+	const direction = () => getElementDirection(ref(), localeDirection());
 	const isLTR = () => direction() === "ltr";
 
 	const [labelId, setLabelId] = createSignal<string | undefined>(undefined, {
@@ -223,8 +227,15 @@ export function RatingItem<T extends ValidComponent = "div">(
 		callHandler(e, mergedProps.onKeyDown);
 
 		switch (e.key) {
-			case "ArrowLeft":
 			case "ArrowUp":
+				e.preventDefault();
+				setPrevValue();
+				break;
+			case "ArrowDown":
+				e.preventDefault();
+				setNextValue();
+				break;
+			case "ArrowLeft":
 				e.preventDefault();
 				if (isLTR()) {
 					setPrevValue();
@@ -233,7 +244,6 @@ export function RatingItem<T extends ValidComponent = "div">(
 				}
 				break;
 			case "ArrowRight":
-			case "ArrowDown":
 				e.preventDefault();
 				if (isLTR()) {
 					setNextValue();

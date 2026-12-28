@@ -246,5 +246,61 @@ describe("Rating", () => {
 			expect(items[2]).toHaveAttribute("aria-checked", "true");
 			expect(document.activeElement).toBe(items[2]);
 		});
+
+		it.each(["horizontal", "vertical"] as const)(
+			"lowers the value on ArrowUp and raises it on ArrowDown (%s)",
+			async (orientation) => {
+				const { items, input } = setup({ defaultValue: 2, orientation });
+
+				await userEvent.tab();
+				await userEvent.keyboard("{ArrowDown}");
+				expect(input).toHaveValue("3");
+				expect(document.activeElement).toBe(items[2]);
+				await userEvent.keyboard("{ArrowUp}{ArrowUp}");
+				expect(input).toHaveValue("1");
+				expect(document.activeElement).toBe(items[0]);
+			},
+		);
+
+		it("starts at the first item without a value", async () => {
+			const { items, input } = setup();
+
+			await userEvent.tab();
+			expect(document.activeElement).toBe(items[0]);
+			items[1].focus();
+			await userEvent.keyboard(" ");
+			expect(input).toHaveValue("2");
+		});
 	});
+
+	it.each([
+		["rtl", "en-US", "{ArrowLeft}", 90],
+		["ltr", "ar-EG", "{ArrowRight}", 10],
+	] as const)(
+		"follows dir=%s over the %s locale",
+		async (dir, locale, nextKey, firstHalfX) => {
+			const { getAllByRole, getByTestId } = render(() => (
+				<I18nProvider locale={locale}>
+					<div dir={dir}>
+						<Stars allowHalf defaultValue={2} />
+					</div>
+				</I18nProvider>
+			));
+			const items = getAllByRole("radio");
+			const input = getByTestId("input");
+
+			await userEvent.tab();
+			await userEvent.keyboard(nextKey);
+			expect(input).toHaveValue("2.5");
+
+			vi.spyOn(items[3], "getBoundingClientRect").mockReturnValue(
+				new DOMRect(0, 0, 100, 100),
+			);
+			fireEvent.pointerMove(items[3], { clientX: firstHalfX });
+			flush();
+			items[3].click();
+			flush();
+			expect(input).toHaveValue("3.5");
+		},
+	);
 });
