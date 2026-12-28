@@ -135,11 +135,16 @@ export function DrawerRoot(props: DrawerRootProps) {
 		onOpenChange: (isOpen) => mergedProps.onOpenChange?.(isOpen),
 	});
 
-	// transitionAwareOpen drives DialogRoot. It stays `true` during the closing
-	// animation so the content remains mounted until the slide-out finishes.
+	// Stays `true` during the closing animation so the content remains mounted
+	// until the slide-out finishes. The dialog itself closes right away, so the
+	// page is interactive again while the drawer slides out.
 	const initiallyOpen = untrack(() => disclosure.isOpen());
 	const [transitionAwareOpen, setTransitionAwareOpen] =
 		createSignal(initiallyOpen);
+
+	// Derived so the dialog's closed state, the "closing" state and the target
+	// position all change in the same flush.
+	const isClosing = () => transitionAwareOpen() && !disclosure.isOpen();
 
 	// Active snap point — controllable, default = fully open (1) if initially open.
 	const [activeSnapPoint, _setActiveSnapPointRaw] =
@@ -154,8 +159,10 @@ export function DrawerRoot(props: DrawerRootProps) {
 		_setActiveSnapPointRaw(sp as any);
 
 	const [isDragging, setIsDragging] = createSignal(false);
-	const [transitionState, setTransitionState] =
+	const [baseTransitionState, setTransitionState] =
 		createSignal<DrawerTransitionState>(null);
+	const transitionState = (): DrawerTransitionState =>
+		isClosing() ? "closing" : baseTransitionState();
 
 	// translateDrag: non-null only while user is dragging. Overrides activeSnapPoint.
 	const [translateDrag, setTranslateDrag] = createSignal<number | null>(null);
@@ -170,7 +177,7 @@ export function DrawerRoot(props: DrawerRootProps) {
 	);
 
 	const resolvedActive = createMemo(() =>
-		resolveSnapPoint(activeSnapPoint() ?? 0, drawerSize()),
+		resolveSnapPoint(isClosing() ? 0 : (activeSnapPoint() ?? 0), drawerSize()),
 	);
 
 	// During drag: translateDrag wins. Otherwise tracks activeSnapPoint.
@@ -200,15 +207,26 @@ export function DrawerRoot(props: DrawerRootProps) {
 				return;
 			}
 			if (isOpen) {
-				setActiveSnapPoint(0); // position off-screen before mounting
-				setTransitionAwareOpen(true);
+				// Still mounted when reopened while sliding out: the drawer then turns
+				// around from its current position.
+				if (!untrack(transitionAwareOpen)) {
+					setActiveSnapPoint(0); // position off-screen before mounting
+					setTransitionAwareOpen(true);
+				}
 				afterPaint(() => {
+					if (!disclosure.isOpen()) return;
 					setTransitionState("opening");
 					setActiveSnapPoint(mergedProps.defaultSnapPoint ?? 1);
 				});
 			} else {
 				// Animate out, then unmount via closeDrawer() in onTransitionEnd.
-				setTransitionState("closing");
+				// `isClosing` hides this state until the drawer is reopened, so its CSS
+				// transition stays enabled when it turns around.
+				// After a drag to dismiss the drawer is already unmounting, so it slides
+				// the rest of the way in the actual closing state.
+				setTransitionState(
+					untrack(transitionAwareOpen) ? "opening" : "closing",
+				);
 				setActiveSnapPoint(0);
 			}
 		},
@@ -283,7 +301,8 @@ export function DrawerRoot(props: DrawerRootProps) {
 	return (
 		<DialogRoot
 			{...dialogProps}
-			open={transitionAwareOpen()}
+			open={transitionAwareOpen() && disclosure.isOpen()}
+			_isTransitioningOut={transitionAwareOpen()}
 			onOpenChange={handleDialogOpenChange}
 		>
 			<DrawerInternalContext value={internalCtxValue}>

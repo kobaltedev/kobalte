@@ -146,11 +146,24 @@ export function createSelectableCollection<
 		selectionManager: () => access(mergedProps.selectionManager),
 	});
 
+	// Intercept Space during an active typeahead search in the capture phase,
+	// before the focused item's own keydown handler selects it. Regular keys
+	// stay in the bubble phase so consumer onKeyDown handlers can still call
+	// preventDefault() before typeahead runs.
+	createEventListener(
+		ref,
+		"keydown",
+		(e) => {
+			if (e.key === " " && isTypeAheadActive()) {
+				typeSelectHandlers.onKeyDown(e);
+			}
+		},
+		{ capture: true },
+	);
+
 	const orientation = () => access(mergedProps.orientation) ?? "vertical";
 
 	const onKeyDown: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent> = (e) => {
-		callHandler(e, typeSelectHandlers.onKeyDown);
-
 		// Prevent option + tab from doing anything since it doesn't move focus to the cells, only buttons/checkboxes
 		if (e.altKey && e.key === "Tab") {
 			e.preventDefault();
@@ -163,6 +176,8 @@ export function createSelectableCollection<
 		if (!refEl?.contains(e.target as HTMLElement)) {
 			return;
 		}
+
+		callHandler(e, typeSelectHandlers.onKeyDown);
 
 		const manager = access(mergedProps.selectionManager);
 		const selectOnFocus = access(mergedProps.selectOnFocus);

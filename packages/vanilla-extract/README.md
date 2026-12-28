@@ -55,10 +55,10 @@ const button = style([
 Then apply your styles to the component:
 
 ```tsx
-import { Button } from "@kobalte/core";
+import { Button } from "@kobalte/core/button";
 import { button } from "./styles.css";
 
-export const MyButton = () => <Button.Root class={button}>...</Button.Root>;
+export const MyButton = () => <Button class={button}>...</Button>;
 ```
 
 ## Documentation

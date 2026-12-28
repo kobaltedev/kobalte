@@ -17,7 +17,13 @@ export function getScrollParent(node: Element | null): Element {
 
 function isScrollable(node: Element): boolean {
 	const style = window.getComputedStyle(node);
-	return /(auto|scroll)/.test(
-		style.overflow + style.overflowX + style.overflowY,
+	const { overflow, overflowX, overflowY } = style;
+	return (
+		overflowX === "auto" ||
+		overflowX === "scroll" ||
+		overflowY === "auto" ||
+		overflowY === "scroll" ||
+		overflow.includes("auto") ||
+		overflow.includes("scroll")
 	);
 }

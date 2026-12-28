@@ -17,6 +17,7 @@ import {
 	createMemo,
 	createSignal,
 	createUniqueId,
+	flush,
 	merge,
 	omit,
 	type Ref,
@@ -252,12 +253,15 @@ export function CheckboxRoot<T extends ValidComponent = "div">(
 				},
 	);
 
-	// The group resets every checkbox in it.
-	if (!group) {
-		createFormResetListener(ref, () =>
-			state.setIsSelected(mergedProps.defaultChecked ?? false),
-		);
-	}
+	// Grouped checkboxes leave the reset to the group.
+	createFormResetListener(ref, () => {
+		if (!group) {
+			state.setIsSelected(mergedProps.defaultChecked ?? false);
+			// Update the inputs now: the native reset that follows this event puts back
+			// their `defaultChecked`, which is in sync with the state.
+			flush();
+		}
+	});
 
 	const isIndeterminate = () => {
 		if (mergedProps.indeterminate !== undefined) {

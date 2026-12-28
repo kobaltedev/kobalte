@@ -1,11 +1,16 @@
-import { type Accessor, createContext, useContext } from "solid-js";
+import {
+	type Accessor,
+	createContext,
+	type Setter,
+	useContext,
+} from "solid-js";
 
 import type { Placement } from "./utils.ts";
 
 export interface PopperContextValue {
 	currentPlacement: Accessor<Placement>;
 	contentRef: Accessor<HTMLElement | undefined>;
-	setPositionerRef: (el: HTMLElement) => void;
+	setPositionerRef: Setter<HTMLElement | undefined>;
 	setArrowRef: (el: HTMLElement) => void;
 }
 

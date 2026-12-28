@@ -138,6 +138,7 @@ export function SelectContent<T extends ValidComponent = "div">(
 	createPreventScroll({
 		element: ref,
 		enabled: () => context.contentPresent() && context.preventScroll(),
+		allowPinchZoom: true,
 	});
 
 	const onFinalFocus = (e: Event) => {
@@ -204,7 +205,9 @@ export function SelectContent<T extends ValidComponent = "div">(
 
 	return (
 		<Show when={context.contentPresent()}>
-			<Popper.Positioner>
+			<Popper.Positioner
+				style={{ "pointer-events": context.isOpen() ? undefined : "none" }}
+			>
 				<DismissableLayer<
 					Component<
 						Omit<SelectContentRenderProps, keyof DismissableLayerRenderProps>

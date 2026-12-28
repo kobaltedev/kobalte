@@ -10,7 +10,7 @@
 import { callHandler, visuallyHiddenStyles } from "@kobalte/utils";
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { merge, omit, type Ref, untrack } from "solid-js";
+import { createEffect, merge, omit, type Ref, untrack } from "solid-js";
 import {
 	createFormControlField,
 	FORM_CONTROL_FIELD_PROP_NAMES,
@@ -124,6 +124,17 @@ export function SwitchInput<T extends ValidComponent = "input">(
 		callHandler(e, mergedProps.onBlur);
 		context.setIsFocused(false);
 	};
+
+	// Keep the `checked` content attribute (`defaultChecked`) in sync with the
+	// toggle state, because a native form reset puts it back into the input.
+	createEffect(
+		() => [context.inputRef(), context.checked()] as const,
+		([el, checked]) => {
+			if (el) {
+				el.defaultChecked = checked;
+			}
+		},
+	);
 
 	return (
 		<Polymorphic<SwitchInputRenderProps>

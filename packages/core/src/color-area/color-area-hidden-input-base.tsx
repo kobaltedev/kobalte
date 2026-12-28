@@ -3,6 +3,7 @@ import { combineStyle } from "@solid-primitives/props";
 import { COLOR_INTL_TRANSLATIONS } from "@solid-primitives/utils/colors";
 import type { ComponentProps, JSX } from "@solidjs/web";
 import { createMemo, merge, omit } from "solid-js";
+import { formatColorChannelValue } from "../colors/format-channel-value.ts";
 import {
 	createFormControlField,
 	FORM_CONTROL_FIELD_PROP_NAMES,
@@ -86,10 +87,11 @@ export function ColorAreaHiddenInputBase(props: ColorAreaHiddenInputBaseProps) {
 	};
 
 	const valueText = createMemo(() => {
+		const value = context.state.value();
 		const channel = isVertical()
 			? context.state.channels().yChannel
 			: context.state.channels().xChannel;
-		return `${context.state.value().getChannelName(channel, COLOR_INTL_TRANSLATIONS)} ${context.state.value().formatChannelValue(channel)}, ${context.state.value().getColorName(COLOR_INTL_TRANSLATIONS)}`;
+		return `${value.getChannelName(channel, COLOR_INTL_TRANSLATIONS)} ${formatColorChannelValue(value, channel)}, ${value.getColorName(COLOR_INTL_TRANSLATIONS)}`;
 	});
 
 	return (

@@ -5,8 +5,13 @@ import { vi } from "vitest";
 import * as Calendar from "../calendar/index.tsx";
 import * as DateField from "../date-field/index.tsx";
 import * as TimeField from "../time-field/index.tsx";
+import {
+	createDateFormatter,
+	getCachedDateTimeFormat,
+} from "./create-date-formatter.ts";
 import { createDefaultLocale } from "./create-default-locale.ts";
 import { I18nProvider, useLocale } from "./i18n-provider.tsx";
+import { isRTL } from "./utils.ts";
 
 function Example() {
 	const { locale, direction } = useLocale();
@@ -189,5 +194,42 @@ describe("createDefaultLocale", () => {
 		expect(
 			container.querySelector('[data-testid="time-input"]'),
 		).not.toBeNull();
+	});
+});
+
+describe("createDateFormatter caching", () => {
+	it("reuses cached Intl.DateTimeFormat instances for identical locale and options", () => {
+		const a = getCachedDateTimeFormat("en-US", {
+			year: "numeric",
+			month: "long",
+			day: "numeric",
+		});
+		const b = getCachedDateTimeFormat("en-US", {
+			day: "numeric",
+			month: "long",
+			year: "numeric",
+			timeZone: undefined,
+		});
+		const c = getCachedDateTimeFormat("fr-FR", {
+			year: "numeric",
+			month: "long",
+			day: "numeric",
+		});
+
+		expect(a).toBe(b);
+		expect(a).not.toBe(c);
+
+		createRoot((dispose) => {
+			const fmt1 = createDateFormatter({ day: "numeric" });
+			const fmt2 = createDateFormatter({ day: "numeric" });
+			expect(fmt1()).toBe(fmt2());
+			dispose();
+		});
+	});
+
+	it("caches isRTL lookups", () => {
+		expect(isRTL("ar-SA")).toBe(true);
+		expect(isRTL("en-US")).toBe(false);
+		expect(isRTL("ar-SA")).toBe(true);
 	});
 });

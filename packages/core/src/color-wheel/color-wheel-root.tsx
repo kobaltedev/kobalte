@@ -19,6 +19,7 @@ import {
 	untrack,
 } from "solid-js";
 import { createColorPickerBinding } from "../color-picker/create-color-picker-binding.ts";
+import { formatColorChannelValue } from "../colors/format-channel-value.ts";
 import {
 	createFormControl,
 	FORM_CONTROL_PROP_NAMES,
@@ -114,7 +115,7 @@ export function ColorWheelRoot<T extends ValidComponent = "div">(
 	const mergedProps = merge(
 		{
 			id: defaultId,
-			getValueLabel: (param: Color) => param.formatChannelValue("hue"),
+			getValueLabel: (param: Color) => formatColorChannelValue(param, "hue"),
 			translations: COLOR_INTL_TRANSLATIONS,
 			disabled: false,
 			thickness: 30,
@@ -180,6 +181,7 @@ export function ColorWheelRoot<T extends ValidComponent = "div">(
 		onChange: binding.onChange,
 		onChangeEnd: binding.onChangeEnd,
 		isDisabled: () => formControlContext.isDisabled() ?? false,
+		isReadOnly: () => formControlContext.isReadOnly() ?? false,
 	});
 
 	// A bound component leaves the form reset to the picker.
@@ -209,7 +211,6 @@ export function ColorWheelRoot<T extends ValidComponent = "div">(
 		currentPosition.x += deltaX;
 		currentPosition.y += deltaY;
 		state.setThumbValue(currentPosition.x, currentPosition.y, thumbRadius());
-		mergedProps.onChange?.(state.value());
 	};
 
 	const onDragEnd = () => {
@@ -220,8 +221,10 @@ export function ColorWheelRoot<T extends ValidComponent = "div">(
 		thumbRef()?.focus();
 	};
 
-	const getThumbValueLabel = () =>
-		`${state.value().formatChannelValue("hue")}, ${context.state.value().getHueName(mergedProps.translations)}`;
+	const getThumbValueLabel = () => {
+		const value = state.value();
+		return `${formatColorChannelValue(value, "hue")}, ${value.getHueName(mergedProps.translations)}`;
+	};
 
 	const onHomeKeyDown = (event: KeyboardEvent) => {
 		if (!formControlContext.isDisabled()) {
@@ -240,7 +243,7 @@ export function ColorWheelRoot<T extends ValidComponent = "div">(
 	};
 
 	const handleStepKeyDown = (event: KeyboardEvent) => {
-		if (!formControlContext.isDisabled()) {
+		if (!formControlContext.isDisabled() && !formControlContext.isReadOnly()) {
 			switch (event.key) {
 				case "Left":
 				case "ArrowLeft":

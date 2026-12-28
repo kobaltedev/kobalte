@@ -178,6 +178,7 @@ export function ColorAreaRoot<T extends ValidComponent = "div">(
 		xChannel: () => mergedProps.xChannel,
 		yChannel: () => mergedProps.yChannel,
 		isDisabled: () => formControlContext.isDisabled() ?? false,
+		isReadOnly: () => formControlContext.isReadOnly() ?? false,
 	});
 
 	// A bound component leaves the form reset to the picker.
@@ -190,7 +191,9 @@ export function ColorAreaRoot<T extends ValidComponent = "div">(
 	const isLTR = () => direction() === "ltr";
 
 	let currentPosition: { x: number; y: number } | null = null;
+	let backgroundRect: DOMRect | undefined;
 	const onDragStart = (value: number[]) => {
+		backgroundRect = backgroundRef()?.getBoundingClientRect();
 		state.setIsDragging(true);
 		state.setThumbValue({
 			x: value[0],
@@ -200,11 +203,14 @@ export function ColorAreaRoot<T extends ValidComponent = "div">(
 	};
 
 	const onDrag = ({ deltaX, deltaY }: { deltaX: number; deltaY: number }) => {
-		const { width, height } = backgroundRef()!.getBoundingClientRect();
+		const { width, height } =
+			backgroundRect ??
+			(backgroundRect = backgroundRef()!.getBoundingClientRect());
 		if (currentPosition === null) {
+			const thumbPercent = state.getThumbPercent();
 			currentPosition = {
-				x: state.getThumbPercent().x * width,
-				y: state.getThumbPercent().y * height,
+				x: thumbPercent.x * width,
+				y: thumbPercent.y * height,
 			};
 		}
 		currentPosition.x += deltaX;
@@ -216,6 +222,7 @@ export function ColorAreaRoot<T extends ValidComponent = "div">(
 	};
 
 	const onDragEnd = () => {
+		backgroundRect = undefined;
 		state.setIsDragging(false);
 		if (binding.bound()) {
 			binding.picker!.commitValue();
@@ -252,7 +259,7 @@ export function ColorAreaRoot<T extends ValidComponent = "div">(
 	};
 
 	const handleStepKeyDown = (event: KeyboardEvent) => {
-		if (!formControlContext.isDisabled()) {
+		if (!formControlContext.isDisabled() && !formControlContext.isReadOnly()) {
 			switch (event.key) {
 				case "Left":
 				case "ArrowLeft":

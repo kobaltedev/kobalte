@@ -3,10 +3,11 @@ import { combineStyle } from "@solid-primitives/props";
 import {
 	type Color,
 	type ColorChannel,
+	getColorChannels,
 	parseColor,
 } from "@solid-primitives/utils/colors";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createMemo, createSignal, omit, untrack } from "solid-js";
+import { createMemo, omit, untrack } from "solid-js";
 import {
 	type FormControlDataSet,
 	useFormControlContext,
@@ -56,10 +57,10 @@ export function ColorAreaBackground<T extends ValidComponent = "div">(
 
 	const { direction } = useLocale();
 
-	const [sRect, setRect] = createSignal<DOMRect>();
+	let sRect: DOMRect | undefined;
 
 	const getValueFromPointer = (pointerPosition: { x: number; y: number }) => {
-		const rect = sRect() || context.backgroundRef()!.getBoundingClientRect();
+		const rect = sRect || context.backgroundRef()!.getBoundingClientRect();
 
 		const xInput: [number, number] = [0, rect.width];
 
@@ -78,7 +79,7 @@ export function ColorAreaBackground<T extends ValidComponent = "div">(
 		const xValue = linearScale(xInput, xOutput);
 		const yValue = linearScale(yInput, yOutput);
 
-		setRect(rect);
+		sRect = rect;
 
 		return [
 			xValue(pointerPosition.x - rect.left),
@@ -140,43 +141,46 @@ export function ColorAreaBackground<T extends ValidComponent = "div">(
 
 		if (target.hasPointerCapture(e.pointerId)) {
 			target.releasePointerCapture(e.pointerId);
-			setRect(undefined);
+			sRect = undefined;
 			context.onDragEnd?.();
 		}
 	};
 
+	const colorSpace = createMemo(() => context.state.value().getColorSpace());
+	const zValue = createMemo(() =>
+		context.state.value().getChannelValue(context.state.channels().zChannel),
+	);
+
 	const backgroundStyles = createMemo(() => {
 		const end = direction() === "ltr" ? "right" : "left";
-		const zValue = context.state
-			.value()
-			.getChannelValue(context.state.channels().zChannel);
-		switch (context.state.value().getColorSpace()) {
+		const { xChannel, yChannel, zChannel } = context.state.channels();
+		const z = zValue();
+		const space = colorSpace();
+		switch (space) {
 			case "rgb": {
 				const rgb = parseColor("rgb(0, 0, 0)");
 				return {
 					background: [
-						`linear-gradient(to ${end}, ${rgb.withChannelValue(context.state.channels().xChannel, 0)}, ${rgb.withChannelValue(context.state.channels().xChannel, 255)})`,
-						`linear-gradient(to top, ${rgb.withChannelValue(context.state.channels().yChannel, 0)}, ${rgb.withChannelValue(context.state.channels().yChannel, 255)})`,
-						rgb.withChannelValue(context.state.channels().zChannel, zValue),
+						`linear-gradient(to ${end}, ${rgb.withChannelValue(xChannel, 0)}, ${rgb.withChannelValue(xChannel, 255)})`,
+						`linear-gradient(to top, ${rgb.withChannelValue(yChannel, 0)}, ${rgb.withChannelValue(yChannel, 255)})`,
+						rgb.withChannelValue(zChannel, z),
 					].join(","),
 					"background-blend-mode": "screen",
 				};
 			}
 			case "hsl": {
 				const value = parseColor("hsl(0, 100%, 50%)").withChannelValue(
-					context.state.channels().zChannel,
-					zValue,
+					zChannel,
+					z,
 				);
-				const bg = context.state
-					.value()
-					.getColorChannels()
-					.filter((c: ColorChannel) => c !== context.state.channels().zChannel)
+				const bg = getColorChannels("hsl")
+					.filter((c: ColorChannel) => c !== zChannel)
 					.map(
 						(c: ColorChannel) =>
-							`linear-gradient(to ${c === context.state.channels().xChannel ? end : "top"}, ${hslChannels[c as Exclude<ColorChannel, "brightness" | "red" | "green" | "blue" | "alpha">](value)})`,
+							`linear-gradient(to ${c === xChannel ? end : "top"}, ${hslChannels[c as Exclude<ColorChannel, "brightness" | "red" | "green" | "blue" | "alpha">](value)})`,
 					)
 					.reverse();
-				if (context.state.channels().zChannel === "hue") {
+				if (zChannel === "hue") {
 					bg.push(value.toString("css"));
 				}
 
@@ -187,19 +191,17 @@ export function ColorAreaBackground<T extends ValidComponent = "div">(
 
 			case "hsb": {
 				const value = parseColor("hsb(0, 100%, 100%)").withChannelValue(
-					context.state.channels().zChannel,
-					zValue,
+					zChannel,
+					z,
 				);
-				const bg = context.state
-					.value()
-					.getColorChannels()
-					.filter((c: ColorChannel) => c !== context.state.channels().zChannel)
+				const bg = getColorChannels("hsb")
+					.filter((c: ColorChannel) => c !== zChannel)
 					.map(
 						(c: ColorChannel) =>
-							`linear-gradient(to ${c === context.state.channels().xChannel ? end : "top"}, ${hsbChannels[c as Exclude<ColorChannel, "lightness" | "red" | "green" | "blue" | "alpha">](value)})`,
+							`linear-gradient(to ${c === xChannel ? end : "top"}, ${hsbChannels[c as Exclude<ColorChannel, "lightness" | "red" | "green" | "blue" | "alpha">](value)})`,
 					)
 					.reverse();
-				if (context.state.channels().zChannel === "hue") {
+				if (zChannel === "hue") {
 					bg.push(value.toString("css"));
 				}
 

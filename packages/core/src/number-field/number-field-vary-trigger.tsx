@@ -53,6 +53,7 @@ export function NumberFieldVaryTrigger<T extends ValidComponent = "button">(
 			tabindex={-1}
 			disabled={
 				formControlContext.isDisabled() ||
+				formControlContext.isReadOnly() ||
 				context.rawValue() ===
 					(props.numberFieldVaryType === "increment"
 						? context.maxValue()
@@ -61,6 +62,8 @@ export function NumberFieldVaryTrigger<T extends ValidComponent = "button">(
 			aria-controls={formControlContext.fieldId()}
 			onClick={(e) => {
 				callHandler(e as any, props.onClick);
+				if (formControlContext.isDisabled() || formControlContext.isReadOnly())
+					return;
 
 				context.varyValue(
 					context.step() * (props.numberFieldVaryType === "increment" ? 1 : -1),

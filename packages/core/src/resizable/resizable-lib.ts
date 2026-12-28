@@ -77,9 +77,10 @@ export type HoverState =
 export type CursorStyle = "horizontal" | "vertical" | "both" | null;
 
 const PRECISION = 6;
+const PRECISION_FACTOR = 10 ** PRECISION;
 
 export const fixToPrecision = (value: number) =>
-	parseFloat(value.toFixed(PRECISION));
+	Math.round(value * PRECISION_FACTOR) / PRECISION_FACTOR;
 
 export const resolveSize = (size: ResizableSize, rootSize: number) => {
 	if (typeof size === "number") return size;
@@ -91,25 +92,53 @@ export const resolveSize = (size: ResizableSize, rootSize: number) => {
 	return fixToPrecision(parseFloat(size) / rootSize);
 };
 
+let splitPanelsCache = new WeakMap<
+	Element,
+	{
+		panels: ResizablePanelInstance[];
+		result: [ResizablePanelInstance[], ResizablePanelInstance[]];
+	}
+>();
+
 export const splitPanels = (props: {
 	panels: ResizablePanelInstance[];
 	focusedElement: Element;
 }): [ResizablePanelInstance[], ResizablePanelInstance[]] => {
-	const preceding = props.panels.filter(
-		(panel) =>
-			!!(
-				props.focusedElement.compareDocumentPosition(panel.data.element) &
-				Node.DOCUMENT_POSITION_PRECEDING
-			),
-	);
-	const following = props.panels.filter(
-		(panel) =>
-			!!(
-				props.focusedElement.compareDocumentPosition(panel.data.element) &
-				Node.DOCUMENT_POSITION_FOLLOWING
-			),
-	);
-	return [preceding, following];
+	if (dragStartPos !== null) {
+		const cached = splitPanelsCache.get(props.focusedElement);
+		if (cached && cached.panels === props.panels) {
+			return cached.result;
+		}
+	}
+
+	const preceding: ResizablePanelInstance[] = [];
+	const following: ResizablePanelInstance[] = [];
+
+	for (let i = 0; i < props.panels.length; i++) {
+		const panel = props.panels[i]!;
+		const position = props.focusedElement.compareDocumentPosition(
+			panel.data.element,
+		);
+		if (position & Node.DOCUMENT_POSITION_PRECEDING) {
+			preceding.push(panel);
+		} else if (position & Node.DOCUMENT_POSITION_FOLLOWING) {
+			following.push(panel);
+		}
+	}
+
+	const result: [ResizablePanelInstance[], ResizablePanelInstance[]] = [
+		preceding,
+		following,
+	];
+
+	if (dragStartPos !== null) {
+		splitPanelsCache.set(props.focusedElement, {
+			panels: props.panels,
+			result,
+		});
+	}
+
+	return result;
 };
 
 const getDistributablePercentage = (props: {
@@ -701,7 +730,7 @@ const updateCursorStyle = () => {
 		cursorStyleElement = document.createElement("style");
 		document.head.appendChild(cursorStyleElement);
 	}
-	cursorStyleElement.innerHTML = `*{cursor: ${cursorStyle}!important;}`;
+	cursorStyleElement.textContent = `*{cursor: ${cursorStyle}!important;}`;
 };
 
 const reportResizeConstraints = (
@@ -787,40 +816,59 @@ const INTERSECTION_TOLERANCE = 1;
 const equalsWithTolerance = (a: number, b: number) =>
 	Math.abs(a - b) <= INTERSECTION_TOLERANCE;
 
+const applyIntersection = (
+	h: ResizableHandleInstance,
+	hRect: DOMRect,
+	compare: ResizableHandleInstance,
+	cRect: DOMRect,
+) => {
+	if (h.orientation === "horizontal") {
+		if (hRect.left > cRect.right || hRect.right < cRect.left) return;
+	} else {
+		if (hRect.top > cRect.bottom || hRect.bottom < cRect.top) return;
+	}
+
+	const isStart =
+		h.orientation === "horizontal"
+			? equalsWithTolerance(hRect.top, cRect.bottom)
+			: equalsWithTolerance(hRect.left, cRect.right);
+	const isEnd =
+		h.orientation === "horizontal"
+			? equalsWithTolerance(hRect.bottom, cRect.top)
+			: equalsWithTolerance(hRect.right, cRect.left);
+
+	if (isStart) h.startIntersection.setHandle(compare);
+	if (isEnd) h.endIntersection.setHandle(compare);
+};
+
 export const registerHandle = (
 	handle: ResizableHandleInstance,
 ): HandleCallbacks => {
+	const oppositeHandles: ResizableHandleInstance[] = [];
+	for (let i = 0; i < handles.length; i++) {
+		const other = handles[i]!;
+		if (
+			other.orientation !== handle.orientation &&
+			other.element !== handle.element
+		) {
+			oppositeHandles.push(other);
+		}
+	}
+
 	handles.push(handle);
 
-	for (const h of handles) {
-		for (const compare of handles) {
-			if (
-				h.orientation === compare.orientation ||
-				h.element === compare.element
-			)
-				continue;
+	if (oppositeHandles.length > 0) {
+		// Batch all DOM layout reads before updating intersection signals.
+		const handleRect = handle.element.getBoundingClientRect();
+		const otherRects = oppositeHandles.map((other) =>
+			other.element.getBoundingClientRect(),
+		);
 
-			const hRect = h.element.getBoundingClientRect();
-			const cRect = compare.element.getBoundingClientRect();
-
-			if (h.orientation === "horizontal") {
-				if (hRect.left > cRect.right || hRect.right < cRect.left) continue;
-			}
-			if (h.orientation === "vertical") {
-				if (hRect.top > cRect.bottom || hRect.bottom < cRect.top) continue;
-			}
-
-			const isStart =
-				h.orientation === "horizontal"
-					? equalsWithTolerance(hRect.top, cRect.bottom)
-					: equalsWithTolerance(hRect.left, cRect.right);
-			const isEnd =
-				h.orientation === "horizontal"
-					? equalsWithTolerance(hRect.bottom, cRect.top)
-					: equalsWithTolerance(hRect.right, cRect.left);
-
-			if (isStart) h.startIntersection.setHandle(compare);
-			if (isEnd) h.endIntersection.setHandle(compare);
+		for (let i = 0; i < oppositeHandles.length; i++) {
+			const other = oppositeHandles[i]!;
+			const otherRect = otherRects[i]!;
+			applyIntersection(handle, handleRect, other, otherRect);
+			applyIntersection(other, otherRect, handle, handleRect);
 		}
 	}
 
@@ -883,7 +931,19 @@ export const registerHandle = (
 };
 
 export const unregisterHandle = (handle: ResizableHandleInstance) => {
-	handles.splice(handles.indexOf(handle), 1);
+	const index = handles.indexOf(handle);
+	if (index !== -1) {
+		handles.splice(index, 1);
+	}
+	for (let i = 0; i < handles.length; i++) {
+		const other = handles[i]!;
+		if (untrack(other.startIntersection.handle) === handle) {
+			other.startIntersection.setHandle(null);
+		}
+		if (untrack(other.endIntersection.handle) === handle) {
+			other.endIntersection.setHandle(null);
+		}
+	}
 };
 
 const onDragStart = (
@@ -892,6 +952,7 @@ const onDragStart = (
 	target: DragTarget,
 ) => {
 	dragStartPos = { x: event.clientX, y: event.clientY };
+	splitPanelsCache = new WeakMap();
 	handle.setDragging(true);
 	if (target === "startIntersection") {
 		handle.startIntersection.handle()?.setDragging(true);
@@ -900,19 +961,13 @@ const onDragStart = (
 		handle.endIntersection.handle()?.setDragging(true);
 	}
 	window.addEventListener("pointermove", onPointerMove);
-	window.addEventListener("touchmove", onTouchMove);
 	window.addEventListener("pointerup", onDragEnd);
-	window.addEventListener("touchend", onDragEnd);
+	window.addEventListener("pointercancel", onDragEnd);
 	window.addEventListener("contextmenu", onDragEnd);
 };
 
 const onPointerMove = (event: PointerEvent) =>
 	onMove(event.clientX, event.clientY, event.altKey);
-
-const onTouchMove = (event: TouchEvent) => {
-	if (!event.touches[0]) return;
-	onMove(event.touches[0].clientX, event.touches[0].clientY, event.altKey);
-};
 
 let altKeyCache = false;
 
@@ -965,9 +1020,9 @@ const onDragEnd = (event: PointerEvent | TouchEvent | MouseEvent) => {
 
 	resetResizeConstraints();
 	dragStartPos = null;
+	splitPanelsCache = new WeakMap();
 	window.removeEventListener("pointermove", onPointerMove);
-	window.removeEventListener("touchmove", onTouchMove);
 	window.removeEventListener("pointerup", onDragEnd);
-	window.removeEventListener("touchend", onDragEnd);
+	window.removeEventListener("pointercancel", onDragEnd);
 	window.removeEventListener("contextmenu", onDragEnd);
 };

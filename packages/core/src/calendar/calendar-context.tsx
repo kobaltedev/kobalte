@@ -11,6 +11,8 @@ export interface CalendarContextValue extends CalendarState {
 	dataset: Accessor<CalendarDataSet>;
 	/** The `Calendar.Root` element. */
 	rootRef: Accessor<HTMLElement | undefined>;
+	labelDateFormatter: Accessor<Intl.DateTimeFormat>;
+	cellDateFormatter: Accessor<Intl.DateTimeFormat>;
 }
 
 export const CalendarContext = createContext<CalendarContextValue>();

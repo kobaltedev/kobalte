@@ -57,12 +57,14 @@ interface StateOpts {
 	onChange?: (value: Color) => void;
 	onChangeEnd?: (value: Color) => void;
 	isDisabled?: Accessor<boolean>;
+	isReadOnly?: Accessor<boolean>;
 }
 
 export function createColorAreaState(props: StateOpts): ColorAreaState {
 	const mergedProps: StateOpts = merge(
 		{
 			isDisabled: () => false,
+			isReadOnly: () => false,
 			defaultValue: () => parseColor("hsl(0, 100%, 50%)"),
 		},
 		props,
@@ -80,15 +82,28 @@ export function createColorAreaState(props: StateOpts): ColorAreaState {
 			: value()!;
 	});
 
+	const colorSpace = createMemo(() => color().getColorSpace());
+
 	const channels = createMemo(() => {
-		return color().getColorSpaceAxes({
-			xChannel: mergedProps.xChannel?.(),
-			yChannel: mergedProps.yChannel?.(),
+		colorSpace();
+		const xChannel = mergedProps.xChannel?.();
+		const yChannel = mergedProps.yChannel?.();
+		return untrack(color).getColorSpaceAxes({
+			xChannel,
+			yChannel,
 		});
 	});
 
-	const xChannelRange = () => color().getChannelRange(channels().xChannel);
-	const yChannelRange = () => color().getChannelRange(channels().yChannel);
+	const xChannelRange = createMemo(() => {
+		colorSpace();
+		const channel = channels().xChannel;
+		return untrack(color).getChannelRange(channel);
+	});
+	const yChannelRange = createMemo(() => {
+		colorSpace();
+		const channel = channels().yChannel;
+		return untrack(color).getChannelRange(channel);
+	});
 
 	const xStep = () => xChannelRange().step;
 	const yStep = () => yChannelRange().step;
@@ -113,12 +128,12 @@ export function createColorAreaState(props: StateOpts): ColorAreaState {
 	const yValue = () => color().getChannelValue(channels()!.yChannel);
 
 	const setXValue = (value: number) => {
-		if (value === xValue()) return;
+		if (mergedProps.isReadOnly!() || value === xValue()) return;
 		setValue(color().withChannelValue(channels().xChannel, value));
 	};
 
 	const setYValue = (value: number) => {
-		if (value === yValue()) return;
+		if (mergedProps.isReadOnly!() || value === yValue()) return;
 		setValue(color().withChannelValue(channels().yChannel, value));
 	};
 
@@ -168,13 +183,13 @@ export function createColorAreaState(props: StateOpts): ColorAreaState {
 	};
 
 	const getValuePercent = () => {
-		const x = (xValue() - xMinValue()) / xMaxValue() - xMinValue();
-		const y = (yValue() - yMinValue()) / yMaxValue() - yMinValue();
+		const x = (xValue() - xMinValue()) / (xMaxValue() - xMinValue());
+		const y = (yValue() - yMinValue()) / (yMaxValue() - yMinValue());
 		return { x, y };
 	};
 
 	const updateValue = (value: { x: number; y: number }) => {
-		if (mergedProps.isDisabled!()) return;
+		if (mergedProps.isDisabled!() || mergedProps.isReadOnly!()) return;
 		const xSnappedValue = snapValueToStep(
 			value.x,
 			xMinValue(),
@@ -219,7 +234,8 @@ export function createColorAreaState(props: StateOpts): ColorAreaState {
 	};
 
 	const updateDragging = (dragging: boolean) => {
-		if (mergedProps.isDisabled!()) return;
+		if (mergedProps.isDisabled!() || (dragging && mergedProps.isReadOnly!()))
+			return;
 		const wasDragging = isDragging();
 		setIsDragging(dragging);
 

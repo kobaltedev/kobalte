@@ -45,15 +45,21 @@ export function ToastProgressFill<T extends ValidComponent = "div">(
 		([isPaused, isPersistent]) => {
 			if (isPaused || isPersistent) return;
 
+			const initialDuration = untrack(context.duration);
+			if (!initialDuration) return;
+
+			const interval = Math.max(16, Math.floor(initialDuration / 100));
+
 			const intervalId = setInterval(() => {
+				const duration = untrack(context.duration);
+				if (!duration) return;
+
 				const elapsedTime =
 					Date.now() - untrack(context.closeTimerStartTime) + totalElapsedTime;
 
-				const life = Math.trunc(
-					100 - (elapsedTime / untrack(context.duration)) * 100,
-				);
+				const life = Math.trunc(100 - (elapsedTime / duration) * 100);
 				setLifeTime(Math.max(0, life));
-			});
+			}, interval);
 
 			return () => {
 				totalElapsedTime += Date.now() - untrack(context.closeTimerStartTime);

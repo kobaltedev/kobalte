@@ -15,6 +15,7 @@ import type { ValidComponent } from "@solidjs/web";
 import {
 	createSignal,
 	createUniqueId,
+	flush,
 	merge,
 	omit,
 	type Ref,
@@ -154,9 +155,12 @@ export function RadioGroupRoot<T extends ValidComponent = "div">(
 
 	const { formControlContext } = createFormControl(formControlProps);
 
-	createFormResetListener(ref, () =>
-		setSelected(mergedProps.defaultValue ?? ""),
-	);
+	createFormResetListener(ref, () => {
+		setSelected(mergedProps.defaultValue ?? "");
+		// Update the inputs now: the native reset that follows this event puts back
+		// their `defaultChecked`, which is in sync with the state.
+		flush();
+	});
 
 	const ariaLabelledBy = () => {
 		return formControlContext.getAriaLabelledBy(
@@ -181,15 +185,13 @@ export function RadioGroupRoot<T extends ValidComponent = "div">(
 	};
 
 	const setSelectedValue = (value: string) => {
-		if (formControlContext.isReadOnly() || formControlContext.isDisabled()) {
-			return;
+		if (!formControlContext.isReadOnly() && !formControlContext.isDisabled()) {
+			setSelected(value);
 		}
 
-		setSelected(value);
-
 		// Sync all radio input checked state in the group with the selected value.
-		// This is necessary because checked state might be out of sync
-		// (ex: when using controlled radio-group).
+		// This is necessary because checked state might be out of sync with our state
+		// (ex: when using controlled or readonly radio-group).
 		const rootEl = untrack(ref);
 		if (rootEl) {
 			for (const el of rootEl.querySelectorAll("[type='radio']")) {

@@ -155,6 +155,7 @@ export interface CalendarState {
 	validationState: Accessor<ValidationState | null>;
 	startDate: Accessor<DateValue>;
 	endDate: Accessor<DateValue>;
+	visibleRangeDescription: Accessor<string>;
 	anchorDate: Accessor<DateValue | undefined>;
 	focusedDate: Accessor<DateValue>;
 	visibleDuration: Accessor<DateDuration>;
@@ -856,6 +857,7 @@ export function createCalendarState(
 		validationState,
 		startDate,
 		endDate,
+		visibleRangeDescription,
 		anchorDate,
 		focusedDate: () => focusedDate()!,
 		visibleDuration,

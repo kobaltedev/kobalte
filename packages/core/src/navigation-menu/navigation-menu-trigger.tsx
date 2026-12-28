@@ -1,6 +1,6 @@
 import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { type Component, omit } from "solid-js";
+import { type Component, omit, onCleanup } from "solid-js";
 
 import type {
 	MenuTriggerCommonProps,
@@ -47,6 +47,20 @@ export function NavigationMenuTrigger<T extends ValidComponent = "button">(
 	);
 
 	let timeoutId: number | undefined;
+	let innerTimeoutId: number | undefined;
+
+	const clearTimers = () => {
+		if (timeoutId !== undefined) {
+			clearTimeout(timeoutId);
+			timeoutId = undefined;
+		}
+		if (innerTimeoutId !== undefined) {
+			clearTimeout(innerTimeoutId);
+			innerTimeoutId = undefined;
+		}
+	};
+
+	onCleanup(clearTimers);
 
 	const onClick: JSX.EventHandlerUnion<HTMLElement, MouseEvent> = (e) => {
 		callHandler(
@@ -56,7 +70,7 @@ export function NavigationMenuTrigger<T extends ValidComponent = "button">(
 				| undefined,
 		);
 
-		if (timeoutId) clearTimeout(timeoutId);
+		clearTimers();
 	};
 
 	const onPointerEnter: JSX.EventHandlerUnion<HTMLElement, PointerEvent> = (
@@ -75,9 +89,12 @@ export function NavigationMenuTrigger<T extends ValidComponent = "button">(
 
 		if (context.dataset()["data-expanded"] === "") return;
 
+		clearTimers();
 		timeoutId = window.setTimeout(() => {
+			timeoutId = undefined;
 			menuContext?.triggerRef()?.focus();
-			setTimeout(() => {
+			innerTimeoutId = window.setTimeout(() => {
+				innerTimeoutId = undefined;
 				context.setAutoFocusMenu(true);
 			});
 		}, context.delayDuration());
@@ -96,7 +113,7 @@ export function NavigationMenuTrigger<T extends ValidComponent = "button">(
 		if (e.pointerType === "touch") return;
 
 		context.startLeaveTimer();
-		if (timeoutId) clearTimeout(timeoutId);
+		clearTimers();
 	};
 
 	return (

@@ -61,34 +61,36 @@ export function NavigationMenuArrow<T extends ValidComponent = "div">(
 	createEffect(
 		() => menubarContext.value(),
 		(value) => {
-			setTimeout(() => {
-				if (!value || (value as string).includes("link-trigger-")) return;
+			if (!value || (value as string).includes("link-trigger-")) return;
+
+			const timeoutId = setTimeout(() => {
 				const triggerRef = document.querySelector(
 					`[data-kb-menu-value-trigger="${value}"]`,
 				);
-				if (!triggerRef || !ref()) return;
+				const arrowRef = untrack(ref);
+				if (!triggerRef || !arrowRef) return;
 
-				const arrowRef = ref()!;
+				const isHorizontal = untrack(horizontal);
+				const triggerRect = triggerRef.getBoundingClientRect();
+				const arrowRect = arrowRef.getBoundingClientRect();
 
 				const middle =
-					triggerRef.getBoundingClientRect()[horizontal() ? "x" : "y"] +
-					triggerRef.getBoundingClientRect()[
-						horizontal() ? "width" : "height"
-					] /
-						2;
+					(isHorizontal ? triggerRect.x : triggerRect.y) +
+					(isHorizontal ? triggerRect.width : triggerRect.height) / 2;
 
 				const computed = window.getComputedStyle(arrowRef);
 
-				const initalArrowPos =
-					arrowRef.getBoundingClientRect()[horizontal() ? "x" : "y"] +
-					arrowRef.getBoundingClientRect()[horizontal() ? "width" : "height"] /
-						2 -
+				const initialArrowPos =
+					(isHorizontal ? arrowRect.x : arrowRect.y) +
+					(isHorizontal ? arrowRect.width : arrowRect.height) / 2 -
 					Number.parseFloat(
-						computed.transform.split(",")[horizontal() ? 4 : 5],
+						computed.transform.split(",")[isHorizontal ? 4 : 5],
 					);
 
-				setOffset(middle - initalArrowPos);
+				setOffset(middle - initialArrowPos);
 			});
+
+			return () => clearTimeout(timeoutId);
 		},
 	);
 

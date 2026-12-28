@@ -27,9 +27,20 @@ export function SegmentedControlIndicator<T extends ValidComponent = "div">(
 	const otherProps = omit(props, "style");
 
 	const [style, setStyle] = createSignal<JSX.CSSProperties>();
-	const [resizing, setResizing] = createSignal(false);
 
-	const computeStyle = (element?: HTMLElement) => {
+	const computeTransform = (itemRect: DOMRect): string | undefined => {
+		const rootEl = context.root();
+		if (!rootEl) return undefined;
+
+		const rootRect = rootEl.getBoundingClientRect();
+
+		const x = itemRect.left - rootRect.left;
+		const y = itemRect.top - rootRect.top;
+
+		return `translate(${x}px, ${y}px)`;
+	};
+
+	const computeStyle = (isResizing: boolean, element?: HTMLElement) => {
 		const el = element ?? context.selectedItem();
 
 		if (!el) {
@@ -42,39 +53,23 @@ export function SegmentedControlIndicator<T extends ValidComponent = "div">(
 		setStyle({
 			width: `${rect.width}px`,
 			height: `${rect.height}px`,
-			transform: computeTransform(el),
-			"transition-duration": resizing() ? "0ms" : undefined,
+			transform: computeTransform(rect),
+			"transition-duration": isResizing ? "0ms" : undefined,
 		});
-	};
-
-	const computeTransform = (element: HTMLElement): string | undefined => {
-		const rootEl = context.root();
-		if (!rootEl) return undefined;
-
-		const rootRect = rootEl.getBoundingClientRect();
-		const itemRect = element.getBoundingClientRect();
-
-		const x = itemRect.left - rootRect.left;
-		const y = itemRect.top - rootRect.top;
-
-		return `translate(${x}px, ${y}px)`;
 	};
 
 	createEffect(
 		() => context.selectedItem(),
 		(element) => {
-			setResizing(!untrack(style));
-			// The effect callback is untracked by design; computeStyle reads the root,
-			// the selected item and `resizing` as a one-time measurement.
-			untrack(() => computeStyle(element));
-			setResizing(false);
+			const isInitial = !untrack(style);
+			// The effect callback is untracked by design; computeStyle reads the root
+			// and the selected item as a one-time measurement.
+			untrack(() => computeStyle(isInitial, element));
 		},
 	);
 
 	createResizeObserver(context.root, () => {
-		setResizing(true);
-		computeStyle();
-		setResizing(false);
+		computeStyle(true);
 	});
 
 	return (
@@ -82,7 +77,7 @@ export function SegmentedControlIndicator<T extends ValidComponent = "div">(
 			as="div"
 			role="presentation"
 			style={combineStyle(style(), props.style)}
-			data-resizing={resizing()}
+			data-resizing={false}
 			data-orientation={context.orientation()}
 			{...otherProps}
 		/>

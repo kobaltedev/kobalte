@@ -9,6 +9,7 @@
 import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
+	createEffect,
 	createMemo,
 	createRenderEffect,
 	createSignal,
@@ -141,8 +142,6 @@ export function OTPFieldInput<T extends ValidComponent = "input">(
 
 	onSettled(() => {
 		const cleanupStyle = createOTPFieldStyleElement();
-		const handler = () => onSelectionChange();
-		document.addEventListener("selectionchange", handler);
 
 		const el = inputRef();
 		const onCopy = (e: ClipboardEvent) => {
@@ -154,25 +153,20 @@ export function OTPFieldInput<T extends ValidComponent = "input">(
 
 		return () => {
 			cleanupStyle();
-			document.removeEventListener("selectionchange", handler);
 			el?.removeEventListener("copy", onCopy);
 		};
 	});
 
-	// Sync value back after form reset.
-	onSettled(() => {
-		const el = inputRef();
-		if (!el) return;
-		const form = el.form;
-		if (!form) return;
-		const onReset = () => {
-			requestAnimationFrame(() => {
-				context.setValue(el.value);
-			});
-		};
-		form.addEventListener("reset", onReset);
-		return () => form.removeEventListener("reset", onReset);
-	});
+	createEffect(
+		() => context.isFocused(),
+		(focused) => {
+			if (!focused) return;
+
+			const handler = () => onSelectionChange();
+			document.addEventListener("selectionchange", handler);
+			return () => document.removeEventListener("selectionchange", handler);
+		},
+	);
 
 	// Keep the input element's value in sync with context.
 	createRenderEffect(
@@ -186,6 +180,10 @@ export function OTPFieldInput<T extends ValidComponent = "input">(
 	const patternRegex = createMemo(() =>
 		mergedProps.pattern !== null ? new RegExp(mergedProps.pattern) : undefined,
 	);
+	const stripPatternRegex = createMemo(() => {
+		const regex = patternRegex();
+		return regex ? new RegExp(`[^${regex.source}]`, "g") : undefined;
+	});
 
 	const onInput: JSX.EventHandlerUnion<HTMLInputElement, InputEvent> = (
 		event,
@@ -211,15 +209,13 @@ export function OTPFieldInput<T extends ValidComponent = "input">(
 			(previousSelection.start ?? 0) - (previousSelection.end ?? 0),
 		);
 		const regex = patternRegex();
+		const stripRegex = stripPatternRegex();
 
 		if (
 			(previousSelection.inserting || selectionSize === contextValue.length) &&
-			regex
+			stripRegex
 		) {
-			finalValue = finalValue.replace(
-				new RegExp(`[^${regex.source}]`, "g"),
-				"",
-			);
+			finalValue = finalValue.replace(stripRegex, "");
 		}
 		finalValue = finalValue.slice(0, context.maxLength());
 
@@ -446,7 +442,9 @@ export function OTPFieldInput<T extends ValidComponent = "input">(
 		previousSelection.end = update.originalEnd;
 
 		if (update.start === null || update.end === null) {
-			context.setActiveSlots([]);
+			if (untrack(context.activeSlots).length > 0) {
+				context.setActiveSlots([]);
+			}
 			return;
 		}
 
