@@ -45,6 +45,17 @@ function Wheel(props: ColorWheel.ColorWheelRootProps) {
 
 const hueOf = (el: HTMLElement) => (el as HTMLInputElement).value;
 
+function mockSize(element: HTMLElement) {
+	vi.spyOn(element, "getBoundingClientRect").mockReturnValue({
+		width: 100,
+		height: 100,
+		top: 0,
+		left: 0,
+		right: 100,
+		bottom: 100,
+	} as DOMRect);
+}
+
 describe("ColorWheel (characterization)", () => {
 	installPointerEvent();
 	stubPointerCapture();
@@ -310,6 +321,151 @@ describe("ColorWheel (characterization)", () => {
 		expect(getByTestId("root")).toHaveAttribute("data-readonly");
 		expect(getByTestId("thumb")).toHaveAttribute("aria-readonly", "true");
 	});
+
+	it.each([
+		"ArrowLeft",
+		"ArrowRight",
+		"ArrowUp",
+		"ArrowDown",
+		"Home",
+		"End",
+		"PageUp",
+		"PageDown",
+	])("ignores %s when readOnly", (key) => {
+		const onChange = vi.fn();
+		const { getByTestId } = render(() => (
+			<Wheel
+				readOnly
+				defaultValue={parseColor("hsl(120, 50%, 50%)")}
+				onChange={onChange}
+			/>
+		));
+		flush();
+
+		const thumb = getByTestId("thumb");
+		expect(thumb).toHaveAttribute("tabindex", "0");
+		fireEvent.keyDown(thumb, { key });
+		flush();
+
+		expect(onChange).not.toHaveBeenCalled();
+		expect(hueOf(getByTestId("input"))).toBe("120");
+	});
+
+	it.each(["track", "thumb"])(
+		"ignores dragging the %s when readOnly",
+		(part) => {
+			const onChange = vi.fn();
+			const onChangeEnd = vi.fn();
+			const { getByTestId } = render(() => (
+				<Wheel
+					readOnly
+					defaultValue={parseColor("hsl(120, 50%, 50%)")}
+					onChange={onChange}
+					onChangeEnd={onChangeEnd}
+				/>
+			));
+			flush();
+			mockSize(getByTestId("track"));
+
+			const target = getByTestId(part);
+			fireEvent.pointerDown(target, { pointerId: 1, clientX: 20, clientY: 20 });
+			flush();
+			fireEvent.pointerMove(target, { pointerId: 1, clientX: 70, clientY: 90 });
+			flush();
+			fireEvent.pointerUp(target, { pointerId: 1, clientX: 70, clientY: 90 });
+			flush();
+
+			expect(getByTestId("thumb")).toHaveFocus();
+			expect(onChange).not.toHaveBeenCalled();
+			expect(onChangeEnd).not.toHaveBeenCalled();
+			expect(hueOf(getByTestId("input"))).toBe("120");
+		},
+	);
+
+	it("restores the hidden input when readOnly", () => {
+		const onChange = vi.fn();
+		const { getByTestId } = render(() => (
+			<Wheel
+				readOnly
+				defaultValue={parseColor("hsl(120, 50%, 50%)")}
+				onChange={onChange}
+			/>
+		));
+		flush();
+
+		const input = getByTestId("input");
+		fireEvent.change(input, { target: { value: "60" } });
+		flush();
+
+		expect(onChange).not.toHaveBeenCalled();
+		expect(hueOf(input)).toBe("120");
+	});
+
+	it("follows a controlled value and a form reset when readOnly", () => {
+		const [value, setValue] = createSignal<Color | undefined>(
+			parseColor("hsl(120, 50%, 50%)"),
+		);
+		const [readOnly, setReadOnly] = createSignal(false);
+		let form!: HTMLFormElement;
+		const controlled = render(() => <Wheel readOnly value={value()} />);
+		flush();
+		setValue(parseColor("hsl(200, 50%, 50%)"));
+		flush();
+		expect(hueOf(controlled.getByTestId("input"))).toBe("200");
+		controlled.unmount();
+
+		const { getByTestId } = render(() => (
+			<form ref={form}>
+				<Wheel
+					readOnly={readOnly()}
+					defaultValue={parseColor("hsl(120, 50%, 50%)")}
+				/>
+			</form>
+		));
+		flush();
+		fireEvent.keyDown(getByTestId("thumb"), { key: "ArrowRight" });
+		flush();
+		expect(hueOf(getByTestId("input"))).toBe("121");
+
+		setReadOnly(true);
+		flush();
+		form.reset();
+		flush();
+		expect(hueOf(getByTestId("input"))).toBe("120");
+	});
+
+	it("reports the end of a drag when readOnly turns on during it", () => {
+		const [readOnly, setReadOnly] = createSignal(false);
+		const onChange = vi.fn();
+		const onChangeEnd = vi.fn();
+		const { getByTestId } = render(() => (
+			<Wheel
+				readOnly={readOnly()}
+				defaultValue={parseColor("hsl(120, 50%, 50%)")}
+				onChange={onChange}
+				onChangeEnd={onChangeEnd}
+			/>
+		));
+		flush();
+		const target = getByTestId("track");
+		mockSize(target);
+
+		fireEvent.pointerDown(target, { pointerId: 1, clientX: 50, clientY: 100 });
+		flush();
+		expect(onChange).toHaveBeenCalledTimes(1);
+		const picked = onChange.mock.calls[0][0].toString("hsl");
+
+		setReadOnly(true);
+		flush();
+		fireEvent.pointerMove(target, { pointerId: 1, clientX: 20, clientY: 20 });
+		fireEvent.pointerUp(target, { pointerId: 1, clientX: 20, clientY: 20 });
+		flush();
+
+		expect(onChange).toHaveBeenCalledTimes(1);
+		expect(onChangeEnd).toHaveBeenCalledTimes(1);
+		expect(onChangeEnd.mock.calls[0][0].toString("hsl")).toBe(picked);
+	});
+
 	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		const extra = () => ({ "data-extra": "" });

@@ -119,6 +119,119 @@ describe("Slider dragging", () => {
 		expect(onChangeEnd).toHaveBeenCalledTimes(1);
 		expect(onChangeEnd).toHaveBeenCalledWith([40]);
 	});
+
+	it.each(["thumb", "track"])(
+		"calls onChangeEnd when the browser cancels a drag of the %s",
+		(part) => {
+			const onChangeEnd = vi.fn();
+			const { getByTestId } = render(() => (
+				<TestSlider defaultValue={[20]} onChangeEnd={onChangeEnd} />
+			));
+			flush();
+			mockTrackSize(getByTestId("track"));
+			const target = getByTestId(part);
+
+			fireEvent.pointerDown(target, { pointerId: 1, clientX: 20, clientY: 0 });
+			flush();
+			fireEvent.pointerMove(target, { pointerId: 1, clientX: 40, clientY: 0 });
+			flush();
+			expect(onChangeEnd).not.toHaveBeenCalled();
+
+			fireEvent.pointerCancel(target, { pointerId: 1 });
+			flush();
+
+			expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([40]);
+		},
+	);
+
+	it("finishes the drag when the thumb loses focus before the pointer is released", () => {
+		const onChangeEnd = vi.fn();
+		const { getByTestId } = render(() => (
+			<TestSlider defaultValue={[20]} onChangeEnd={onChangeEnd} />
+		));
+		flush();
+		mockTrackSize(getByTestId("track"));
+		const thumb = getByTestId("thumb");
+
+		fireEvent.pointerDown(thumb, { pointerId: 1, clientX: 0, clientY: 0 });
+		flush();
+		fireEvent.pointerMove(thumb, { pointerId: 1, clientX: 10, clientY: 0 });
+		flush();
+		thumb.blur();
+		flush();
+		fireEvent.pointerMove(thumb, { pointerId: 1, clientX: 20, clientY: 0 });
+		flush();
+		fireEvent.pointerUp(thumb, { pointerId: 1, clientX: 20, clientY: 0 });
+		flush();
+
+		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([40]);
+		expect(thumb).not.toHaveFocus();
+	});
+
+	it.each(["thumb", "track"])(
+		"calls onChangeEnd once when pointer capture is lost during a drag of the %s",
+		(part) => {
+			const onChangeEnd = vi.fn();
+			const { getByTestId } = render(() => (
+				<TestSlider defaultValue={[20]} onChangeEnd={onChangeEnd} />
+			));
+			flush();
+			mockTrackSize(getByTestId("track"));
+			const target = getByTestId(part);
+
+			fireEvent.pointerDown(target, { pointerId: 1, clientX: 20, clientY: 0 });
+			flush();
+			fireEvent.pointerMove(target, { pointerId: 1, clientX: 40, clientY: 0 });
+			flush();
+			expect(onChangeEnd).not.toHaveBeenCalled();
+
+			// Pointer capture is already released when `lostpointercapture` fires.
+			target.releasePointerCapture(1);
+			fireEvent(
+				target,
+				new Event("lostpointercapture", { bubbles: true, cancelable: false }),
+			);
+			flush();
+
+			// A later `pointerup` should not fire `onChangeEnd` again.
+			fireEvent.pointerUp(target, { pointerId: 1, clientX: 40, clientY: 0 });
+			flush();
+
+			expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([40]);
+		},
+	);
+
+	it("does not pull focus back when focus moves to another thumb mid-drag", () => {
+		const onChangeEnd = vi.fn();
+		const { getByTestId } = render(() => (
+			<Slider.Root defaultValue={[20, 80]} onChangeEnd={onChangeEnd}>
+				<Slider.Track data-testid="track">
+					<Slider.Thumb data-testid="thumb-0">
+						<Slider.Input />
+					</Slider.Thumb>
+					<Slider.Thumb data-testid="thumb-1">
+						<Slider.Input />
+					</Slider.Thumb>
+				</Slider.Track>
+			</Slider.Root>
+		));
+		flush();
+		mockTrackSize(getByTestId("track"));
+		const thumb0 = getByTestId("thumb-0");
+		const thumb1 = getByTestId("thumb-1");
+
+		fireEvent.pointerDown(thumb0, { pointerId: 1, clientX: 0, clientY: 0 });
+		flush();
+		fireEvent.pointerMove(thumb0, { pointerId: 1, clientX: 10, clientY: 0 });
+		flush();
+		thumb1.focus();
+		flush();
+		fireEvent.pointerUp(thumb0, { pointerId: 1, clientX: 10, clientY: 0 });
+		flush();
+
+		expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith([30, 80]);
+		expect(thumb1).toHaveFocus();
+	});
 });
 
 describe("Slider readOnly", () => {

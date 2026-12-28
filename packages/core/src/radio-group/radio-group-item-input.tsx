@@ -167,6 +167,18 @@ export function RadioGroupItemInput<T extends ValidComponent = "input">(
 		},
 		{ defer: true },
 	);
+
+	// Keep the `checked` content attribute (`defaultChecked`) in sync with the
+	// selection, because a native form reset puts it back into the input.
+	createEffect(
+		() => [radioContext.inputRef(), radioContext.isSelected()] as const,
+		([el, isSelected]) => {
+			if (el) {
+				el.defaultChecked = isSelected;
+			}
+		},
+	);
+
 	createEffect(
 		() => others.id,
 		(id) => radioContext.registerInput(id!),

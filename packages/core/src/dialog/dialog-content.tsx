@@ -220,6 +220,7 @@ export function DialogContent<T extends ValidComponent = "div">(
 	createPreventScroll({
 		element: ref,
 		enabled: () => context.contentPresent() && context.preventScroll(),
+		allowPinchZoom: true,
 	});
 
 	createFocusTrap({
@@ -247,6 +248,7 @@ export function DialogContent<T extends ValidComponent = "div">(
 				disableOutsidePointerEvents={context.modal() && context.isOpen()}
 				excludedElements={[context.triggerRef]}
 				_nestedLayersSetter={setNestedLayers}
+				_isExiting={context.isExiting()}
 				aria-labelledby={context.titleId()}
 				aria-describedby={context.descriptionId()}
 				data-expanded={context.isOpen() ? "" : undefined}

@@ -20,6 +20,77 @@ import * as RadioGroup from ".";
 describe("RadioGroup", () => {
 	installPointerEvent();
 
+	it.each([
+		["defaultValue", { defaultValue: "cats" }],
+		["value", { value: "cats" }],
+	])("keeps the selected radio when its form is reset with %s", (_, props) => {
+		let form!: HTMLFormElement;
+		const { getAllByRole } = render(() => (
+			<form ref={form}>
+				<RadioGroup.Root name="pet" {...props}>
+					<RadioGroup.Item value="dogs">
+						<RadioGroup.ItemInput />
+					</RadioGroup.Item>
+					<RadioGroup.Item value="cats">
+						<RadioGroup.ItemInput />
+					</RadioGroup.Item>
+				</RadioGroup.Root>
+			</form>
+		));
+
+		form.reset();
+		expect(getAllByRole("radio")[1]).toBeChecked();
+		expect(new FormData(form).get("pet")).toBe("cats");
+	});
+
+	it("goes back to its default when a reset button is clicked", () => {
+		let form!: HTMLFormElement;
+		const { getAllByRole } = render(() => (
+			<form ref={form}>
+				<RadioGroup.Root name="pet" defaultValue="cats">
+					<RadioGroup.Item value="dogs">
+						<RadioGroup.ItemInput />
+					</RadioGroup.Item>
+					<RadioGroup.Item value="cats">
+						<RadioGroup.ItemInput />
+					</RadioGroup.Item>
+				</RadioGroup.Root>
+			</form>
+		));
+		fireEvent.click(getAllByRole("radio")[0]);
+		flush();
+		expect(new FormData(form).get("pet")).toBe("dogs");
+
+		// On a real click the browser runs microtasks, so also Solid's updates,
+		// between the reset event and the reset of the inputs.
+		form.addEventListener("reset", () => flush());
+		form.reset();
+		expect(getAllByRole("radio")[1]).toBeChecked();
+		expect(new FormData(form).get("pet")).toBe("cats");
+	});
+
+	it("submits its default right after a reset from a script", () => {
+		let form!: HTMLFormElement;
+		const { getAllByRole } = render(() => (
+			<form ref={form}>
+				<RadioGroup.Root name="pet" defaultValue="cats">
+					<RadioGroup.Item value="dogs">
+						<RadioGroup.ItemInput />
+					</RadioGroup.Item>
+					<RadioGroup.Item value="cats">
+						<RadioGroup.ItemInput />
+					</RadioGroup.Item>
+				</RadioGroup.Root>
+			</form>
+		));
+		fireEvent.click(getAllByRole("radio")[0]);
+		flush();
+		expect(new FormData(form).get("pet")).toBe("dogs");
+
+		form.reset();
+		expect(new FormData(form).get("pet")).toBe("cats");
+	});
+
 	it("handles defaults", async () => {
 		const onChangeSpy = vi.fn();
 
@@ -1200,6 +1271,44 @@ describe("RadioGroup", () => {
 
 		expect(groupOnChangeSpy).toHaveBeenCalledTimes(0);
 		expect(inputs[2].checked).toBeFalsy();
+	});
+
+	it("should keep the selected radio checked when another radio is clicked in readonly radio group", async () => {
+		const groupOnChangeSpy = vi.fn();
+		let form!: HTMLFormElement;
+
+		const { getAllByRole, getByLabelText } = render(() => (
+			<form ref={form}>
+				<RadioGroup.Root
+					name="pet"
+					defaultValue="dogs"
+					readOnly
+					onChange={groupOnChangeSpy}
+				>
+					<RadioGroup.Item value="dogs">
+						<RadioGroup.ItemInput />
+						<RadioGroup.ItemControl />
+						<RadioGroup.ItemLabel>Dogs</RadioGroup.ItemLabel>
+					</RadioGroup.Item>
+					<RadioGroup.Item value="cats">
+						<RadioGroup.ItemInput />
+						<RadioGroup.ItemControl />
+						<RadioGroup.ItemLabel>Cats</RadioGroup.ItemLabel>
+					</RadioGroup.Item>
+				</RadioGroup.Root>
+			</form>
+		));
+
+		const inputs = getAllByRole("radio") as HTMLInputElement[];
+
+		expect([inputs[0].checked, inputs[1].checked]).toEqual([true, false]);
+
+		fireEvent.click(getByLabelText("Cats"));
+		await Promise.resolve();
+
+		expect(groupOnChangeSpy).not.toHaveBeenCalled();
+		expect([inputs[0].checked, inputs[1].checked]).toEqual([true, false]);
+		expect(new FormData(form).get("pet")).toBe("dogs");
 	});
 
 	describe("Radio", () => {

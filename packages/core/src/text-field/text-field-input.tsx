@@ -45,6 +45,7 @@ export interface TextFieldInputRenderProps
 	disabled: boolean | undefined;
 	readonly: boolean | undefined;
 	"aria-invalid": "true" | undefined;
+	"aria-errormessage": string | undefined;
 	"aria-required": "true" | undefined;
 	"aria-disabled": "true" | undefined;
 	"aria-readonly": "true" | undefined;
@@ -122,6 +123,7 @@ export function TextFieldInputBase<T extends ValidComponent = "input">(
 			aria-label={fieldProps.ariaLabel()}
 			aria-labelledby={fieldProps.ariaLabelledBy()}
 			aria-describedby={fieldProps.ariaDescribedBy()}
+			aria-errormessage={formControlContext.errorMessageId()}
 			aria-invalid={
 				formControlContext.validationState() === "invalid" ? "true" : undefined
 			}

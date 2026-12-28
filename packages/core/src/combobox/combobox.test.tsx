@@ -3974,7 +3974,10 @@ describe("Combobox derived state", () => {
 			};
 		});
 
-		const originalGetAnimations = HTMLElement.prototype.getAnimations;
+		const originalGetAnimations = Object.getOwnPropertyDescriptor(
+			HTMLElement.prototype,
+			"getAnimations",
+		);
 		// jsdom has no Web Animations API; simulate a running exit animation on the
 		// content element so `@solid-primitives/presence` stays in its exiting phase
 		// until `finishExitAnimation()` resolves.
@@ -4047,7 +4050,15 @@ describe("Combobox derived state", () => {
 				expect(screen.queryByRole("listbox")).toBeNull();
 			});
 		} finally {
-			HTMLElement.prototype.getAnimations = originalGetAnimations;
+			if (originalGetAnimations) {
+				Object.defineProperty(
+					HTMLElement.prototype,
+					"getAnimations",
+					originalGetAnimations,
+				);
+			} else {
+				Reflect.deleteProperty(HTMLElement.prototype, "getAnimations");
+			}
 		}
 	});
 

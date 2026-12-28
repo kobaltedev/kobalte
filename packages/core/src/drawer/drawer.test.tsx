@@ -1,5 +1,5 @@
 import { installPointerEvent } from "@kobalte/tests";
-import { fireEvent, render } from "@solidjs/testing-library";
+import { fireEvent, render, screen } from "@solidjs/testing-library";
 import type { ComponentProps } from "@solidjs/web";
 import { flush } from "solid-js";
 import { vi } from "vitest";
@@ -191,6 +191,96 @@ describe("Drawer", () => {
 		});
 	});
 
+	describe("while sliding out", () => {
+		const renderClosing = async () => {
+			const onOpenChange = vi.fn();
+			render(() => (
+				<>
+					<div data-testid="page">page</div>
+					<Drawer.Root defaultOpen onOpenChange={onOpenChange}>
+						<Drawer.Trigger data-testid="trigger">Open</Drawer.Trigger>
+						<Drawer.Portal>
+							<Drawer.Overlay data-testid="overlay" />
+							<Drawer.Content
+								data-testid="content"
+								style={{ "transition-duration": "10s" }}
+							>
+								<Drawer.CloseButton data-testid="close">
+									Close
+								</Drawer.CloseButton>
+							</Drawer.Content>
+						</Drawer.Portal>
+					</Drawer.Root>
+				</>
+			));
+			// jsdom has no `inert`, so the page is hidden with `aria-hidden` instead.
+			const isPageInert = () =>
+				screen.getByTestId("page").closest("[inert], [aria-hidden]") !== null;
+
+			flush();
+			expect(document.body.style.pointerEvents).toBe("none");
+			expect(isPageInert()).toBe(true);
+
+			fireEvent.click(screen.getByTestId("close"));
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			flush();
+
+			return { onOpenChange, isPageInert };
+		};
+
+		it("lets clicks through the drawer and to the page", async () => {
+			const { isPageInert } = await renderClosing();
+			const content = screen.getByTestId("content");
+
+			expect(content).toHaveAttribute("data-closing");
+			expect(content).toHaveAttribute("data-closed");
+			expect(content.style.pointerEvents).toBe("none");
+			expect(screen.getByTestId("overlay").style.pointerEvents).toBe("none");
+			expect(document.body.style.pointerEvents).not.toBe("none");
+			expect(isPageInert()).toBe(false);
+
+			fireEvent.transitionEnd(content);
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			flush();
+			expect(screen.queryByTestId("content")).toBeNull();
+		});
+
+		it("updates its closed state and position in the same flush", async () => {
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+			try {
+				await renderClosing();
+
+				fireEvent.click(screen.getByTestId("trigger"));
+				await new Promise((resolve) => setTimeout(resolve, 100));
+				flush();
+
+				const relayed = warn.mock.calls
+					.map((c) => c.join(" "))
+					.filter((m) => m.includes("EFFECT_RELAY_TEAR"));
+				expect(relayed).toEqual([]);
+			} finally {
+				warn.mockRestore();
+			}
+		});
+
+		it("can be reopened with the trigger", async () => {
+			const { onOpenChange } = await renderClosing();
+			const content = screen.getByTestId("content");
+
+			fireEvent.click(screen.getByTestId("trigger"));
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			flush();
+
+			expect(onOpenChange).toHaveBeenLastCalledWith(true);
+			expect(screen.getByTestId("content")).toBe(content);
+			expect(content).not.toHaveAttribute("data-closing");
+			expect(content).toHaveAttribute("data-expanded");
+			expect(content.style.pointerEvents).toBe("auto");
+			expect(document.body.style.pointerEvents).toBe("none");
+		});
+	});
+
 	it("content has role='dialog'", () => {
 		const { getByRole } = render(() => <DrawerExample open />);
 		expect(getByRole("dialog")).toBeInTheDocument();
@@ -235,9 +325,11 @@ describe("Drawer", () => {
 				clientY: 100,
 				pointerType: "touch",
 			});
-			expect(
-				addSpy.mock.calls.filter(([type]) => type === "touchmove"),
-			).toHaveLength(1);
+			const touchMoveAdds = addSpy.mock.calls.filter(
+				([type]) => type === "touchmove",
+			);
+			expect(touchMoveAdds).toHaveLength(1);
+			const touchMoveListener = touchMoveAdds[0]![1];
 			fireEvent.touchStart(content, {
 				touches: [{ clientX: 100, clientY: 100 }],
 			});
@@ -258,6 +350,12 @@ describe("Drawer", () => {
 			);
 			flush();
 			expect(content.style.transitionDuration).toBe("0ms");
+			expect(
+				removeSpy.mock.calls.filter(
+					([type, listener]) =>
+						type === "touchmove" && listener === touchMoveListener,
+				),
+			).toHaveLength(0);
 
 			fireEvent.touchMove(content, {
 				touches: [{ clientX: 100, clientY: 180 }],
@@ -265,12 +363,17 @@ describe("Drawer", () => {
 			flush();
 			expect(content.style.transitionDuration).toBe("0ms");
 
-			// Ending touch finishes the drag and removes listeners.
+			// Ending touch finishes the drag and removes listeners. Other code (e.g.
+			// createPreventScroll when the drawer closes) may also remove its own
+			// touchmove listener, so match the drawer's handler specifically.
 			fireEvent.touchEnd(content, { touches: [] });
 			flush();
 			expect(content.style.transitionDuration).toBe("");
 			expect(
-				removeSpy.mock.calls.filter(([type]) => type === "touchmove"),
+				removeSpy.mock.calls.filter(
+					([type, listener]) =>
+						type === "touchmove" && listener === touchMoveListener,
+				),
 			).toHaveLength(1);
 		} finally {
 			addSpy.mockRestore();

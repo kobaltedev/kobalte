@@ -7,12 +7,14 @@
  */
 
 import { installPointerEvent } from "@kobalte/tests";
-import { fireEvent, render, within } from "@solidjs/testing-library";
+import { fireEvent, render, screen, within } from "@solidjs/testing-library";
 import type { ComponentProps } from "@solidjs/web";
 import userEvent from "@testing-library/user-event";
 import { For, flush } from "solid-js";
 import { vi } from "vitest";
 
+import * as Dialog from "../dialog/index.tsx";
+import * as Popover from "../popover/index.tsx";
 import * as Accordion from ".";
 
 function AccordionTest(props: ComponentProps<typeof Accordion.Root>) {
@@ -464,6 +466,103 @@ describe.skipIf(process.env.GITHUB_ACTIONS)("Accordion", () => {
 			expect(onChangeSpy).toHaveBeenCalledWith(["one", "two"]);
 
 			expect(onChangeSpy).toHaveBeenCalledTimes(2);
+		});
+	});
+
+	describe("Escape key", () => {
+		it.each([
+			["single", {}],
+			["collapsible", { collapsible: true }],
+			["multiple", { multiple: true }],
+		])(
+			"should keep the items expanded and not prevent the event (%s)",
+			(_, props) => {
+				const onChangeSpy = vi.fn();
+				const onKeyDownSpy = vi.fn();
+				const { getAllByRole } = render(() => (
+					<AccordionTest
+						defaultValue={["one"]}
+						onChange={onChangeSpy}
+						onKeyDown={onKeyDownSpy}
+						{...props}
+					/>
+				));
+
+				const trigger = getAllByRole("button")[0]!;
+				trigger.focus();
+
+				// `fireEvent` returns `false` when the default is prevented.
+				expect(fireEvent.keyDown(trigger, { key: "Escape" })).toBe(true);
+				flush();
+
+				expect(trigger).toHaveAttribute("aria-expanded", "true");
+				expect(onChangeSpy).not.toHaveBeenCalled();
+				expect(onKeyDownSpy).toHaveBeenCalledTimes(1);
+			},
+		);
+
+		it("should close a parent dialog", async () => {
+			const onOpenChangeSpy = vi.fn();
+			render(() => (
+				<Dialog.Root defaultOpen onOpenChange={onOpenChangeSpy}>
+					<Dialog.Portal>
+						<Dialog.Content>
+							<AccordionTest collapsible defaultValue={["one"]} />
+						</Dialog.Content>
+					</Dialog.Portal>
+				</Dialog.Root>
+			));
+
+			screen.getByText("Trigger one").focus();
+			await userEvent.keyboard("{Escape}");
+
+			expect(onOpenChangeSpy).toHaveBeenCalledExactlyOnceWith(false);
+		});
+
+		it("should close a parent popover from a nested accordion", async () => {
+			const onOpenChangeSpy = vi.fn();
+			render(() => (
+				<Popover.Root defaultOpen onOpenChange={onOpenChangeSpy}>
+					<Popover.Trigger>Open</Popover.Trigger>
+					<Popover.Portal>
+						<Popover.Content>
+							<Accordion.Root collapsible defaultValue={["outer"]}>
+								<Accordion.Item value="outer">
+									<Accordion.Header>
+										<Accordion.Trigger>Outer</Accordion.Trigger>
+									</Accordion.Header>
+									<Accordion.Content>
+										<AccordionTest multiple defaultValue={["one"]} />
+									</Accordion.Content>
+								</Accordion.Item>
+							</Accordion.Root>
+						</Popover.Content>
+					</Popover.Portal>
+				</Popover.Root>
+			));
+
+			screen.getByText("Trigger one").focus();
+			await userEvent.keyboard("{Escape}");
+
+			expect(onOpenChangeSpy).toHaveBeenCalledExactlyOnceWith(false);
+		});
+
+		it("should not close a parent dialog when 'onKeyDown' prevents the event", async () => {
+			const onOpenChangeSpy = vi.fn();
+			render(() => (
+				<Dialog.Root defaultOpen onOpenChange={onOpenChangeSpy}>
+					<Dialog.Portal>
+						<Dialog.Content>
+							<AccordionTest onKeyDown={(e) => e.preventDefault()} />
+						</Dialog.Content>
+					</Dialog.Portal>
+				</Dialog.Root>
+			));
+
+			screen.getByText("Trigger one").focus();
+			await userEvent.keyboard("{Escape}");
+
+			expect(onOpenChangeSpy).not.toHaveBeenCalled();
 		});
 	});
 
