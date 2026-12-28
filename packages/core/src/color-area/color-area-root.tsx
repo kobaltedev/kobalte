@@ -178,6 +178,7 @@ export function ColorAreaRoot<T extends ValidComponent = "div">(
 		xChannel: () => mergedProps.xChannel,
 		yChannel: () => mergedProps.yChannel,
 		isDisabled: () => formControlContext.isDisabled() ?? false,
+		isReadOnly: () => formControlContext.isReadOnly() ?? false,
 	});
 
 	// A bound component leaves the form reset to the picker.
@@ -258,7 +259,7 @@ export function ColorAreaRoot<T extends ValidComponent = "div">(
 	};
 
 	const handleStepKeyDown = (event: KeyboardEvent) => {
-		if (!formControlContext.isDisabled()) {
+		if (!formControlContext.isDisabled() && !formControlContext.isReadOnly()) {
 			switch (event.key) {
 				case "Left":
 				case "ArrowLeft":

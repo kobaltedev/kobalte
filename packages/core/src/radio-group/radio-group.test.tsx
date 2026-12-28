@@ -1273,6 +1273,44 @@ describe("RadioGroup", () => {
 		expect(inputs[2].checked).toBeFalsy();
 	});
 
+	it("should keep the selected radio checked when another radio is clicked in readonly radio group", async () => {
+		const groupOnChangeSpy = vi.fn();
+		let form!: HTMLFormElement;
+
+		const { getAllByRole, getByLabelText } = render(() => (
+			<form ref={form}>
+				<RadioGroup.Root
+					name="pet"
+					defaultValue="dogs"
+					readOnly
+					onChange={groupOnChangeSpy}
+				>
+					<RadioGroup.Item value="dogs">
+						<RadioGroup.ItemInput />
+						<RadioGroup.ItemControl />
+						<RadioGroup.ItemLabel>Dogs</RadioGroup.ItemLabel>
+					</RadioGroup.Item>
+					<RadioGroup.Item value="cats">
+						<RadioGroup.ItemInput />
+						<RadioGroup.ItemControl />
+						<RadioGroup.ItemLabel>Cats</RadioGroup.ItemLabel>
+					</RadioGroup.Item>
+				</RadioGroup.Root>
+			</form>
+		));
+
+		const inputs = getAllByRole("radio") as HTMLInputElement[];
+
+		expect([inputs[0].checked, inputs[1].checked]).toEqual([true, false]);
+
+		fireEvent.click(getByLabelText("Cats"));
+		await Promise.resolve();
+
+		expect(groupOnChangeSpy).not.toHaveBeenCalled();
+		expect([inputs[0].checked, inputs[1].checked]).toEqual([true, false]);
+		expect(new FormData(form).get("pet")).toBe("dogs");
+	});
+
 	describe("Radio", () => {
 		it("should generate default ids", () => {
 			const { getByTestId } = render(() => (

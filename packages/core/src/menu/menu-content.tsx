@@ -39,6 +39,7 @@ export function MenuContent<T extends ValidComponent = "div">(
 	createPreventScroll({
 		element: ref,
 		enabled: () => context.contentPresent() && rootContext.preventScroll(),
+		allowPinchZoom: true,
 	});
 
 	return (

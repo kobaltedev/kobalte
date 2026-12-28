@@ -30,7 +30,7 @@ catalog:
   "@solid-primitives/props": 4.0.0
   "@solid-primitives/refs": 3.0.1
   "@solid-primitives/resize-observer": 4.1.2
-  "@solid-primitives/scroll": 3.1.2
+  "@solid-primitives/scroll": 3.1.3
   "@solid-primitives/upload": 1.0.1
   "@solid-primitives/utils": 7.1.1
 overrides:
@@ -56,12 +56,21 @@ overrides:
   "@solid-primitives/refs": "3.0.1"
   "@solid-primitives/resize-observer": "4.1.2"
   "@solid-primitives/rootless": "2.0.1"
-  "@solid-primitives/scroll": "3.1.2"
+  "@solid-primitives/scroll": "3.1.3"
   "@solid-primitives/static-store": "1.0.1"
   "@solid-primitives/trigger": "3.0.0"
   "@solid-primitives/upload": "1.0.1"
   "@solid-primitives/utils": "7.1.1"
   "@storybook/builder-vite": "10.6.9"
+  # Security overrides (Dependabot / pnpm audit)
+  baseline-browser-mapping: "^2.11.0"
+  browserslist: "^4.28.7"
+  cross-spawn: "^7.1.2"
+  css-what: "^8.1.0"
+  parse5: "^8.1.1"
+  "picomatch@<3": "^2.3.2"
+  "semver@<7": "^6.3.2"
+  toml: "^5.0.1"
 allowBuilds:
   "@biomejs/biome": false
   "@parcel/watcher": false
@@ -84,7 +93,7 @@ minimumReleaseAgeExclude:
   - "@solid-primitives/refs@3.0.1"
   - "@solid-primitives/resize-observer@4.1.2"
   - "@solid-primitives/rootless@2.0.1"
-  - "@solid-primitives/scroll@3.1.2"
+  - "@solid-primitives/scroll@3.1.3"
   - "@solid-primitives/static-store@1.0.1"
   - "@solid-primitives/trigger@3.0.0"
   - "@solid-primitives/upload@1.0.1"
