@@ -10,7 +10,6 @@
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
-	type Accessor,
 	createEffect,
 	createSignal,
 	merge,
@@ -77,13 +76,36 @@ export function PopperArrow<T extends ValidComponent = "div">(
 	const others = omit(mergedProps, "ref", "style", "size");
 
 	const dir = () => context.currentPlacement().split("-")[0] as BasePlacement;
-	const contentStyle = createComputedStyle(context.contentRef);
-	const fill = () =>
-		contentStyle()?.getPropertyValue("background-color") || "none";
-	const stroke = () =>
-		contentStyle()?.getPropertyValue(`border-${dir()}-color`) || "none";
-	const borderWidth = () =>
-		contentStyle()?.getPropertyValue(`border-${dir()}-width`) || "0px";
+	const [arrowStyle, setArrowStyle] = createSignal(
+		{
+			backgroundColor: "none",
+			borderColor: "none",
+			borderWidth: "0px",
+		},
+		{ ownedWrite: true },
+	);
+
+	createEffect(
+		() => [context.contentRef(), dir()] as const,
+		([el, currentDir]) => {
+			if (!el) return;
+			const computed = (
+				el.ownerDocument.defaultView ?? window
+			).getComputedStyle(el);
+			setArrowStyle({
+				backgroundColor:
+					computed.getPropertyValue("background-color") || "none",
+				borderColor:
+					computed.getPropertyValue(`border-${currentDir}-color`) || "none",
+				borderWidth:
+					computed.getPropertyValue(`border-${currentDir}-width`) || "0px",
+			});
+		},
+	);
+
+	const fill = () => arrowStyle().backgroundColor;
+	const stroke = () => arrowStyle().borderColor;
+	const borderWidth = () => arrowStyle().borderWidth;
 	const strokeWidth = () => {
 		return (
 			Number.parseInt(borderWidth(), 10) *
@@ -130,18 +152,4 @@ export function PopperArrow<T extends ValidComponent = "div">(
 			</svg>
 		</Polymorphic>
 	);
-}
-
-function createComputedStyle(element: Accessor<Element | undefined>) {
-	const [style, setStyle] = createSignal<CSSStyleDeclaration>();
-
-	createEffect(
-		() => element(),
-		(el) => {
-			if (el)
-				setStyle((el.ownerDocument.defaultView ?? window).getComputedStyle(el));
-		},
-	);
-
-	return style;
 }

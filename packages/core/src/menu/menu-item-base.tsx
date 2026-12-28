@@ -24,11 +24,9 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import type { CollectionItemWithRef } from "../primitives/create-collection/index.ts";
 import { createDomCollectionItem } from "../primitives/create-dom-collection/index.ts";
-import {
-	type CollectionItemWithRef,
-	createRegisterId,
-} from "../primitives/index.ts";
+import { createRegisterId } from "../primitives/create-register-id/index.ts";
 import { createSelectableItem } from "../selection/index.ts";
 import { useMenuContext } from "./menu-context.tsx";
 import {
@@ -152,8 +150,8 @@ export function MenuItemBase<T extends ValidComponent = "div">(
 
 	// Memoized so a focus move only notifies the items whose highlight changed,
 	// instead of rerunning the `dataset` memo of every item (#829).
-	const isHighlighted = createMemo(
-		() => selectionManager().focusedKey() === key(),
+	const isHighlighted = createMemo(() =>
+		selectionManager().isFocusedKey(key()),
 	);
 
 	const onSelect = () => {

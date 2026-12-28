@@ -27,7 +27,7 @@ import {
 	untrack,
 } from "solid-js";
 
-import { useLocale } from "../i18n/index.tsx";
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import {
 	type PopperBoundary,
 	resolvePopperBoundary,
@@ -129,7 +129,13 @@ export interface PopperRootOptions {
 	boundary?: PopperBoundary;
 }
 
-export interface PopperRootProps extends ParentProps<PopperRootOptions> {}
+export interface PopperRootProps extends ParentProps<PopperRootOptions> {
+	/**
+	 * Called on every position update, even when the placement stays the same.
+	 * @internal
+	 */
+	onPositionUpdate?: () => void;
+}
 
 /**
  * Display a floating content relative to an anchor element with an optional arrow.
@@ -169,6 +175,12 @@ export function PopperRoot(props: PopperRootProps) {
 
 	const contextBoundary = usePopperBoundary();
 
+	let lastOverflowPaddingEl: HTMLElement | undefined;
+	let lastOverflowPadding: number | undefined;
+
+	let lastPlacementEl: HTMLElement | undefined;
+	let lastPlacement: Placement | undefined;
+
 	async function updatePosition() {
 		const referenceEl = anchorRef();
 		const floatingEl = positionerRef();
@@ -184,13 +196,24 @@ export function PopperRoot(props: PopperRootProps) {
 				? mergedProps.gutter + arrowOffset
 				: (mergedProps.gutter ?? arrowOffset);
 
-		floatingEl.style.setProperty(
-			"--kb-popper-content-overflow-padding",
-			`${mergedProps.overflowPadding}px`,
-		);
+		// Track reactive signals read by custom `getAnchorRect` (e.g. ContextMenu
+		// virtual anchor) before any style writes or async `computePosition`.
+		if (props.getAnchorRect) {
+			referenceEl.getBoundingClientRect();
+		}
 
-		// Virtual element doesn't work without this ¯\_(ツ)_/¯
-		referenceEl.getBoundingClientRect();
+		const overflowPadding = mergedProps.overflowPadding;
+		if (
+			floatingEl !== lastOverflowPaddingEl ||
+			overflowPadding !== lastOverflowPadding
+		) {
+			lastOverflowPaddingEl = floatingEl;
+			lastOverflowPadding = overflowPadding;
+			floatingEl.style.setProperty(
+				"--kb-popper-content-overflow-padding",
+				`${overflowPadding}px`,
+			);
+		}
 
 		// Read once per update, so flip, shift and size never see two different
 		// readings of a boundary that is moving. The prop wins over the context
@@ -278,13 +301,18 @@ export function PopperRoot(props: PopperRootProps) {
 						`${availableHeight}px`,
 					);
 
-					if (mergedProps.sameWidth) {
-						floatingEl.style.width = `${referenceWidth}px`;
-					}
-
 					if (mergedProps.fitViewport) {
 						floatingEl.style.maxWidth = `${availableWidth}px`;
 						floatingEl.style.maxHeight = `${availableHeight}px`;
+
+						// `min-width` wins over `max-width`, so the positioner's default
+						// `min-width: max-content` would let the content overflow.
+						floatingEl.style.minWidth = mergedProps.sameWidth
+							? `${Math.min(referenceWidth, availableWidth)}px`
+							: "0";
+						floatingEl.style.width = "max-content";
+					} else if (mergedProps.sameWidth) {
+						floatingEl.style.width = `${referenceWidth}px`;
 					}
 				},
 			}),
@@ -315,7 +343,16 @@ export function PopperRoot(props: PopperRootProps) {
 
 		// Sync the new updated placement of floating-ui with our current placement and notify parent.
 		setCurrentPlacement(pos.placement);
-		mergedProps.onCurrentPlacementChange?.(pos.placement);
+
+		// A new positioner element means the popper was mounted again, so its first
+		// placement is always reported. With `forceMount` the element stays the same.
+		if (floatingEl !== lastPlacementEl || pos.placement !== lastPlacement) {
+			lastPlacementEl = floatingEl;
+			lastPlacement = pos.placement;
+			mergedProps.onCurrentPlacementChange?.(pos.placement);
+		}
+
+		mergedProps.onPositionUpdate?.();
 
 		if (!floatingEl) {
 			return;

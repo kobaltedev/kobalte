@@ -7,6 +7,7 @@
  */
 
 import { callHandler, type ValidationState } from "@kobalte/utils";
+import { createToggleState } from "@solid-primitives/controlled-signal";
 import { createFormResetListener } from "@solid-primitives/form";
 import { access } from "@solid-primitives/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
@@ -16,6 +17,7 @@ import {
 	createMemo,
 	createSignal,
 	createUniqueId,
+	flush,
 	merge,
 	omit,
 	type Ref,
@@ -32,7 +34,6 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
-import { createToggleState } from "../primitives/index.ts";
 import {
 	SwitchContext,
 	type SwitchContextValue,
@@ -154,9 +155,12 @@ export function SwitchRoot<T extends ValidComponent = "div">(
 		isReadOnly: () => formControlContext.isReadOnly(),
 	});
 
-	createFormResetListener(ref, () =>
-		state.setIsSelected(mergedProps.defaultChecked ?? false),
-	);
+	createFormResetListener(ref, () => {
+		state.setIsSelected(mergedProps.defaultChecked ?? false);
+		// Update the inputs now: the native reset that follows this event puts back
+		// their `defaultChecked`, which is in sync with the state.
+		flush();
+	});
 
 	const onPointerDown: JSX.EventHandlerUnion<HTMLElement, PointerEvent> = (
 		e,

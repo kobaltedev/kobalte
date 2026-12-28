@@ -5,6 +5,7 @@ import type { ToastConfig, ToastSwipeDirection } from "./types.ts";
 export interface ToastRegionContextValue {
 	isPaused: Accessor<boolean>;
 	toasts: Accessor<ToastConfig[]>;
+	getToast: (id: number) => ToastConfig | undefined;
 	hotkey: Accessor<string[]>;
 	duration: Accessor<number>;
 	swipeDirection: Accessor<ToastSwipeDirection>;

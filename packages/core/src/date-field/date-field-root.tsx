@@ -11,6 +11,7 @@
  */
 
 import type { ValidationState } from "@kobalte/utils";
+import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import { createFormResetListener } from "@solid-primitives/form";
 import { access } from "@solid-primitives/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
@@ -35,7 +36,6 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
-import { createControllableSignal } from "../primitives/index.ts";
 import { createDateFieldContextValue } from "./create-date-field-context.ts";
 import { createDateFieldState } from "./create-date-field-state.ts";
 import {

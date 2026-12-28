@@ -1,4 +1,3 @@
-import type { UploadFile } from "@solid-primitives/upload";
 import {
 	type Accessor,
 	createContext,
@@ -7,6 +6,13 @@ import {
 } from "solid-js";
 import type { FileFieldIntlTranslations } from "./file-field.intl.ts";
 import type { FileRejection } from "./types.ts";
+
+export interface UploadFile {
+	source: string;
+	name: string;
+	size: number;
+	file: File;
+}
 
 export interface FileFieldContextValue {
 	translations: Accessor<FileFieldIntlTranslations>;

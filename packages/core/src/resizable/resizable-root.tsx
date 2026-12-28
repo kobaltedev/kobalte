@@ -6,6 +6,7 @@
  * https://github.com/corvudev/corvu/tree/main/packages/resizable
  */
 
+import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -22,7 +23,6 @@ import {
 	untrack,
 } from "solid-js";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
-import { createControllableSignal } from "../primitives/index.ts";
 import {
 	ResizableContext,
 	type ResizableContextValue,
@@ -547,6 +547,15 @@ export function ResizableRoot<T extends ValidComponent = "div">(
 		onKeyDown,
 	};
 
+	const renderChildren = () => {
+		const child = p.children;
+		return typeof child === "function"
+			? (child as (props: ResizableRootChildrenProps) => JSX.Element)(
+					childrenProps,
+				)
+			: child;
+	};
+
 	return (
 		<ResizableContext value={ctxValue}>
 			<ResizableInternalContext value={internalCtxValue}>
@@ -573,11 +582,7 @@ export function ResizableRoot<T extends ValidComponent = "div">(
 					data-kb-resizable-root=""
 					{...others}
 				>
-					{typeof p.children === "function"
-						? (
-								p.children as (props: ResizableRootChildrenProps) => JSX.Element
-							)(childrenProps)
-						: p.children}
+					{renderChildren()}
 				</div>
 			</ResizableInternalContext>
 		</ResizableContext>

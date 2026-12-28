@@ -9,6 +9,7 @@ import {
 
 import { useFileFieldContext } from "./file-field-context.tsx";
 import { useFileFieldItemContext } from "./file-field-item-context.tsx";
+import { formatBytes } from "./util.ts";
 
 export interface FileFieldItemSizeOptions {
 	precision?: number;
@@ -27,17 +28,6 @@ export type FileFieldItemSizeProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
 > = FileFieldItemSizeOptions &
 	Partial<FileFieldItemSizeCommonProps<ElementOf<T>>>;
-
-function formatBytes(
-	bytes: number,
-	precision: number,
-	sizes: string[],
-): string {
-	if (bytes === 0) return `0 ${sizes[0]}`;
-	const k = 1024;
-	const i = Math.floor(Math.log(bytes) / Math.log(k));
-	return `${Number.parseFloat((bytes / k ** i).toFixed(precision))} ${sizes[i]}`;
-}
 
 export function FileFieldItemSize<T extends ValidComponent = "span">(
 	props: PolymorphicProps<T, FileFieldItemSizeProps<T>>,

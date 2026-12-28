@@ -1,4 +1,5 @@
 import { composeEventHandlers, type ValidationState } from "@kobalte/utils";
+import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import type { Color } from "@solid-primitives/utils/colors";
 import { isDev, type JSX, type ValidComponent } from "@solidjs/web";
 import {
@@ -11,7 +12,6 @@ import {
 	type Ref,
 	untrack,
 } from "solid-js";
-
 import { createColorPickerBinding } from "../color-picker/create-color-picker-binding.ts";
 import { colorKey } from "../color-picker/utils.ts";
 import {
@@ -19,18 +19,15 @@ import {
 	FormControlContext,
 	type FormControlDataSet,
 } from "../form-control/index.ts";
-import { useLocale } from "../i18n/index.tsx";
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import { createListState } from "../list/index.ts";
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import type { CollectionItemWithRef } from "../primitives/create-collection/index.ts";
 import { createDomCollection } from "../primitives/create-dom-collection/index.ts";
-import {
-	type CollectionItemWithRef,
-	createControllableSignal,
-} from "../primitives/index.ts";
 import { createSelectableCollection } from "../selection/index.ts";
 import {
 	ColorSwatchPickerContext,

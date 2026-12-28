@@ -1,6 +1,12 @@
+import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import { type Color, parseColor } from "@solid-primitives/utils/colors";
-import { type Accessor, createMemo, createSignal, merge } from "solid-js";
-import { createControllableSignal } from "../primitives/index.ts";
+import {
+	type Accessor,
+	createMemo,
+	createSignal,
+	merge,
+	untrack,
+} from "solid-js";
 import {
 	angleToCartesian,
 	cartesianToAngle,
@@ -35,12 +41,14 @@ interface StateOpts {
 	onChange?: (value: Color) => void;
 	onChangeEnd?: (value: Color) => void;
 	isDisabled?: Accessor<boolean>;
+	isReadOnly?: Accessor<boolean>;
 }
 
 export function createColorWheelState(props: StateOpts): ColorWheelState {
 	const mergedProps: StateOpts = merge(
 		{
 			isDisabled: () => false,
+			isReadOnly: () => false,
 		},
 		props,
 	);
@@ -62,7 +70,11 @@ export function createColorWheelState(props: StateOpts): ColorWheelState {
 			: value()!.toFormat("hsl");
 	});
 
-	const channelRange = () => color().getChannelRange("hue");
+	const colorSpace = createMemo(() => color().getColorSpace());
+	const channelRange = createMemo(() => {
+		colorSpace();
+		return untrack(color).getChannelRange("hue");
+	});
 
 	const step = () => channelRange().step;
 	const pageSize = () => channelRange().pageSize;
@@ -78,6 +90,7 @@ export function createColorWheelState(props: StateOpts): ColorWheelState {
 	const hue = () => color().getChannelValue("hue");
 
 	const setHue = (value: number) => {
+		if (mergedProps.isReadOnly!()) return;
 		let newValue = value > 360 ? 0 : value;
 		newValue = roundToStep(mod(newValue, 360), step());
 		if (hue() !== newValue) {
@@ -112,11 +125,14 @@ export function createColorWheelState(props: StateOpts): ColorWheelState {
 	};
 
 	const updateDragging = (dragging: boolean) => {
-		if (mergedProps.isDisabled!()) return;
+		if (mergedProps.isDisabled!() || (dragging && mergedProps.isReadOnly!()))
+			return;
 		const wasDragging = isDragging();
 		setIsDragging(dragging);
 
-		if (wasDragging && !isDragging()) {
+		// Compare with the value just written: the signal still holds the
+		// previous one until the next flush.
+		if (wasDragging && !dragging) {
 			mergedProps.onChangeEnd?.(color());
 		}
 	};

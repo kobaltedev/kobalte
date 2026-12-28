@@ -8,6 +8,7 @@
  */
 
 import type { ValidationState } from "@kobalte/utils";
+import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import { createFormResetListener } from "@solid-primitives/form";
 import { isAppleDevice } from "@solid-primitives/platform";
 import { createPresence } from "@solid-primitives/presence";
@@ -30,7 +31,7 @@ import {
 	FormControlContext,
 	type FormControlDataSet,
 } from "../form-control/index.ts";
-import { createFilter } from "../i18n/index.tsx";
+import { createFilter } from "../i18n/create-filter.ts";
 import { createListState, ListKeyboardDelegate } from "../list/index.ts";
 import { announce } from "../live-announcer/index.ts";
 import {
@@ -41,11 +42,10 @@ import {
 import { Popper, type PopperRootOptions } from "../popper/index.tsx";
 import {
 	type CollectionNode,
-	createControllableSignal,
-	createDisclosureState,
-	createRegisterId,
 	getItemCount,
-} from "../primitives/index.ts";
+} from "../primitives/create-collection/index.ts";
+import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
+import { createRegisterId } from "../primitives/create-register-id/index.ts";
 import {
 	createSelectableCollection,
 	type FocusStrategy,
@@ -730,6 +730,8 @@ export function ComboboxBase<
 			keyboardDelegate: delegate,
 			disallowTypeAhead: true,
 			disallowEmptySelection: true,
+			// Ctrl+A belongs to the text input (select all text), not the listbox.
+			disallowSelectAll: true,
 			shouldFocusWrap: () => mergedProps.shouldFocusWrap,
 			// Prevent item scroll behavior from being applied here, handled in the Listbox component.
 			isVirtualized: true,
@@ -750,7 +752,9 @@ export function ComboboxBase<
 		const focusedKey = listState.selectionManager().focusedKey();
 
 		if (focusedKey) {
-			return listboxRef()?.querySelector(`[data-key="${focusedKey}"]`)?.id;
+			return listboxRef()?.querySelector(
+				`[data-key="${CSS.escape(focusedKey)}"]`,
+			)?.id;
 		}
 
 		return undefined;

@@ -2,7 +2,7 @@ import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Accessor, For, merge, omit, type Ref, untrack } from "solid-js";
 import { useFormControlContext } from "../form-control/index.ts";
-import { useLocale } from "../i18n/index.tsx";
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import {
 	type ElementOf,
 	Polymorphic,

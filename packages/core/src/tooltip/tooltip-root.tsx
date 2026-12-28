@@ -12,7 +12,7 @@
  * https://github.com/adobe/react-spectrum/blob/e67d48d4935b772f915b08f1d695d2ebafb876f0/packages/@react-stately/tooltip/src/useTooltipTriggerState.ts
  */
 
-import { isPointInPolygon } from "@kobalte/utils";
+import { isPointInPolygon, type Polygon } from "@kobalte/utils";
 import { createPresence } from "@solid-primitives/presence";
 import { isServer } from "@solidjs/web";
 import {
@@ -28,19 +28,17 @@ import {
 	untrack,
 } from "solid-js";
 import { Popper, type PopperRootOptions } from "../popper/index.tsx";
+import { getSafeAreaPolygon } from "../popper/safe-area-polygon.ts";
 import type { Placement } from "../popper/utils.ts";
-import {
-	createDisclosureState,
-	createRegisterId,
-} from "../primitives/index.ts";
+import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
+import { createRegisterId } from "../primitives/create-register-id/index.ts";
 import {
 	TooltipContext,
 	type TooltipContextValue,
 	type TooltipDataSet,
 } from "./tooltip-context.tsx";
-import { getTooltipSafeArea } from "./utils.ts";
 
-const tooltips: any = {};
+const tooltips = new Map<string, (immediate?: boolean) => void>();
 let tooltipsCounter = 0;
 let globalWarmedUp = false;
 let globalWarmUpTimeout: number | undefined;
@@ -165,14 +163,14 @@ export function TooltipRoot(props: TooltipRootProps) {
 	);
 
 	const ensureTooltipEntry = () => {
-		tooltips[tooltipId] = hideTooltip;
+		tooltips.set(tooltipId, hideTooltip);
 	};
 
 	const closeOpenTooltips = () => {
-		for (const hideTooltipId in tooltips) {
+		for (const [hideTooltipId, hide] of tooltips) {
 			if (hideTooltipId !== tooltipId) {
-				tooltips[hideTooltipId](true);
-				delete tooltips[hideTooltipId];
+				hide(true);
+				tooltips.delete(hideTooltipId);
 			}
 		}
 	};
@@ -207,7 +205,7 @@ export function TooltipRoot(props: TooltipRootProps) {
 			window.clearTimeout(globalCoolDownTimeout);
 
 			globalCoolDownTimeout = window.setTimeout(() => {
-				delete tooltips[tooltipId];
+				tooltips.delete(tooltipId);
 				globalCoolDownTimeout = undefined;
 				globalWarmedUp = false;
 			}, mergedProps.closeDelay);
@@ -299,7 +297,16 @@ export function TooltipRoot(props: TooltipRootProps) {
 		);
 	};
 
+	let cachedPolygon: Polygon | undefined;
+	const invalidatePolygon = () => {
+		cachedPolygon = undefined;
+	};
+
 	const getPolygonSafeArea = (placement: Placement) => {
+		if (cachedPolygon) {
+			return cachedPolygon;
+		}
+
 		const triggerEl = triggerRef();
 		const contentEl = contentRef();
 
@@ -307,7 +314,8 @@ export function TooltipRoot(props: TooltipRootProps) {
 			return;
 		}
 
-		return getTooltipSafeArea(placement, triggerEl, contentEl);
+		cachedPolygon = getSafeAreaPolygon(placement, triggerEl, contentEl);
+		return cachedPolygon;
 	};
 
 	const onHoverOutside = (event: PointerEvent) => {
@@ -346,12 +354,22 @@ export function TooltipRoot(props: TooltipRootProps) {
 	createEffect(
 		() => disclosureState.isOpen(),
 		(isOpen) => {
+			invalidatePolygon();
 			if (isServer || !isOpen) return;
 
 			const doc = document;
-			doc.addEventListener("pointermove", onHoverOutside, true);
+			const win = window;
+			doc.addEventListener("pointermove", onHoverOutside, {
+				capture: true,
+				passive: true,
+			});
+			win.addEventListener("resize", invalidatePolygon, { passive: true });
 			return () => {
-				doc.removeEventListener("pointermove", onHoverOutside, true);
+				invalidatePolygon();
+				doc.removeEventListener("pointermove", onHoverOutside, {
+					capture: true,
+				});
+				win.removeEventListener("resize", invalidatePolygon);
 			};
 		},
 	);
@@ -363,6 +381,7 @@ export function TooltipRoot(props: TooltipRootProps) {
 			if (!trigger || !isOpen) return;
 
 			const handleScroll = (event: Event) => {
+				invalidatePolygon();
 				const target = event.target as HTMLElement;
 				if (target.contains(trigger)) {
 					hideTooltip(true);
@@ -370,7 +389,10 @@ export function TooltipRoot(props: TooltipRootProps) {
 			};
 
 			const win = window;
-			win.addEventListener("scroll", handleScroll, { capture: true });
+			win.addEventListener("scroll", handleScroll, {
+				capture: true,
+				passive: true,
+			});
 			return () => {
 				win.removeEventListener("scroll", handleScroll, { capture: true });
 			};
@@ -379,12 +401,7 @@ export function TooltipRoot(props: TooltipRootProps) {
 
 	onCleanup(() => {
 		clearTimeout(closeTimeoutId);
-
-		const tooltip = tooltips[tooltipId];
-
-		if (tooltip) {
-			delete tooltips[tooltipId];
-		}
+		tooltips.delete(tooltipId);
 	});
 
 	const dataset: Accessor<TooltipDataSet> = createMemo(() => ({
@@ -415,6 +432,7 @@ export function TooltipRoot(props: TooltipRootProps) {
 			<Popper
 				anchorRef={triggerRef}
 				contentRef={contentRef}
+				onPositionUpdate={invalidatePolygon}
 				onCurrentPlacementChange={(value) => {
 					setCurrentPlacement(value);
 					mergedProps.onCurrentPlacementChange?.(value);

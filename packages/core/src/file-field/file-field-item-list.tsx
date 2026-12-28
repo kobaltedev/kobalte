@@ -1,4 +1,3 @@
-import type { UploadFile } from "@solid-primitives/upload";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { For, omit } from "solid-js";
 import {
@@ -6,7 +5,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
-import { useFileFieldContext } from "./file-field-context.tsx";
+import { type UploadFile, useFileFieldContext } from "./file-field-context.tsx";
 import { FileFieldItemContext } from "./file-field-item-context.tsx";
 
 export interface FileFieldItemListOptions {

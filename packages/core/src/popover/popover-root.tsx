@@ -18,10 +18,8 @@ import {
 	untrack,
 } from "solid-js";
 import { Popper, type PopperRootOptions } from "../popper/index.tsx";
-import {
-	createDisclosureState,
-	createRegisterId,
-} from "../primitives/index.ts";
+import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
+import { createRegisterId } from "../primitives/create-register-id/index.ts";
 import {
 	POPOVER_INTL_TRANSLATIONS,
 	type PopoverIntlTranslations,
@@ -33,10 +31,7 @@ import {
 } from "./popover-context.tsx";
 
 export interface PopoverRootOptions
-	extends Omit<
-		PopperRootOptions,
-		"anchorRef" | "contentRef" | "onCurrentPlacementChange"
-	> {
+	extends Omit<PopperRootOptions, "anchorRef" | "contentRef"> {
 	/**
 	 * A ref for the anchor element.
 	 * Useful if you want to use an element outside `Popover` as the popover anchor.

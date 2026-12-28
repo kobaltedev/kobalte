@@ -19,7 +19,7 @@ import {
 	untrack,
 } from "solid-js";
 
-import { createNumberFormatter } from "../i18n/index.tsx";
+import { createNumberFormatter } from "../i18n/create-number-formatter.ts";
 import {
 	Meter,
 	type MeterRootCommonProps,
@@ -27,7 +27,7 @@ import {
 	type MeterRootRenderProps,
 } from "../meter/index.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
-import { createRegisterId } from "../primitives/index.ts";
+import { createRegisterId } from "../primitives/create-register-id/index.ts";
 import {
 	ProgressContext,
 	type ProgressContextValue,
@@ -64,12 +64,15 @@ export function ProgressRoot<T extends ValidComponent = "div">(
 	const mergedProps = merge(
 		{
 			id: defaultId,
-			value: 0,
-			minValue: 0,
-			maxValue: 100,
 		},
 		props as ProgressRootProps,
 	);
+
+	// `merge` treats an explicit `undefined` as an override, so guard each
+	// numeric prop with `??` instead of relying on merge defaults.
+	const minValue = () => mergedProps.minValue ?? 0;
+	const maxValue = () => mergedProps.maxValue ?? 100;
+	const indeterminate = () => mergedProps.indeterminate ?? false;
 
 	const others = omit(
 		mergedProps,
@@ -87,30 +90,30 @@ export function ProgressRoot<T extends ValidComponent = "div">(
 	const defaultFormatter = createNumberFormatter(() => ({ style: "percent" }));
 
 	const value = () => {
-		return clamp(
-			mergedProps.value!,
-			mergedProps.minValue!,
-			mergedProps.maxValue!,
-		);
+		return clamp(mergedProps.value ?? 0, minValue(), maxValue());
 	};
 
 	const valuePercent = () => {
-		return (
-			(value() - mergedProps.minValue!) /
-			(mergedProps.maxValue! - mergedProps.minValue!)
-		);
+		const min = minValue();
+		const max = maxValue();
+
+		if (min === max) {
+			return 1;
+		}
+
+		return (value() - min) / (max - min);
 	};
 
 	const valueLabel = () => {
-		if (mergedProps.indeterminate) {
+		if (indeterminate()) {
 			return undefined;
 		}
 
 		if (mergedProps.getValueLabel) {
 			return mergedProps.getValueLabel({
 				value: value(),
-				min: mergedProps.minValue!,
-				max: mergedProps.maxValue!,
+				min: minValue(),
+				max: maxValue(),
 			});
 		}
 
@@ -118,19 +121,19 @@ export function ProgressRoot<T extends ValidComponent = "div">(
 	};
 
 	const progressFillWidth = () => {
-		return mergedProps.indeterminate ? undefined : `${valuePercent() * 100}%`;
+		return indeterminate() ? undefined : `${valuePercent() * 100}%`;
 	};
 
 	const dataset: Accessor<ProgressDataSet> = createMemo(() => {
 		let dataProgress: ProgressDataSet["data-progress"];
 
-		if (!mergedProps.indeterminate) {
+		if (!indeterminate()) {
 			dataProgress = valuePercent() === 1 ? "complete" : "loading";
 		}
 
 		return {
 			"data-progress": dataProgress,
-			"data-indeterminate": mergedProps.indeterminate ? "" : undefined,
+			"data-indeterminate": indeterminate() ? "" : undefined,
 		};
 	});
 
@@ -141,6 +144,9 @@ export function ProgressRoot<T extends ValidComponent = "div">(
 		valueLabel,
 		labelId,
 		progressFillWidth,
+		minValue,
+		maxValue,
+		indeterminate,
 		generateId: (suffix: string) => `${untrack(() => others.id)}-${suffix}`,
 		registerLabelId: createRegisterId(setLabelId),
 	};
@@ -148,12 +154,21 @@ export function ProgressRoot<T extends ValidComponent = "div">(
 	return (
 		<ProgressContext value={context}>
 			<Meter<
-				Component<Omit<ProgressRootRenderProps, keyof MeterRootRenderProps>>
+				Component<
+					Omit<ProgressRootRenderProps, keyof MeterRootRenderProps> & {
+						// Meter supports `indeterminate` at runtime but doesn't expose it in its options.
+						indeterminate: boolean;
+					}
+				>
 			>
 				role="progressbar"
-				indeterminate={mergedProps.indeterminate || false}
 				{...dataset()}
-				{...mergedProps}
+				{...others}
+				value={value()}
+				minValue={minValue()}
+				maxValue={maxValue()}
+				indeterminate={indeterminate()}
+				getValueLabel={mergedProps.getValueLabel}
 			/>
 		</ProgressContext>
 	);

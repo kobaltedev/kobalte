@@ -7,8 +7,8 @@
  */
 
 import { composeEventHandlers } from "@kobalte/utils";
-import type { JSX, ValidComponent } from "@solidjs/web";
-import { merge, omit, type Ref, untrack } from "solid-js";
+import { isDev, type JSX, type ValidComponent } from "@solidjs/web";
+import { createEffect, merge, omit, type Ref, untrack } from "solid-js";
 
 import {
 	createFormControlField,
@@ -45,6 +45,7 @@ export interface TextFieldInputRenderProps
 	disabled: boolean | undefined;
 	readonly: boolean | undefined;
 	"aria-invalid": "true" | undefined;
+	"aria-errormessage": string | undefined;
 	"aria-required": "true" | undefined;
 	"aria-disabled": "true" | undefined;
 	"aria-readonly": "true" | undefined;
@@ -88,6 +89,27 @@ export function TextFieldInputBase<T extends ValidComponent = "input">(
 
 	const { fieldProps } = createFormControlField(formControlFieldProps);
 
+	if (isDev) {
+		// The root keeps the element's value in sync with its own state, so a
+		// `value` or `defaultValue` given to the input part is overwritten. Track
+		// both so a value that arrives after mount (e.g. from a form library)
+		// warns too, but only once per input.
+		let warned = false;
+		createEffect(
+			() => {
+				const p = props as { value?: unknown; defaultValue?: unknown };
+				return p.value !== undefined || p.defaultValue !== undefined;
+			},
+			(hasValue) => {
+				if (!hasValue || warned) return;
+				warned = true;
+				console.warn(
+					"[kobalte]: `value` and `defaultValue` passed to the input part of a text field (`TextField.Input`, `TextField.TextArea`, `PasswordInput.Input`, `ColorField.Input`) are overwritten by the root. Set them on the root component (`TextField`, `PasswordInput` or `ColorField`) instead.",
+				);
+			},
+		);
+	}
+
 	return (
 		<Polymorphic<TextFieldInputRenderProps>
 			as="input"
@@ -101,6 +123,7 @@ export function TextFieldInputBase<T extends ValidComponent = "input">(
 			aria-label={fieldProps.ariaLabel()}
 			aria-labelledby={fieldProps.ariaLabelledBy()}
 			aria-describedby={fieldProps.ariaDescribedBy()}
+			aria-errormessage={formControlContext.errorMessageId()}
 			aria-invalid={
 				formControlContext.validationState() === "invalid" ? "true" : undefined
 			}

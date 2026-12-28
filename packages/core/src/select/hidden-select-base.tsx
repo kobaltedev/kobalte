@@ -19,7 +19,10 @@ import {
 } from "solid-js";
 
 import { useFormControlContext } from "../form-control/index.ts";
-import type { Collection, CollectionNode } from "../primitives/index.ts";
+import type {
+	Collection,
+	CollectionNode,
+} from "../primitives/create-collection/index.ts";
 import type { SelectionManager } from "../selection/index.ts";
 import { isSameSelection } from "../selection/utils.ts";
 

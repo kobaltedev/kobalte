@@ -9,6 +9,7 @@ import {
 	createSignal,
 	merge,
 	omit,
+	onCleanup,
 	type Ref,
 	type Setter,
 	untrack,
@@ -155,6 +156,13 @@ export function NavigationMenuRoot<T extends ValidComponent = "ul">(
 
 	let timeoutId: number | undefined;
 
+	onCleanup(() => {
+		if (timeoutId !== undefined) {
+			clearTimeout(timeoutId);
+			timeoutId = undefined;
+		}
+	});
+
 	const [previousMenu, setPreviousMenu] = createSignal<string>();
 
 	const expanded = createMemo(
@@ -185,13 +193,18 @@ export function NavigationMenuRoot<T extends ValidComponent = "ul">(
 		autoFocusMenu: autoFocusMenu as Accessor<boolean>,
 		setAutoFocusMenu: setAutoFocusMenu as Setter<boolean>,
 		startLeaveTimer: () => {
+			if (timeoutId !== undefined) clearTimeout(timeoutId);
 			timeoutId = window.setTimeout(() => {
+				timeoutId = undefined;
 				context.setAutoFocusMenu(false);
 				setValue(undefined);
 			}, context.skipDelayDuration());
 		},
 		cancelLeaveTimer: () => {
-			if (timeoutId) clearTimeout(timeoutId);
+			if (timeoutId !== undefined) {
+				clearTimeout(timeoutId);
+				timeoutId = undefined;
+			}
 		},
 		rootRef,
 		setRootRef: setRootRef as Setter<HTMLElement>,

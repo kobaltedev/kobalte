@@ -1,5 +1,6 @@
 import { captureReactivityDiagnostics } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
+import userEvent from "@testing-library/user-event";
 import { createSignal, flush } from "solid-js";
 
 import * as FileField from ".";
@@ -82,6 +83,58 @@ describe("FileField", () => {
 		expect(inputs[0]!.id).not.toBe(inputs[1]!.id);
 	});
 
+	it("accepts the same file again after it was deleted", async () => {
+		const createObjectURL = URL.createObjectURL;
+		const revokeObjectURL = URL.revokeObjectURL;
+		let nextUrl = 0;
+		URL.createObjectURL = () => `blob:file-${nextUrl++}`;
+		URL.revokeObjectURL = () => {};
+
+		try {
+			const user = userEvent.setup();
+			const onFileChange = vi.fn();
+			const { container, getByText, queryByText } = render(() => (
+				<FileField.Root onFileChange={onFileChange}>
+					<FileField.HiddenInput />
+					<FileField.ItemList>
+						{() => (
+							<FileField.Item>
+								<FileField.ItemName />
+								<FileField.ItemDeleteTrigger>
+									Delete
+								</FileField.ItemDeleteTrigger>
+							</FileField.Item>
+						)}
+					</FileField.ItemList>
+				</FileField.Root>
+			));
+
+			const a = new File(["a"], "a.txt", { type: "text/plain" });
+			const input = container.querySelector(
+				'input[type="file"]',
+			) as HTMLInputElement;
+
+			await user.upload(input, a);
+			flush();
+			expect(getByText("a.txt")).toBeInTheDocument();
+
+			fireEvent.click(getByText("Delete"));
+			flush();
+			expect(queryByText("a.txt")).not.toBeInTheDocument();
+			expect(input.files).toHaveLength(0);
+
+			// Like a browser, `upload` fires no change event when the input already holds the same files.
+			await user.upload(input, a);
+			flush();
+			expect(onFileChange).toHaveBeenCalledTimes(3);
+			expect(onFileChange.mock.calls[2][0].acceptedFiles).toEqual([a]);
+			expect(getByText("a.txt")).toBeInTheDocument();
+		} finally {
+			URL.createObjectURL = createObjectURL;
+			URL.revokeObjectURL = revokeObjectURL;
+		}
+	});
+
 	it("reports the remaining files to onFileChange after a delete", () => {
 		const createObjectURL = URL.createObjectURL;
 		const revokeObjectURL = URL.revokeObjectURL;
@@ -129,6 +182,188 @@ describe("FileField", () => {
 			expect(onFileChange).toHaveBeenCalledTimes(1);
 			expect(onFileChange.mock.calls[0][0].acceptedFiles).toEqual([b]);
 			expect(getAllByText("Delete")).toHaveLength(1);
+		} finally {
+			URL.createObjectURL = createObjectURL;
+			URL.revokeObjectURL = revokeObjectURL;
+		}
+	});
+
+	it("does not report earlier rejections to onFileChange after a delete", () => {
+		const createObjectURL = URL.createObjectURL;
+		const revokeObjectURL = URL.revokeObjectURL;
+		let nextUrl = 0;
+		URL.createObjectURL = () => `blob:file-${nextUrl++}`;
+		URL.revokeObjectURL = () => {};
+
+		try {
+			const onFileChange = vi.fn();
+			const { container, getByText } = render(() => (
+				<FileField.Root
+					multiple
+					maxFiles={5}
+					accept="text/plain"
+					onFileChange={onFileChange}
+				>
+					<FileField.HiddenInput />
+					<FileField.ItemList>
+						{() => (
+							<FileField.Item>
+								<FileField.ItemName />
+								<FileField.ItemDeleteTrigger>
+									Delete
+								</FileField.ItemDeleteTrigger>
+							</FileField.Item>
+						)}
+					</FileField.ItemList>
+				</FileField.Root>
+			));
+
+			const a = new File(["a"], "a.txt", { type: "text/plain" });
+			const b = new File(["b"], "b.png", { type: "image/png" });
+			const input = container.querySelector(
+				'input[type="file"]',
+			) as HTMLInputElement;
+
+			Object.defineProperty(input, "files", {
+				value: [a, b],
+				configurable: true,
+			});
+			fireEvent.change(input);
+			flush();
+
+			expect(onFileChange).toHaveBeenCalledTimes(1);
+			expect(onFileChange.mock.calls[0][0].acceptedFiles).toEqual([a]);
+			expect(onFileChange.mock.calls[0][0].rejectedFiles).toEqual([
+				{ file: b, errors: ["FILE_INVALID_TYPE"] },
+			]);
+
+			fireEvent.click(getByText("Delete"));
+			flush();
+
+			expect(onFileChange).toHaveBeenCalledTimes(2);
+			expect(onFileChange.mock.calls[1][0]).toEqual({
+				acceptedFiles: [],
+				rejectedFiles: [],
+			});
+		} finally {
+			URL.createObjectURL = createObjectURL;
+			URL.revokeObjectURL = revokeObjectURL;
+		}
+	});
+
+	it("counts files already in the field toward maxFiles", () => {
+		const createObjectURL = URL.createObjectURL;
+		const revokeObjectURL = URL.revokeObjectURL;
+		let nextUrl = 0;
+		URL.createObjectURL = () => `blob:file-${nextUrl++}`;
+		URL.revokeObjectURL = () => {};
+
+		try {
+			const onFileChange = vi.fn();
+			const { container, getAllByText } = render(() => (
+				<FileField.Root multiple maxFiles={2} onFileChange={onFileChange}>
+					<FileField.HiddenInput />
+					<FileField.ItemList>
+						{() => (
+							<FileField.Item>
+								<FileField.ItemName />
+								<FileField.ItemDeleteTrigger>
+									Delete
+								</FileField.ItemDeleteTrigger>
+							</FileField.Item>
+						)}
+					</FileField.ItemList>
+				</FileField.Root>
+			));
+
+			const a = new File(["a"], "a.txt", { type: "text/plain" });
+			const b = new File(["b"], "b.txt", { type: "text/plain" });
+			const c = new File(["c"], "c.txt", { type: "text/plain" });
+			const input = container.querySelector(
+				'input[type="file"]',
+			) as HTMLInputElement;
+			const select = (files: File[]) => {
+				Object.defineProperty(input, "files", {
+					value: files,
+					configurable: true,
+				});
+				fireEvent.change(input);
+				flush();
+			};
+
+			select([a]);
+			select([b, c]);
+
+			expect(getAllByText("Delete")).toHaveLength(1);
+			expect(onFileChange.mock.calls[1][0].acceptedFiles).toEqual([]);
+			expect(onFileChange.mock.calls[1][0].rejectedFiles).toEqual([
+				{ file: b, errors: ["TOO_MANY_FILES"] },
+				{ file: c, errors: ["TOO_MANY_FILES"] },
+			]);
+
+			select([b]);
+			select([c]);
+
+			expect(getAllByText("Delete")).toHaveLength(2);
+			expect(onFileChange.mock.calls[3][0].rejectedFiles).toEqual([
+				{ file: c, errors: ["TOO_MANY_FILES"] },
+			]);
+
+			fireEvent.click(getAllByText("Delete")[0]);
+			flush();
+			select([c]);
+
+			expect(getAllByText("Delete")).toHaveLength(2);
+			expect(onFileChange.mock.calls[5][0].acceptedFiles).toEqual([c]);
+		} finally {
+			URL.createObjectURL = createObjectURL;
+			URL.revokeObjectURL = revokeObjectURL;
+		}
+	});
+
+	it("revokes object URLs when replacing a file in single-file mode and on unmount", () => {
+		const createObjectURL = URL.createObjectURL;
+		const revokeObjectURL = URL.revokeObjectURL;
+		let nextUrl = 0;
+		const revoked: string[] = [];
+		URL.createObjectURL = () => `blob:file-${nextUrl++}`;
+		URL.revokeObjectURL = (url: string) => {
+			revoked.push(url);
+		};
+
+		try {
+			const { container, unmount } = render(() => (
+				<FileField.Root>
+					<FileField.HiddenInput />
+				</FileField.Root>
+			));
+
+			const input = container.querySelector(
+				'input[type="file"]',
+			) as HTMLInputElement;
+			const a = new File(["a"], "a.txt", { type: "text/plain" });
+			const b = new File(["b"], "b.txt", { type: "text/plain" });
+
+			Object.defineProperty(input, "files", {
+				value: [a],
+				configurable: true,
+			});
+			fireEvent.change(input);
+			flush();
+			expect(revoked).toEqual([]);
+
+			// Replacing the file in single-file mode revokes the previous Blob URL.
+			Object.defineProperty(input, "files", {
+				value: [b],
+				configurable: true,
+			});
+			fireEvent.change(input);
+			flush();
+			expect(revoked).toEqual(["blob:file-0"]);
+
+			// Unmounting revokes any remaining Blob URLs.
+			unmount();
+			expect(revoked).toEqual(["blob:file-0", "blob:file-1"]);
 		} finally {
 			URL.createObjectURL = createObjectURL;
 			URL.revokeObjectURL = revokeObjectURL;

@@ -12,6 +12,7 @@
  */
 
 import type { RangeValue, ValidationState } from "@kobalte/utils";
+import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import {
 	type Accessor,
 	createEffect,
@@ -19,14 +20,9 @@ import {
 	createSignal,
 	untrack,
 } from "solid-js";
-
-import {
-	type Direction,
-	getReadingDirection,
-	useLocale,
-} from "../i18n/index.tsx";
+import { useLocale } from "../i18n/i18n-provider.tsx";
+import { type Direction, getReadingDirection } from "../i18n/utils.ts";
 import { announce } from "../live-announcer/index.ts";
-import { createControllableSignal } from "../primitives/index.ts";
 import {
 	CALENDAR_INTL_MESSAGES,
 	type CalendarIntlTranslations,
@@ -155,9 +151,11 @@ export interface CalendarState {
 	isCellDisabled: (date: DateValue) => boolean;
 	isCellUnavailable: (date: DateValue) => boolean;
 	isCellInvalid: (date: DateValue) => boolean;
+	isCellToday: (date: DateValue) => boolean;
 	validationState: Accessor<ValidationState | null>;
 	startDate: Accessor<DateValue>;
 	endDate: Accessor<DateValue>;
+	visibleRangeDescription: Accessor<string>;
 	anchorDate: Accessor<DateValue | undefined>;
 	focusedDate: Accessor<DateValue>;
 	visibleDuration: Accessor<DateDuration>;
@@ -190,6 +188,8 @@ export interface CalendarState {
 	) => Array<DateValue | null>;
 }
 
+const DEFAULT_VISIBLE_DURATION: DateDuration = { months: 1 };
+
 /**
  * Provides state management for a `Calendar` component.
  * Handles focused-date tracking, visible-range pagination, and single/multiple/range selection,
@@ -200,7 +200,20 @@ export function createCalendarState(
 ): CalendarState {
 	const localeContext = useLocale();
 
-	const visibleDuration = () => props.visibleDuration ?? { months: 1 };
+	// Resolve "today" on the client only so server and client timezones never
+	// disagree during hydration.
+	const today = createMemo<DateValue | undefined>(() => todayDate(), {
+		ssrSource: "client",
+		loadingValue: undefined,
+	});
+
+	const isCellToday = (date: DateValue) => {
+		const currentToday = today();
+		return currentToday !== undefined && isSameDay(date, currentToday);
+	};
+
+	const visibleDuration = () =>
+		props.visibleDuration ?? DEFAULT_VISIBLE_DURATION;
 	const selectionMode = () => props.selectionMode ?? "single";
 
 	const locale = createMemo(() => props.locale ?? localeContext.locale());
@@ -840,9 +853,11 @@ export function createCalendarState(
 		isCellSelected,
 		isCellFocused,
 		isCellInvalid,
+		isCellToday,
 		validationState,
 		startDate,
 		endDate,
+		visibleRangeDescription,
 		anchorDate,
 		focusedDate: () => focusedDate()!,
 		visibleDuration,

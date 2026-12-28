@@ -1,11 +1,16 @@
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, createMemo, omit } from "solid-js";
+import { formatColorChannelValue } from "../colors/format-channel-value.ts";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
-import * as Slider from "../slider/index.tsx";
+import {
+	SliderThumb,
+	type SliderThumbOptions,
+	type SliderThumbRenderProps,
+} from "../slider/slider-thumb.tsx";
 import { useColorSliderContext } from "./color-slider-context.tsx";
 
-export interface ColorSliderThumbOptions extends Slider.SliderThumbOptions {}
+export interface ColorSliderThumbOptions extends SliderThumbOptions {}
 
 export interface ColorSliderThumbCommonProps<
 	_T extends HTMLElement = HTMLElement,
@@ -15,7 +20,7 @@ export interface ColorSliderThumbCommonProps<
 
 export interface ColorSliderThumbRenderProps
 	extends ColorSliderThumbCommonProps,
-		Slider.SliderThumbRenderProps {}
+		SliderThumbRenderProps {}
 
 export type ColorSliderThumbProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
@@ -30,13 +35,15 @@ export function ColorSliderThumb<T extends ValidComponent = "span">(
 	const others = omit(props, "style");
 
 	const valueText = createMemo(() => {
-		const formattedValue = context
-			.value()
-			?.formatChannelValue(context.channel());
-		if (context.channel() === "hue") {
+		const value = context.value();
+		const channel = context.channel();
+		const formattedValue = value
+			? formatColorChannelValue(value, channel)
+			: undefined;
+		if (channel === "hue") {
 			return `${formattedValue}, ${context.getDisplayColor().getHueName(context.translations())}`;
 		}
-		if (context.channel() !== "alpha") {
+		if (channel !== "alpha") {
 			return `${formattedValue}, ${context.getDisplayColor().getColorName(context.translations())}`;
 		}
 
@@ -44,10 +51,8 @@ export function ColorSliderThumb<T extends ValidComponent = "span">(
 	});
 
 	return (
-		<Slider.Thumb<
-			Component<
-				Omit<ColorSliderThumbRenderProps, keyof Slider.SliderThumbRenderProps>
-			>
+		<SliderThumb<
+			Component<Omit<ColorSliderThumbRenderProps, keyof SliderThumbRenderProps>>
 		>
 			style={combineStyle(
 				{

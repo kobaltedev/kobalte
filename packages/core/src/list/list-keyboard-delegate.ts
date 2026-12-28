@@ -8,7 +8,10 @@
 
 import type { Accessor } from "solid-js";
 
-import type { Collection, CollectionNode } from "../primitives/index.ts";
+import type {
+	Collection,
+	CollectionNode,
+} from "../primitives/create-collection/index.ts";
 import type { KeyboardDelegate } from "../selection/index.ts";
 
 export class ListKeyboardDelegate implements KeyboardDelegate {
@@ -83,7 +86,9 @@ export class ListKeyboardDelegate implements KeyboardDelegate {
 	}
 
 	private getItem(key: string): HTMLElement | null {
-		return this.ref?.()?.querySelector(`[data-key="${key}"]`) ?? null;
+		return (
+			this.ref?.()?.querySelector(`[data-key="${CSS.escape(key)}"]`) ?? null
+		);
 	}
 
 	// TODO: not working correctly

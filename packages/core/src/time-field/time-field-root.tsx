@@ -1,4 +1,5 @@
 import type { ValidationState } from "@kobalte/utils";
+import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import { createFormResetListener } from "@solid-primitives/form";
 import { access } from "@solid-primitives/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
@@ -22,7 +23,6 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
-import { createControllableSignal } from "../primitives/index.ts";
 import {
 	createTimeFieldContextValue,
 	createTimeFieldState,
@@ -41,6 +41,7 @@ import type {
 	TimeFieldGranularity,
 	TimeFieldHourCycle,
 } from "./types.ts";
+import { resolveTimeGranularity, toSeconds } from "./utils.ts";
 
 export interface TimeFieldRootOptions {
 	/** The current value (controlled). */
@@ -217,20 +218,25 @@ export function TimeFieldRoot<T extends ValidComponent = "div">(
 			return mergedProps.validationState;
 		}
 
-		const minTime = Number.parseInt(
-			`${(mergedProps.min?.hour ?? "00").toString().padStart(2, "0")}${(mergedProps.min?.minute ?? "00").toString().padStart(2, "0")}${(mergedProps.min?.second ?? "00").toString().padStart(2, "0")}`,
-			10,
-		);
-		const maxTime = Number.parseInt(
-			`${(mergedProps.max?.hour ?? "23").toString().padStart(2, "0")}${(mergedProps.max?.minute ?? "59").toString().padStart(2, "0")}${(mergedProps.max?.second ?? "59").toString().padStart(2, "0")}`,
-			10,
-		);
-		const val = Number.parseInt(
-			`${(value()?.hour ?? "00").toString().padStart(2, "0")}${(value()?.minute ?? "00").toString().padStart(2, "0")}${(value()?.second ?? "00").toString().padStart(2, "0")}`,
-			10,
-		);
+		const minTime = toSeconds(mergedProps.min ?? {});
+		const maxTime =
+			(mergedProps.max?.hour ?? 23) * 3600 +
+			(mergedProps.max?.minute ?? 59) * 60 +
+			(mergedProps.max?.second ?? 59);
 
-		if (val > maxTime || val < minTime) return "invalid";
+		// A segment that isn't filled in yet can still get any value, so an empty
+		// or partial time is only invalid when no completion of it is in range.
+		// Units the granularity doesn't show can't be filled in and count as 0.
+		const granularity = resolveTimeGranularity(props.granularity);
+		const currentValue = value();
+		const earliest = toSeconds(currentValue ?? {});
+		const latest = toSeconds({
+			hour: currentValue?.hour ?? (granularity.hour ? 23 : 0),
+			minute: currentValue?.minute ?? (granularity.minute ? 59 : 0),
+			second: currentValue?.second ?? (granularity.second ? 59 : 0),
+		});
+
+		if (earliest > maxTime || latest < minTime) return "invalid";
 
 		return undefined;
 	});

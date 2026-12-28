@@ -1,6 +1,6 @@
 import type { ParentProps } from "solid-js";
 
-import { useLocale } from "../i18n/index.tsx";
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import { Menu, type MenuOptions } from "./menu.tsx";
 
 export interface MenuSubOptions

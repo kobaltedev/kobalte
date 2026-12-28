@@ -195,5 +195,6 @@ export const FileField = Object.assign(Root, {
  */
 export {
 	type FileFieldContextValue,
+	type UploadFile,
 	useFileFieldContext,
 } from "./file-field-context.tsx";

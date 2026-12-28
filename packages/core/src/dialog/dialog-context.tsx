@@ -22,6 +22,8 @@ export interface DialogContextValue {
 	setContentRef: Setter<HTMLElement | undefined>;
 	overlayPresent: Accessor<boolean>;
 	contentPresent: Accessor<boolean>;
+	/** Whether the closed content is still mounted only to finish its exit animation. */
+	isExiting: Accessor<boolean>;
 	close: () => void;
 	toggle: () => void;
 	setTriggerRef: Setter<HTMLElement | undefined>;

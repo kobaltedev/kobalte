@@ -1345,6 +1345,63 @@ describe("Combobox", () => {
 			expect(input).toHaveAttribute("aria-activedescendant", items[1].id);
 		});
 
+		it("supports option values with quotes and backslashes", async () => {
+			const options = [
+				{ key: 'Blue"berry"', label: "Blueberry", textValue: "Blueberry" },
+				{ key: "C:\\path", label: "Path", textValue: "Path" },
+				{ key: "it's", label: "Apostrophe", textValue: "Apostrophe" },
+			];
+
+			const { getByRole } = render(() => (
+				<Combobox.Root
+					options={options}
+					optionValue="key"
+					optionTextValue="textValue"
+					optionLabel="label"
+					placeholder="Placeholder"
+					itemComponent={(props) => (
+						<Combobox.Item item={props.item}>
+							{props.item.rawValue.label}
+						</Combobox.Item>
+					)}
+				>
+					<Combobox.Control>
+						<Combobox.Input />
+						<Combobox.Trigger />
+					</Combobox.Control>
+					<Combobox.Portal>
+						<Combobox.Content>
+							<Combobox.Listbox />
+						</Combobox.Content>
+					</Combobox.Portal>
+				</Combobox.Root>
+			));
+
+			const input = getByRole("combobox");
+
+			fireEvent.keyDown(input, { key: "ArrowDown" });
+			fireEvent.keyUp(input, { key: "ArrowDown" });
+			await Promise.resolve();
+
+			const listbox = within(document.body).getByRole("listbox");
+			const items = within(listbox).getAllByRole("option");
+
+			expect(items.length).toBe(3);
+			expect(input).toHaveAttribute("aria-activedescendant", items[0].id);
+
+			fireEvent.keyDown(input, { key: "ArrowDown" });
+			fireEvent.keyUp(input, { key: "ArrowDown" });
+			await Promise.resolve();
+
+			expect(input).toHaveAttribute("aria-activedescendant", items[1].id);
+
+			fireEvent.keyDown(input, { key: "ArrowDown" });
+			fireEvent.keyUp(input, { key: "ArrowDown" });
+			await Promise.resolve();
+
+			expect(input).toHaveAttribute("aria-activedescendant", items[2].id);
+		});
+
 		it("supports controlled open state", () => {
 			const onOpenChange = vi.fn();
 
@@ -3123,6 +3180,60 @@ describe("Combobox", () => {
 			).toBeTruthy();
 		});
 
+		it("leaves ctrl+a to the input instead of selecting every option", async () => {
+			const { getByRole } = render(() => (
+				<Combobox.Root<DataSourceItem>
+					multiple
+					options={DATA_SOURCE}
+					optionValue="key"
+					optionTextValue="textValue"
+					optionLabel="label"
+					optionDisabled="disabled"
+					placeholder="Placeholder"
+					defaultValue={[DATA_SOURCE[0]]}
+					onChange={onValueChange}
+					itemComponent={(props) => (
+						<Combobox.Item item={props.item}>
+							{props.item.rawValue.label}
+						</Combobox.Item>
+					)}
+				>
+					<Combobox.Control>
+						<Combobox.Input />
+						<Combobox.Trigger />
+					</Combobox.Control>
+					<Combobox.Portal>
+						<Combobox.Content>
+							<Combobox.Listbox />
+						</Combobox.Content>
+					</Combobox.Portal>
+				</Combobox.Root>
+			));
+
+			const input = getByRole("combobox");
+
+			fireEvent.keyDown(input, { key: "ArrowDown" });
+			fireEvent.keyUp(input, { key: "ArrowDown" });
+			await Promise.resolve();
+
+			const listbox = within(document.body).getByRole("listbox");
+			const items = within(listbox).getAllByRole("option");
+
+			const notPrevented = fireEvent.keyDown(input, {
+				key: "a",
+				ctrlKey: true,
+			});
+			fireEvent.keyUp(input, { key: "a", ctrlKey: true });
+			await Promise.resolve();
+
+			// The browser's default action (selecting the input text) must run.
+			expect(notPrevented).toBe(true);
+			expect(onValueChange).not.toHaveBeenCalled();
+			expect(items[0]).toHaveAttribute("aria-selected", "true");
+			expect(items[1]).toHaveAttribute("aria-selected", "false");
+			expect(items[2]).toHaveAttribute("aria-selected", "false");
+		});
+
 		it("supports multiple value (controlled)", async () => {
 			const value = [DATA_SOURCE[0], DATA_SOURCE[1]];
 
@@ -3854,47 +3965,101 @@ describe("Combobox derived state", () => {
 	});
 
 	it("freezes the displayed options while the content exits", async () => {
-		vi.useFakeTimers();
-		renderCombobox();
-		flush();
+		let finishExitAnimation!: () => void;
+		let exitAnimationRunning = false;
+		const exitFinished = new Promise<void>((resolve) => {
+			finishExitAnimation = () => {
+				exitAnimationRunning = false;
+				resolve();
+			};
+		});
 
-		fireEvent(
-			screen.getByLabelText("Show all"),
-			createPointerEvent("pointerdown", { pointerId: 1, pointerType: "mouse" }),
+		const originalGetAnimations = Object.getOwnPropertyDescriptor(
+			HTMLElement.prototype,
+			"getAnimations",
 		);
-		await Promise.resolve();
-		flush();
-		expect(screen.getAllByRole("option")).toHaveLength(3);
+		// jsdom has no Web Animations API; simulate a running exit animation on the
+		// content element so `@solid-primitives/presence` stays in its exiting phase
+		// until `finishExitAnimation()` resolves.
+		HTMLElement.prototype.getAnimations = function () {
+			if (!exitAnimationRunning || !this.hasAttribute("data-closed")) {
+				return [];
+			}
+			return [
+				{
+					effect: { getComputedTiming: () => ({ endTime: 200 }) },
+					playState: "running",
+					playbackRate: 1,
+					finished: exitFinished,
+				} as unknown as Animation,
+			];
+		};
 
-		// Selecting closes the combobox and resets the input to "Banana", which
-		// filters the options down to one. The exiting list keeps all three.
-		const banana = screen.getByRole("option", { name: "Banana" });
-		fireEvent(
-			banana,
-			createPointerEvent("pointerdown", { pointerId: 1, pointerType: "mouse" }),
-		);
-		await Promise.resolve();
-		fireEvent(
-			banana,
-			createPointerEvent("pointerup", { pointerId: 1, pointerType: "mouse" }),
-		);
-		await Promise.resolve();
-		flush();
+		try {
+			renderCombobox();
+			flush();
 
-		expect(screen.getByRole("combobox")).toHaveValue("Banana");
-		expect(screen.getByRole("combobox")).toHaveAttribute(
-			"aria-expanded",
-			"false",
-		);
-		expect(
-			screen.getAllByRole("option", { hidden: true }).map((o) => o.textContent),
-		).toEqual(["Apple", "Banana", "Cherry"]);
+			fireEvent(
+				screen.getByLabelText("Show all"),
+				createPointerEvent("pointerdown", {
+					pointerId: 1,
+					pointerType: "mouse",
+				}),
+			);
+			await Promise.resolve();
+			flush();
+			expect(screen.getAllByRole("option")).toHaveLength(3);
 
-		// Run the presence exit timer.
-		vi.runAllTimers();
-		await Promise.resolve();
-		flush();
-		expect(screen.queryByRole("listbox")).toBeNull();
+			// Selecting closes the combobox and resets the input to "Banana", which
+			// filters the options down to one. The exiting list keeps all three.
+			exitAnimationRunning = true;
+			const banana = screen.getByRole("option", { name: "Banana" });
+			fireEvent(
+				banana,
+				createPointerEvent("pointerdown", {
+					pointerId: 1,
+					pointerType: "mouse",
+				}),
+			);
+			await Promise.resolve();
+			fireEvent(
+				banana,
+				createPointerEvent("pointerup", {
+					pointerId: 1,
+					pointerType: "mouse",
+				}),
+			);
+			await Promise.resolve();
+			flush();
+
+			expect(screen.getByRole("combobox")).toHaveValue("Banana");
+			expect(screen.getByRole("combobox")).toHaveAttribute(
+				"aria-expanded",
+				"false",
+			);
+			expect(
+				screen
+					.getAllByRole("option", { hidden: true })
+					.map((o) => o.textContent),
+			).toEqual(["Apple", "Banana", "Cherry"]);
+
+			// Finish the exit animation so presence unmounts the content.
+			finishExitAnimation();
+			await vi.waitFor(() => {
+				flush();
+				expect(screen.queryByRole("listbox")).toBeNull();
+			});
+		} finally {
+			if (originalGetAnimations) {
+				Object.defineProperty(
+					HTMLElement.prototype,
+					"getAnimations",
+					originalGetAnimations,
+				);
+			} else {
+				Reflect.deleteProperty(HTMLElement.prototype, "getAnimations");
+			}
+		}
 	});
 
 	it("opens a force mounted combobox when typing after the options load while closed", async () => {

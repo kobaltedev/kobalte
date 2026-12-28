@@ -1,5 +1,4 @@
 import type { ValidationState } from "@kobalte/utils";
-import type { UploadFile } from "@solid-primitives/upload";
 import type { ValidComponent } from "@solidjs/web";
 import {
 	createSignal,
@@ -7,7 +6,9 @@ import {
 	createUniqueId,
 	merge,
 	omit,
+	onCleanup,
 	snapshot,
+	untrack,
 } from "solid-js";
 import {
 	createFormControl,
@@ -27,6 +28,7 @@ import {
 import {
 	FileFieldContext,
 	type FileFieldContextValue,
+	type UploadFile,
 } from "./file-field-context.tsx";
 import type { Accept, Details, FileError, FileRejection } from "./types.ts";
 import { getFiles, parseAcceptedTypes } from "./util.ts";
@@ -147,11 +149,14 @@ export function FileField<T extends ValidComponent = "div">(
 	);
 
 	const processFiles = (files: File[]) => {
+		const maxFiles = mergedProps.maxFiles ?? 1;
 		const { acceptedFiles, rejectedFiles } = getFiles(
 			files,
 			parseAcceptedTypes(mergedProps.accept),
 			mergedProps.multiple ?? false,
-			mergedProps.maxFiles ?? 1,
+			// Files already in a multiple field count toward the limit,
+			// while a single file field replaces its file.
+			mergedProps.multiple ? maxFiles - acceptedFilesState.length : maxFiles,
 			mergedProps.minFileSize,
 			mergedProps.maxFileSize,
 			mergedProps.validate,
@@ -167,6 +172,9 @@ export function FileField<T extends ValidComponent = "div">(
 			setRejectedFilesState(() => rejectedFiles);
 		} else {
 			if (acceptedFiles.length > 0 && acceptedFiles.length === 1) {
+				for (const prevFile of snapshot(acceptedFilesState)) {
+					URL.revokeObjectURL(prevFile.source);
+				}
 				setAcceptedFilesState(() => [uploadAcceptedFiles[0]]);
 				setRejectedFilesState(() => rejectedFiles);
 			} else if (rejectedFiles.length > 0 && rejectedFiles.length === 1) {
@@ -186,6 +194,24 @@ export function FileField<T extends ValidComponent = "div">(
 		mergedProps.onFileChange?.({ acceptedFiles, rejectedFiles });
 	};
 
+	// A file input that still holds a deleted file submits it, and fires no change event when it is picked again.
+	const setInputFiles = (files: File[]) => {
+		const input = fileInputRef();
+		if (!input) {
+			return;
+		}
+
+		try {
+			const dataTransfer = new DataTransfer();
+			for (const file of files) {
+				dataTransfer.items.add(file);
+			}
+			input.files = dataTransfer.files;
+		} catch {
+			input.value = "";
+		}
+	};
+
 	const removeFile = (file: UploadFile) => {
 		URL.revokeObjectURL(file.source);
 		// Compute the remaining files once: a store write isn't visible to reads
@@ -194,13 +220,21 @@ export function FileField<T extends ValidComponent = "div">(
 		const remainingFiles = snapshot(acceptedFilesState).filter(
 			(f) => f.source !== file.source,
 		);
+		const remainingAcceptedFiles = remainingFiles.map((f) => f.file);
 		setAcceptedFilesState(() => remainingFiles);
+		setInputFiles(remainingAcceptedFiles);
 		// trigger on change
 		mergedProps.onFileChange?.({
-			acceptedFiles: remainingFiles.map((f) => f.file),
-			rejectedFiles: [...snapshot(rejectedFilesState)],
+			acceptedFiles: remainingAcceptedFiles,
+			rejectedFiles: [],
 		});
 	};
+
+	onCleanup(() => {
+		for (const file of untrack(() => snapshot(acceptedFilesState))) {
+			URL.revokeObjectURL(file.source);
+		}
+	});
 
 	// `merge` treats an explicit `undefined` as a value, so fall back to the default when reading.
 	const id = () => mergedProps.id ?? defaultId;

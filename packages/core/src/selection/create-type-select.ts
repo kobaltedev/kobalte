@@ -7,7 +7,7 @@
  */
 
 import { access, type MaybeAccessor } from "@solid-primitives/utils";
-import { createSignal } from "solid-js";
+import { onCleanup } from "solid-js";
 
 import type { KeyboardDelegate, MultipleSelectionManager } from "./types.ts";
 
@@ -23,17 +23,27 @@ interface CreateTypeSelectProps {
 
 	/** Called when an item is focused by typing. */
 	onTypeSelect?: (key: string) => void;
+
+	/**
+	 * The key a search starts from. Defaults to the focused key; a closed Select
+	 * searches from its selected option, as it has no focused one.
+	 */
+	searchFromKey?: () => string | undefined;
 }
 
 /**
  * Handles typeahead interactions with collections.
  */
 export function createTypeSelect(props: CreateTypeSelectProps) {
-	const [search, setSearch] = createSignal("");
-	const [timeoutId, setTimeoutId] = createSignal(-1);
+	let search = "";
+	let timeoutId = -1;
+
+	onCleanup(() => {
+		clearTimeout(timeoutId);
+	});
 
 	const onKeyDown = (e: KeyboardEvent) => {
-		if (access(props.isDisabled)) {
+		if (access(props.isDisabled) || e.defaultPrevented) {
 			return;
 		}
 
@@ -49,41 +59,54 @@ export function createTypeSelect(props: CreateTypeSelectProps) {
 			return;
 		}
 
-		// Do not propagate the Space bar event if it's meant to be part of the search.
-		// When we time out, the search term becomes empty, hence the check on length.
-		// Trimming is to account for the case of pressing the Space bar more than once,
-		// which should cycle through the selection/deselection of the focused item.
-		if (character === " " && search().trim().length > 0) {
+		// With no search in progress, Space selects the focused item (or opens a
+		// closed trigger) and must not start a search that poisons the next letter.
+		// During an active search, Space is part of the search text and must not
+		// reach selection or scroll the page.
+		if (character === " ") {
+			if (search.trim().length === 0) {
+				return;
+			}
 			e.preventDefault();
 			e.stopPropagation();
 		}
 
-		let newSearch = setSearch((prev) => prev + character);
+		search += character;
 
-		// Use the delegate to find a key to focus.
-		// Prioritize items after the currently focused item, falling back to searching the whole list.
-		let key =
-			delegate.getKeyForSearch(newSearch, manager.focusedKey()) ??
-			delegate.getKeyForSearch(newSearch);
+		// Search from the current key, wrapping to the top of the list. A single
+		// letter (or repeated same letter like "aaa") starts after the current key
+		// to cycle through matches; a longer multi-letter search starts at the
+		// current key so focus stays while it still matches.
+		const find = (text: string, includeCurrent: boolean) => {
+			const currentKey = props.searchFromKey
+				? props.searchFromKey()
+				: manager.focusedKey();
+			const fromKey =
+				currentKey != null && includeCurrent
+					? delegate.getKeyAbove?.(currentKey)
+					: currentKey;
 
-		// If not key found, and the search is multiple iterations of the same letter (e.g "aaa"),
-		// then cycle through first-letter matches
-		if (key == null && isAllSameLetter(newSearch)) {
-			newSearch = newSearch[0];
+			return (
+				(fromKey != null
+					? delegate.getKeyForSearch!(text, fromKey)
+					: undefined) ?? delegate.getKeyForSearch!(text)
+			);
+		};
 
-			key =
-				delegate.getKeyForSearch(newSearch, manager.focusedKey()) ??
-				delegate.getKeyForSearch(newSearch);
-		}
+		const key = isAllSameLetter(search)
+			? find(search[0], false)
+			: find(search, true);
 
 		if (key != null) {
 			manager.setFocusedKey(key);
 			props.onTypeSelect?.(key);
 		}
 
-		clearTimeout(timeoutId());
+		clearTimeout(timeoutId);
 
-		setTimeoutId(window.setTimeout(() => setSearch(""), 500));
+		timeoutId = window.setTimeout(() => {
+			search = "";
+		}, 500);
 	};
 
 	return {
@@ -94,7 +117,7 @@ export function createTypeSelect(props: CreateTypeSelectProps) {
 		/**
 		 * Whether a search is in progress, i.e. a Space pressed now is part of the search.
 		 */
-		isTypeAheadActive: () => search().trim().length > 0,
+		isTypeAheadActive: () => search.trim().length > 0,
 	};
 }
 

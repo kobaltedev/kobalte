@@ -16,6 +16,7 @@ import { createSignal, flush } from "solid-js";
 import { vi } from "vitest";
 
 import { DismissableLayer } from "../dismissable-layer/index.ts";
+import * as Popover from "../popover/index.tsx";
 import * as Dialog from ".";
 
 describe("Dialog", () => {
@@ -216,12 +217,12 @@ describe("Dialog", () => {
 
 		const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
-		const renderDialog = () => {
+		const renderDialog = (style?: Dialog.DialogOverlayCommonProps["style"]) => {
 			const [open, setOpen] = createSignal(true);
 
 			const result = render(() => (
 				<Dialog.Root open={open()}>
-					<Dialog.Overlay data-testid="overlay" />
+					<Dialog.Overlay data-testid="overlay" style={style} />
 					<Dialog.Content>content</Dialog.Content>
 				</Dialog.Root>
 			));
@@ -232,12 +233,16 @@ describe("Dialog", () => {
 		it("should keep the content mounted until its exit animation finishes", async () => {
 			const { getByRole, queryByRole, queryByTestId, setOpen } = renderDialog();
 
-			const finish = animations.animate(getByRole("dialog"));
+			const content = getByRole("dialog");
+			expect(content.style.pointerEvents).toBe("auto");
+			const finish = animations.animate(content);
 
 			setOpen(false);
 			await wait();
 
 			expect(queryByRole("dialog")).toBeInTheDocument();
+			expect(content).toHaveAttribute("data-closed");
+			expect(content.style.pointerEvents).toBe("none");
 			expect(queryByTestId("overlay")).not.toBeInTheDocument();
 
 			finish();
@@ -250,18 +255,97 @@ describe("Dialog", () => {
 			const { getByTestId, queryByRole, queryByTestId, setOpen } =
 				renderDialog();
 
-			const finish = animations.animate(getByTestId("overlay"));
+			const overlay = getByTestId("overlay");
+			expect(overlay.style.pointerEvents).toBe("auto");
+			const finish = animations.animate(overlay);
 
 			setOpen(false);
 			await wait();
 
-			expect(queryByTestId("overlay")).toBeInTheDocument();
+			expect(overlay).toBeInTheDocument();
+			expect(overlay).toHaveAttribute("data-closed");
+			expect(overlay.style.pointerEvents).toBe("none");
 			expect(queryByRole("dialog")).not.toBeInTheDocument();
 
 			finish();
 			await wait();
 
 			expect(queryByTestId("overlay")).not.toBeInTheDocument();
+		});
+
+		const renderNested = async (forceMount?: boolean) => {
+			const [open, setOpen] = createSignal(true);
+
+			render(() => (
+				<Dialog.Root open={open()} forceMount={forceMount}>
+					<Dialog.Portal>
+						<Dialog.Content data-testid="outer">
+							<Popover.Root defaultOpen>
+								<Popover.Trigger>trigger</Popover.Trigger>
+								<Popover.Portal>
+									<Popover.Content data-testid="inner">inner</Popover.Content>
+								</Popover.Portal>
+							</Popover.Root>
+						</Dialog.Content>
+					</Dialog.Portal>
+				</Dialog.Root>
+			));
+
+			await wait();
+			const inner = screen.getByTestId("inner");
+			const positioner = inner.closest<HTMLElement>(
+				"[data-popper-positioner]",
+			)!;
+
+			return { setOpen, inner, positioner };
+		};
+
+		it("should let clicks through open layers nested in exiting content", async () => {
+			const { setOpen, inner, positioner } = await renderNested();
+			expect(inner.style.pointerEvents).toBe("auto");
+			expect(positioner.style.pointerEvents).not.toBe("none");
+
+			animations.animate(screen.getByTestId("outer"));
+			setOpen(false);
+			await wait();
+
+			expect(inner).toBeInTheDocument();
+			expect(inner.style.pointerEvents).toBe("none");
+			expect(positioner.style.pointerEvents).toBe("none");
+
+			setOpen(true);
+			await wait();
+			expect(inner.style.pointerEvents).toBe("auto");
+			expect(positioner.style.pointerEvents).not.toBe("none");
+		});
+
+		it("should keep open layers nested in closed force-mounted content interactive", async () => {
+			const { setOpen, inner, positioner } = await renderNested(true);
+
+			setOpen(false);
+			await wait();
+
+			expect(screen.getByTestId("outer").style.pointerEvents).toBe("none");
+			expect(inner.style.pointerEvents).toBe("auto");
+			expect(positioner.style.pointerEvents).not.toBe("none");
+		});
+
+		it("should respect custom overlay pointer events during exit", async () => {
+			const { getByTestId, setOpen } = renderDialog({
+				"pointer-events": "all",
+			});
+			const overlay = getByTestId("overlay");
+			expect(overlay.style.pointerEvents).toBe("all");
+			const finish = animations.animate(overlay);
+
+			setOpen(false);
+			await wait();
+
+			expect(overlay).toHaveAttribute("data-closed");
+			expect(overlay.style.pointerEvents).toBe("all");
+
+			finish();
+			await wait();
 		});
 
 		it("should restore body pointer events and scrolling at the right time during the exit animation", async () => {
@@ -397,6 +481,44 @@ describe("Dialog", () => {
 		);
 	});
 
+	it("keeps custom focus when onCloseAutoFocus is prevented in a modal dialog with a trigger", async () => {
+		vi.useFakeTimers({ toFake: ["requestAnimationFrame"] });
+
+		try {
+			const { getByRole, queryByRole } = render(() => (
+				<div>
+					<button type="button">target</button>
+					<Dialog.Root modal>
+						<Dialog.Trigger>open</Dialog.Trigger>
+						<Dialog.Content
+							onCloseAutoFocus={(e) => {
+								e.preventDefault();
+								customTarget.focus();
+							}}
+						>
+							<Dialog.Title>title</Dialog.Title>
+							<Dialog.CloseButton aria-label="close" />
+						</Dialog.Content>
+					</Dialog.Root>
+				</div>
+			));
+
+			const customTarget = getByRole("button", { name: "target" });
+			const trigger = getByRole("button", { name: "open" });
+			trigger.focus();
+			fireEvent.click(trigger);
+			await waitFor(() => expect(getByRole("dialog")).toBeInTheDocument());
+			await vi.runAllTimersAsync();
+
+			fireEvent.click(getByRole("button", { name: "close" }));
+			await waitFor(() => expect(queryByRole("dialog")).toBeNull());
+			await vi.runAllTimersAsync();
+			expect(document.activeElement).toBe(customTarget);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	describe("#768 - modal dialog without trigger restores focus correctly", () => {
 		it("restores focus to the previously-focused element when no Dialog.Trigger is rendered", async () => {
 			// The bug: onCloseAutoFocus called e.preventDefault() unconditionally in modal
@@ -498,5 +620,34 @@ describe("Dialog", () => {
 				);
 			});
 		});
+	});
+
+	it("ignores repeated or modified Escape keydown events", async () => {
+		const onEscapeKeyDown = vi.fn();
+		const onOpenChange = vi.fn();
+
+		render(() => (
+			<Dialog.Root defaultOpen onOpenChange={onOpenChange}>
+				<Dialog.Content onEscapeKeyDown={onEscapeKeyDown}>
+					<Dialog.Title>title</Dialog.Title>
+				</Dialog.Content>
+			</Dialog.Root>
+		));
+
+		await Promise.resolve();
+
+		fireEvent.keyDown(document, { key: "Escape", repeat: true });
+		fireEvent.keyDown(document, { key: "Escape", shiftKey: true });
+		fireEvent.keyDown(document, { key: "Escape", ctrlKey: true });
+		fireEvent.keyDown(document, { key: "Escape", altKey: true });
+		fireEvent.keyDown(document, { key: "Escape", metaKey: true });
+
+		expect(onEscapeKeyDown).not.toHaveBeenCalled();
+		expect(onOpenChange).not.toHaveBeenCalled();
+
+		fireEvent.keyDown(document, { key: "Escape" });
+
+		expect(onEscapeKeyDown).toHaveBeenCalledTimes(1);
+		expect(onOpenChange).toHaveBeenCalledWith(false);
 	});
 });

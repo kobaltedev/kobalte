@@ -79,6 +79,8 @@ export function CollapsibleContent<T extends ValidComponent = "div">(
 	let isMountAnimationPrevented = untrack(isOpen);
 
 	onSettled(() => {
+		if (!isMountAnimationPrevented) return;
+
 		const raf = requestAnimationFrame(() => {
 			isMountAnimationPrevented = false;
 		});

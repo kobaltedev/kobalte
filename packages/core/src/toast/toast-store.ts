@@ -1,59 +1,84 @@
-import { createStore } from "solid-js";
+import { isServer } from "@solidjs/web";
 
 import type { ToastConfig } from "./types.ts";
 
-const [state, setState] = createStore({
-	toasts: [] as ToastConfig[],
-});
+let toasts: ToastConfig[] = [];
+const listeners = new Set<(next: ToastConfig[]) => void>();
+
+function notify() {
+	for (const listener of listeners) {
+		listener(toasts);
+	}
+}
 
 function add(toast: ToastConfig) {
-	setState((s) => {
-		s.toasts.push(toast);
-	});
+	if (isServer) return;
+	toasts = [...toasts, toast];
+	notify();
 }
 
 function get(id: number) {
-	return state.toasts.find((toast) => toast.id === id);
+	if (isServer) return undefined;
+	return toasts.find((toast) => toast.id === id);
 }
 
 function update(id: number, toast: ToastConfig) {
-	setState((s) => {
-		const index = s.toasts.findIndex((t) => t.id === id);
-		if (index !== -1) s.toasts[index] = toast;
-	});
+	if (isServer) return;
+	const index = toasts.findIndex((t) => t.id === id);
+	if (index !== -1) {
+		toasts = toasts.map((t, i) => (i === index ? toast : t));
+		notify();
+	}
 }
 
 function dismiss(id: number) {
-	setState((s) => {
-		const index = s.toasts.findIndex((t) => t.id === id);
-		if (index !== -1) {
-			const t = s.toasts[index];
-			// Replace item (not just mutate property) to ensure array-level reactivity
-			s.toasts[index] = {
-				id: t.id,
-				dismiss: true,
-				update: t.update,
-				toastComponent: t.toastComponent,
-				region: t.region,
-			};
-		}
-	});
+	if (isServer) return;
+	const index = toasts.findIndex((t) => t.id === id);
+	if (index !== -1) {
+		const t = toasts[index];
+		toasts = toasts.map((item, i) =>
+			i === index
+				? {
+						id: t.id,
+						dismiss: true,
+						update: t.update,
+						toastComponent: t.toastComponent,
+						region: t.region,
+					}
+				: item,
+		);
+		notify();
+	}
 }
 
 function remove(id: number) {
-	setState((s) => {
-		s.toasts = s.toasts.filter((t) => t.id !== id);
-	});
+	if (isServer) return;
+	toasts = toasts.filter((t) => t.id !== id);
+	notify();
 }
 
 function clear() {
-	setState((s) => {
-		s.toasts = [];
-	});
+	if (isServer) return;
+	toasts = [];
+	notify();
+}
+
+function snapshot(): ToastConfig[] {
+	return isServer ? [] : toasts;
+}
+
+function subscribe(listener: (next: ToastConfig[]) => void) {
+	if (isServer) return () => {};
+	listeners.add(listener);
+	return () => {
+		listeners.delete(listener);
+	};
 }
 
 export const toastStore = {
-	toasts: () => state.toasts,
+	toasts: snapshot,
+	snapshot,
+	subscribe,
 	add,
 	get,
 	update,

@@ -1,9 +1,10 @@
+import { NumberParser } from "@internationalized/number";
 import { captureReactivityDiagnostics } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
 import { createSignal, flush } from "solid-js";
 import { expect, vi } from "vitest";
-import { I18nProvider } from "../i18n/index.tsx";
+import { I18nProvider } from "../i18n/i18n-provider.tsx";
 import * as NumberField from ".";
 
 describe("NumberField", () => {
@@ -446,6 +447,50 @@ describe("NumberField", () => {
 
 		expect(input).toHaveAttribute("readonly");
 		expect(input).toHaveAttribute("aria-readonly", "true");
+	});
+
+	it("does not change value via triggers or wheel when readOnly", () => {
+		const onChange = vi.fn();
+		const { getByRole, getByTestId } = render(() => (
+			<NumberField.Root defaultValue={5} readOnly onChange={onChange}>
+				<NumberField.Input />
+				<NumberField.IncrementTrigger data-testid="inc" />
+				<NumberField.DecrementTrigger data-testid="dec" />
+			</NumberField.Root>
+		));
+		flush();
+		const input = getByRole("spinbutton") as HTMLInputElement;
+		const inc = getByTestId("inc");
+		const dec = getByTestId("dec");
+		expect(inc).toBeDisabled();
+		expect(dec).toBeDisabled();
+		fireEvent.click(inc);
+		fireEvent.click(dec);
+		input.focus();
+		const wheel = new WheelEvent("wheel", { deltaY: -1, cancelable: true });
+		input.dispatchEvent(wheel);
+		flush();
+		expect(wheel.defaultPrevented).toBe(false);
+		expect(input.value).toBe("5");
+		expect(onChange).not.toHaveBeenCalled();
+	});
+
+	it("does not change value via non-button triggers when disabled", () => {
+		const onChange = vi.fn();
+		const { getByRole, getByTestId } = render(() => (
+			<NumberField.Root defaultValue={5} disabled onChange={onChange}>
+				<NumberField.Input />
+				<NumberField.IncrementTrigger as="div" data-testid="inc" />
+				<NumberField.DecrementTrigger as="div" data-testid="dec" />
+			</NumberField.Root>
+		));
+		flush();
+		for (const id of ["inc", "dec"]) {
+			fireEvent.click(getByTestId(id));
+			flush();
+			expect(getByRole("spinbutton")).toHaveValue("5");
+		}
+		expect(onChange).not.toHaveBeenCalled();
 	});
 
 	it("syncs input and hidden input", async () => {
@@ -945,6 +990,427 @@ describe("NumberField", () => {
 	});
 });
 
+describe("NumberField form reset", () => {
+	it("resets the displayed and submitted values synchronously before and after edits", () => {
+		let form!: HTMLFormElement;
+		let hidden!: HTMLInputElement;
+		const { getByRole } = render(() => (
+			<I18nProvider locale="en-US">
+				<form ref={form}>
+					<NumberField.Root name="amount" defaultValue={1000}>
+						<NumberField.Input />
+						<NumberField.HiddenInput ref={(el) => (hidden = el)} />
+					</NumberField.Root>
+				</form>
+			</I18nProvider>
+		));
+		const input = getByRole("spinbutton") as HTMLInputElement;
+		const expectDefaultValues = () => {
+			expect(input.value).toBe("1,000");
+			expect(hidden.value).toBe("1000");
+			expect(new FormData(form).get("amount")).toBe("1000");
+		};
+
+		expectDefaultValues();
+		form.reset();
+		expectDefaultValues();
+
+		fireEvent.input(input, { target: { value: "57" } });
+		flush();
+		expect(new FormData(form).get("amount")).toBe("57");
+
+		form.reset();
+		expectDefaultValues();
+		flush();
+		expect(input).toHaveAttribute("aria-valuenow", "1000");
+		expectDefaultValues();
+	});
+
+	it("restores both inputs when a reset button resets an edited field", () => {
+		let form!: HTMLFormElement;
+		const { getByRole } = render(() => (
+			<form ref={form}>
+				<NumberField.Root name="amount" defaultValue={42}>
+					<NumberField.Input />
+					<NumberField.HiddenInput />
+				</NumberField.Root>
+				<button type="reset">Reset</button>
+			</form>
+		));
+		const input = getByRole("spinbutton") as HTMLInputElement;
+		fireEvent.input(input, { target: { value: "57" } });
+		flush();
+		expect(new FormData(form).get("amount")).toBe("57");
+
+		// Simulate the browser flushing updates before resetting the controls.
+		form.addEventListener("reset", () => flush(), { once: true });
+		getByRole("button").click();
+
+		expect(input.value).toBe("42");
+		expect(new FormData(form).get("amount")).toBe("42");
+	});
+
+	it("uses the current format if the form resets it along with the field", () => {
+		const [format, setFormat] = createSignal(true);
+		let form!: HTMLFormElement;
+		const { getByRole } = render(() => (
+			<I18nProvider locale="en-US">
+				<form ref={form}>
+					<NumberField.Root name="amount" defaultValue={1000} format={format()}>
+						<NumberField.Input />
+						<NumberField.HiddenInput />
+					</NumberField.Root>
+				</form>
+			</I18nProvider>
+		));
+		const input = getByRole("spinbutton") as HTMLInputElement;
+		expect(input.value).toBe("1,000");
+
+		form.addEventListener(
+			"reset",
+			() => {
+				setFormat(false);
+				flush();
+			},
+			{ once: true },
+		);
+		form.reset();
+
+		expect(input.value).toBe("1000");
+		expect(new FormData(form).get("amount")).toBe("1000");
+	});
+
+	it("follows a parent that accepts the reset before native controls reset", () => {
+		const [value, setValue] = createSignal<number | string>(10);
+		let form!: HTMLFormElement;
+		const { getByRole } = render(() => (
+			<form ref={form}>
+				<NumberField.Root
+					name="amount"
+					value={value()}
+					onChange={setValue}
+					defaultValue={33}
+				>
+					<NumberField.Input />
+					<NumberField.HiddenInput />
+				</NumberField.Root>
+			</form>
+		));
+
+		form.addEventListener("reset", () => flush(), { once: true });
+		form.reset();
+
+		const input = getByRole("spinbutton") as HTMLInputElement;
+		expect(input).toHaveAttribute("aria-valuenow", "33");
+		expect(input.value).toBe("33");
+		expect(new FormData(form).get("amount")).toBe("33");
+	});
+
+	it("keeps the latest controlled value across a reset, including zero and empty", () => {
+		const [value, setValue] = createSignal<number | string>(10);
+		let form!: HTMLFormElement;
+		const { getByRole } = render(() => (
+			<form ref={form}>
+				<NumberField.Root name="amount" value={value()} format={false}>
+					<NumberField.Input />
+					<NumberField.HiddenInput />
+				</NumberField.Root>
+			</form>
+		));
+		const input = getByRole("spinbutton") as HTMLInputElement;
+
+		for (const next of [2000, 0, ""]) {
+			const expectControlledValues = () => {
+				expect(input.value).toBe(String(next));
+				expect(new FormData(form).get("amount")).toBe(String(next));
+			};
+
+			setValue(next);
+			flush();
+			expectControlledValues();
+			form.reset();
+			expectControlledValues();
+			flush();
+			expectControlledValues();
+		}
+	});
+});
+
+describe("NumberField typing", () => {
+	const setup = (
+		props: NumberField.NumberFieldRootProps = {},
+		locale = "en-US",
+	) => {
+		const utils = render(() => (
+			<I18nProvider locale={locale}>
+				<form>
+					<NumberField.Root name="amount" {...props}>
+						<NumberField.Label>Amount</NumberField.Label>
+						<NumberField.Input />
+						<NumberField.HiddenInput />
+						<NumberField.IncrementTrigger>
+							Increment
+						</NumberField.IncrementTrigger>
+					</NumberField.Root>
+					<button type="reset">Reset</button>
+				</form>
+			</I18nProvider>
+		));
+		const input = utils.getByRole("spinbutton") as HTMLInputElement;
+		const form = input.form!;
+
+		return {
+			...utils,
+			input,
+			submitted: () => new FormData(form).get("amount"),
+			type: async (text: string) => {
+				for (const char of text) {
+					await userEvent.type(input, char);
+					flush();
+				}
+			},
+			commit: () => {
+				fireEvent.change(input);
+				flush();
+			},
+			// user-event fires a `change` of its own on blur.
+			blockChange: () =>
+				form.addEventListener("change", (e) => e.stopPropagation(), true),
+		};
+	};
+
+	for (const format of [true, false]) {
+		for (const text of ["1.5", "1.05", "-3", "-0.5", ".5"]) {
+			it(`types "${text}" key by key with format={${format}}`, async () => {
+				const onRawValueChange = vi.fn();
+				const { input, type, commit, submitted } = setup({
+					format,
+					onRawValueChange,
+				});
+
+				await type(text);
+				expect(input.value).toBe(text);
+				expect(onRawValueChange).toHaveBeenLastCalledWith(Number(text));
+
+				commit();
+				expect(input.value).toBe(String(Number(text)));
+				expect(submitted()).toBe(String(Number(text)));
+			});
+		}
+
+		it(`types a decimal into a controlled value with format={${format}}`, async () => {
+			const [value, setValue] = createSignal<string | number>("");
+			const { input, type } = setup({
+				format,
+				get value() {
+					return value();
+				},
+				// Hands the number back, so "1." comes back as 1.
+				onChange: (next: string | number) =>
+					setValue(next === "" ? "" : Number(next)),
+			});
+
+			await type("-1.05");
+			expect(input.value).toBe("-1.05");
+			expect(value()).toBe(-1.05);
+		});
+
+		it(`types a decimal into a controlled rawValue with format={${format}}`, async () => {
+			const [raw, setRaw] = createSignal(Number.NaN);
+			const { input, type } = setup({
+				format,
+				get rawValue() {
+					return raw();
+				},
+				onRawValueChange: setRaw,
+			});
+
+			await type("-1.05");
+			expect(input.value).toBe("-1.05");
+			expect(raw()).toBe(-1.05);
+		});
+	}
+
+	it("types the decimal separator of the locale and groups on commit", async () => {
+		const { input, type, commit, submitted } = setup({}, "de-DE");
+
+		await type("1234,05");
+		expect(input.value).toBe("1234,05");
+
+		commit();
+		expect(input.value).toBe("1.234,05");
+		expect(submitted()).toBe("1234.05");
+	});
+
+	it("keeps the typed text when a key is rejected", async () => {
+		const { input, type } = setup();
+
+		await type("1.x");
+		expect(input.value).toBe("1.");
+
+		await type("5");
+		expect(input.value).toBe("1.5");
+	});
+
+	// WebKit doesn't fire `change` when the last key was rejected.
+	for (const [name, leave] of [
+		["blur", (input: HTMLElement) => fireEvent.blur(input)],
+		["Enter", (input: HTMLElement) => fireEvent.keyUp(input, { key: "Enter" })],
+	] as const) {
+		it(`commits on ${name} without a change event after a rejected key`, async () => {
+			for (const [text, committed, props] of [
+				["1234x", "1,234", {}],
+				["1.x", "1", {}],
+				["-x", "", {}],
+				["150x", "100", { maxValue: 100 }],
+				["1.x", "1", { format: false }],
+				["-x", "", { format: false }],
+			] as const) {
+				const { input, type, blockChange, unmount } = setup(props);
+				blockChange();
+
+				await type(text);
+				expect(input.value).toBe(text.slice(0, -1));
+
+				leave(input);
+				flush();
+				expect(input.value).toBe(committed);
+				unmount();
+			}
+		});
+	}
+
+	it("commits once when both change and blur are fired", async () => {
+		const onChange = vi.fn();
+		const onRawValueChange = vi.fn();
+		const { input, type, blockChange } = setup({
+			maxValue: 1000,
+			onChange,
+			onRawValueChange,
+		});
+
+		await type("1234x");
+		onChange.mockClear();
+		onRawValueChange.mockClear();
+
+		// No flush in between, as when a script moves the focus.
+		fireEvent.change(input);
+		blockChange();
+		fireEvent.blur(input);
+		flush();
+		fireEvent.keyUp(input, { key: "Enter" });
+		flush();
+		expect(input.value).toBe("1,000");
+		expect(onChange.mock.calls).toEqual([["1,000"]]);
+		expect(onRawValueChange.mock.calls).toEqual([[1000]]);
+	});
+
+	it("forgets typed text that a parent replaced on blur", async () => {
+		const onChange = vi.fn();
+		const [value, setValue] = createSignal<string | number>("");
+		const { input, type, blockChange } = setup({
+			get value() {
+				return value();
+			},
+			onChange: (next: string | number) => {
+				onChange(next);
+				setValue(next);
+			},
+		});
+		blockChange();
+
+		await type("1.");
+		setValue(7000);
+		flush();
+		onChange.mockClear();
+		fireEvent.blur(input);
+		flush();
+		expect(onChange).not.toHaveBeenCalled();
+
+		setValue(1);
+		flush();
+		expect(input.value).toBe("1");
+	});
+
+	it("rejects a minus when `minValue` is not negative", async () => {
+		for (const format of [true, false]) {
+			const { input, type, unmount } = setup({ format, minValue: 0 });
+
+			await type("-");
+			expect(input.value).toBe("");
+			unmount();
+		}
+	});
+
+	it("shows the value of a parent that rejects the typed one", async () => {
+		const { input, type } = setup({ value: "", onChange: () => {} });
+
+		await type("-");
+		expect(input.value).toBe("");
+	});
+
+	it("shows the value a parent sets while the user is typing", async () => {
+		const [value, setValue] = createSignal<string | number>("");
+		const { input, type } = setup({
+			get value() {
+				return value();
+			},
+			onChange: setValue,
+		});
+
+		await type("-");
+		expect(input.value).toBe("-");
+		setValue("");
+		flush();
+		expect(input.value).toBe("");
+
+		await type("1.");
+		setValue(7000);
+		flush();
+		expect(input.value).toBe("7,000");
+	});
+
+	it("steps from the typed value and formats the result", async () => {
+		const { input, type, getByText } = setup();
+
+		await type("1000");
+		fireEvent.keyDown(input, { key: "ArrowUp" });
+		flush();
+		expect(input.value).toBe("1,001");
+		fireEvent.keyDown(input, { key: "ArrowDown" });
+		flush();
+		expect(input.value).toBe("1,000");
+
+		await userEvent.clear(input);
+		await type("1.");
+		fireEvent.click(getByText("Increment"));
+		flush();
+		expect(input.value).toBe("2");
+	});
+
+	it("drops the typed text on a form reset", async () => {
+		const { input, type, submitted, getByText } = setup();
+
+		await type("-");
+		fireEvent.click(getByText("Reset"));
+		flush();
+		expect(input.value).toBe("");
+		expect(submitted()).toBe("");
+	});
+
+	it("clears a lone minus on commit", async () => {
+		for (const format of [true, false]) {
+			const { input, type, commit, unmount } = setup({ format });
+
+			await type("-");
+			expect(input.value).toBe("-");
+			commit();
+			expect(input.value).toBe("");
+			unmount();
+		}
+	});
+});
+
 describe("NumberField controlled rawValue", () => {
 	it("follows a signal-driven rawValue without reactivity diagnostics", () => {
 		const diagnostics = captureReactivityDiagnostics();
@@ -1024,5 +1490,96 @@ describe("NumberField controlled rawValue", () => {
 		flush();
 
 		expect(input.value).toBe("0");
+	});
+});
+
+describe("NumberField aria-valuetext", () => {
+	it("announces an empty uncontrolled field as empty", () => {
+		const { getByRole } = render(() => (
+			<NumberField.Root>
+				<NumberField.Label>Amount</NumberField.Label>
+				<NumberField.Input />
+			</NumberField.Root>
+		));
+
+		expect(getByRole("spinbutton")).toHaveAttribute("aria-valuetext", "Empty");
+	});
+
+	it("announces an empty controlled rawValue (NaN) as empty", () => {
+		const { getByRole } = render(() => (
+			<NumberField.Root rawValue={Number.NaN}>
+				<NumberField.Label>Amount</NumberField.Label>
+				<NumberField.Input />
+			</NumberField.Root>
+		));
+
+		expect(getByRole("spinbutton")).toHaveAttribute("aria-valuetext", "Empty");
+	});
+
+	it("announces a field emptied by the user as empty", async () => {
+		const { getByRole } = render(() => (
+			<NumberField.Root defaultValue={5}>
+				<NumberField.Label>Amount</NumberField.Label>
+				<NumberField.Input />
+			</NumberField.Root>
+		));
+
+		const input = getByRole("spinbutton");
+
+		expect(input).toHaveAttribute("aria-valuetext", "5");
+
+		await userEvent.clear(input);
+
+		expect(input).toHaveAttribute("aria-valuetext", "Empty");
+	});
+
+	it("uses the translated empty text", () => {
+		const { getByRole } = render(() => (
+			<NumberField.Root rawValue={Number.NaN}>
+				<NumberField.Label>Amount</NumberField.Label>
+				<NumberField.Input translations={{ empty: "Leer" }} />
+			</NumberField.Root>
+		));
+
+		expect(getByRole("spinbutton")).toHaveAttribute("aria-valuetext", "Leer");
+	});
+
+	it("keeps a caller's textValue", () => {
+		const { getByRole } = render(() => (
+			<NumberField.Root rawValue={Number.NaN} textValue="no limit">
+				<NumberField.Label>Amount</NumberField.Label>
+				<NumberField.Input />
+			</NumberField.Root>
+		));
+
+		expect(getByRole("spinbutton")).toHaveAttribute(
+			"aria-valuetext",
+			"no limit",
+		);
+	});
+
+	it("memoizes rawValue so typing parses the input value once per change", () => {
+		const parseSpy = vi.spyOn(NumberParser.prototype, "parse");
+
+		try {
+			const { getByRole } = render(() => (
+				<NumberField.Root defaultValue={10}>
+					<NumberField.Label>Amount</NumberField.Label>
+					<NumberField.Input />
+					<NumberField.HiddenInput />
+				</NumberField.Root>
+			));
+			flush();
+
+			const input = getByRole("spinbutton") as HTMLInputElement;
+			parseSpy.mockClear();
+
+			fireEvent.input(input, { target: { value: "123" } });
+			flush();
+
+			expect(parseSpy).toHaveBeenCalledTimes(1);
+		} finally {
+			parseSpy.mockRestore();
+		}
 	});
 });

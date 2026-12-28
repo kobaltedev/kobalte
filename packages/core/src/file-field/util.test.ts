@@ -1,14 +1,14 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { getFiles, isFilesWithinMaxRange } from "./util.ts";
+import { formatBytes, getFiles, isFilesWithinMaxRange } from "./util.ts";
 
 const fileSpec = fc.record({
 	name: fc.constantFrom("a.png", "B.PNG", "c.jpg", "d.txt", "e"),
 	type: fc.constantFrom("image/png", "image/jpeg", "text/plain", ""),
 	// Sizes next to the limits used below, where an off-by-one would show.
 	size: fc.oneof(
-		fc.integer({ min: 1, max: 50 }),
+		fc.integer({ min: 0, max: 50 }),
 		fc.constantFrom(4, 5, 6, 9, 10, 11, 19, 20, 21, 39, 40, 41),
 	),
 });
@@ -111,6 +111,26 @@ describe("getFiles", () => {
 		);
 	});
 
+	it("rejects an empty file when a minimum size is set", () => {
+		const empty = new File([], "empty.txt", { type: "text/plain" });
+		const { acceptedFiles, rejectedFiles } = getFiles(
+			[empty],
+			undefined,
+			true,
+			10,
+			5,
+			0,
+		);
+		expect(acceptedFiles).toHaveLength(0);
+		expect(rejectedFiles).toEqual([
+			{ file: empty, errors: ["FILE_TOO_SMALL"] },
+		]);
+		// With no minimum set, an empty file is still accepted.
+		expect(
+			getFiles([empty], undefined, true, 10, 0, 0).acceptedFiles,
+		).toHaveLength(1);
+	});
+
 	it("matches extensions without case and MIME wildcards by base type", () => {
 		fc.assert(
 			fc.property(fileSpec, (spec) => {
@@ -148,5 +168,29 @@ describe("getFiles", () => {
 				},
 			),
 		);
+	});
+});
+
+describe("formatBytes", () => {
+	const sizes = ["B", "KB", "MB", "GB", "TB"];
+
+	it("formats sizes in the largest unit below 1024", () => {
+		expect(formatBytes(0, 2, sizes)).toBe("0 B");
+		expect(formatBytes(1023, 2, sizes)).toBe("1023 B");
+		expect(formatBytes(1024, 2, sizes)).toBe("1 KB");
+		expect(formatBytes(1536, 2, sizes)).toBe("1.5 KB");
+		expect(formatBytes(1024 ** 3, 2, sizes)).toBe("1 GB");
+	});
+
+	it("moves to the next unit when rounding reaches 1024", () => {
+		expect(formatBytes(1024 ** 2 - 1, 2, sizes)).toBe("1 MB");
+		expect(formatBytes(1024 ** 3 - 1, 2, sizes)).toBe("1 GB");
+		expect(formatBytes(1023.5 * 1024, 0, sizes)).toBe("1 MB");
+		expect(formatBytes(1023.4 * 1024, 0, sizes)).toBe("1023 KB");
+	});
+
+	it("keeps sizes past the last unit in the last unit", () => {
+		expect(formatBytes(1024 ** 5, 2, sizes)).toBe("1024 TB");
+		expect(formatBytes(1024 ** 5 - 1, 2, sizes)).toBe("1024 TB");
 	});
 });
