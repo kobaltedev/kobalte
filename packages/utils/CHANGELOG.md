@@ -1,5 +1,11 @@
 # @kobalte/utils
 
+## 2.0.2
+
+### Patch Changes
+
+- chore: bump deps
+
 ## 2.0.1
 
 ### Patch Changes

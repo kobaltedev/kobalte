@@ -1,5 +1,46 @@
 # @kobalte/core
 
+## 2.2.0
+
+### Minor Changes
+
+- ## v2.2.0 (December 28, 2026)
+
+  **New features**
+
+  - Progress: add circular progress parts ([#912](https://github.com/kobaltedev/kobalte/pull/912))
+
+  **Bug fixes**
+
+  - Selection, Select: fix multi-letter searches and Space in typeahead ([#930](https://github.com/kobaltedev/kobalte/pull/930))
+  - Reduce bundle size, avoid importing unrelated modules and drop unused dependencies ([#931](https://github.com/kobaltedev/kobalte/pull/931))
+  - RadioGroup: keep the selected radio checked on click when readOnly ([#937](https://github.com/kobaltedev/kobalte/pull/937))
+  - Toast: resume timers when the hovered or focused toast is dismissed ([#951](https://github.com/kobaltedev/kobalte/pull/951))
+  - FileField: don't report old rejections again on delete ([#959](https://github.com/kobaltedev/kobalte/pull/959))
+  - Switch, Checkbox, RadioGroup: keep the inputs checked when a form is reset ([#961](https://github.com/kobaltedev/kobalte/pull/961))
+  - Popover: allow onCurrentPlacementChange in the root types ([#963](https://github.com/kobaltedev/kobalte/pull/963))
+  - TimeField: set the right hour in a 12-hour field ([#965](https://github.com/kobaltedev/kobalte/pull/965))
+  - Accordion: leave the Escape key to the parent layer ([#966](https://github.com/kobaltedev/kobalte/pull/966))
+  - Allow pinch and Ctrl+wheel zoom while overlays lock scroll ([#969](https://github.com/kobaltedev/kobalte/pull/969))
+  - Slider: call onChangeEnd when a drag is interrupted ([#970](https://github.com/kobaltedev/kobalte/pull/970))
+  - Popper: call onCurrentPlacementChange only when the placement changes ([#971](https://github.com/kobaltedev/kobalte/pull/971))
+  - NumberField: keep partial numbers while typing ([#973](https://github.com/kobaltedev/kobalte/pull/973))
+  - Menubar: open another menu on the first click ([#975](https://github.com/kobaltedev/kobalte/pull/975))
+  - ColorArea, ColorWheel: respect readOnly ([#976](https://github.com/kobaltedev/kobalte/pull/976))
+  - Let clicks pass through closed layers and popper positioners ([#979](https://github.com/kobaltedev/kobalte/pull/979))
+  - TextField: reference the error message with aria-errormessage ([#981](https://github.com/kobaltedev/kobalte/pull/981))
+  - Menubar: skip disabled triggers during keyboard navigation ([#982](https://github.com/kobaltedev/kobalte/pull/982))
+  - Button: infer the native button types for the type prop ([#983](https://github.com/kobaltedev/kobalte/pull/983))
+  - Popper: stop updating the position when the content unmounts ([#985](https://github.com/kobaltedev/kobalte/pull/985))
+  - NumberField: respect readOnly on triggers and wheel ([#986](https://github.com/kobaltedev/kobalte/pull/986))
+  - TimeField: do not mark empty or cleared fields invalid when min is set ([#987](https://github.com/kobaltedev/kobalte/pull/987))
+  - Rating: give items the same value in RTL as in LTR ([#988](https://github.com/kobaltedev/kobalte/pull/988))
+
+### Patch Changes
+
+- Updated dependencies
+  - @kobalte/utils@2.0.2
+
 ## 2.1.2
 
 ### Patch Changes
