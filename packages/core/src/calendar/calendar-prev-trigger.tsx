@@ -11,12 +11,16 @@ import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, createEffect, createMemo, omit } from "solid-js";
 
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootOptions,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { useCalendarContext } from "./calendar-context.tsx";
 import { isPreviousVisibleRangeInvalid } from "./utils.ts";
 
-export interface CalendarPrevTriggerOptions extends Button.ButtonRootOptions {}
+export interface CalendarPrevTriggerOptions extends ButtonRootOptions {}
 
 export interface CalendarPrevTriggerCommonProps<
 	T extends HTMLElement = HTMLElement,
@@ -28,7 +32,7 @@ export interface CalendarPrevTriggerCommonProps<
 
 export interface CalendarPrevTriggerRenderProps
 	extends CalendarPrevTriggerCommonProps,
-		Button.ButtonRootRenderProps {}
+		ButtonRootRenderProps {}
 
 export type CalendarPrevTriggerProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
@@ -85,9 +89,9 @@ export function CalendarPrevTrigger<T extends ValidComponent = "button">(
 	);
 
 	return (
-		<Button.Root<
+		<ButtonRoot<
 			Component<
-				Omit<CalendarPrevTriggerRenderProps, keyof Button.ButtonRootRenderProps>
+				Omit<CalendarPrevTriggerRenderProps, keyof ButtonRootRenderProps>
 			>
 		>
 			disabled={prevTriggerDisabled()}

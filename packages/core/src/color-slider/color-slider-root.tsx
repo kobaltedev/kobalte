@@ -20,7 +20,10 @@ import {
 import { createColorPickerBinding } from "../color-picker/create-color-picker-binding.ts";
 import { formatColorChannelValue } from "../colors/format-channel-value.ts";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
-import * as Slider from "../slider/index.tsx";
+import {
+	SliderRoot,
+	type SliderRootRenderProps,
+} from "../slider/slider-root.tsx";
 import {
 	ColorSliderContext,
 	type ColorSliderContextValue,
@@ -94,7 +97,7 @@ export interface ColorSliderRootCommonProps<
 
 export interface ColorSliderRootRenderProps
 	extends ColorSliderRootCommonProps,
-		Slider.SliderRootRenderProps {}
+		SliderRootRenderProps {}
 
 export type ColorSliderRootProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
@@ -201,10 +204,8 @@ export function ColorSliderRoot<T extends ValidComponent = "div">(
 
 	return (
 		<ColorSliderContext value={context}>
-			<Slider.Root<
-				Component<
-					Omit<ColorSliderRootRenderProps, keyof Slider.SliderRootRenderProps>
-				>
+			<SliderRoot<
+				Component<Omit<ColorSliderRootRenderProps, keyof SliderRootRenderProps>>
 			>
 				value={[color()!.getChannelValue(mergedProps.channel)]}
 				onChange={onChange}

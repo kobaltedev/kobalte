@@ -11,12 +11,16 @@ import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, createEffect, createMemo, omit } from "solid-js";
 
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootOptions,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { useCalendarContext } from "./calendar-context.tsx";
 import { isNextVisibleRangeInvalid } from "./utils.ts";
 
-export interface CalendarNextTriggerOptions extends Button.ButtonRootOptions {}
+export interface CalendarNextTriggerOptions extends ButtonRootOptions {}
 
 export interface CalendarNextTriggerCommonProps<
 	T extends HTMLElement = HTMLElement,
@@ -28,7 +32,7 @@ export interface CalendarNextTriggerCommonProps<
 
 export interface CalendarNextTriggerRenderProps
 	extends CalendarNextTriggerCommonProps,
-		Button.ButtonRootRenderProps {}
+		ButtonRootRenderProps {}
 
 export type CalendarNextTriggerProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
@@ -81,9 +85,9 @@ export function CalendarNextTrigger<T extends ValidComponent = "button">(
 	);
 
 	return (
-		<Button.Root<
+		<ButtonRoot<
 			Component<
-				Omit<CalendarNextTriggerRenderProps, keyof Button.ButtonRootRenderProps>
+				Omit<CalendarNextTriggerRenderProps, keyof ButtonRootRenderProps>
 			>
 		>
 			disabled={nextTriggerDisabled()}

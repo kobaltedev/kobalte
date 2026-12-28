@@ -9,12 +9,12 @@
 
 import type { Polygon } from "@kobalte/utils";
 
-import type { BasePlacement, Placement } from "../popper/utils.ts";
+import type { BasePlacement, Placement } from "./utils.ts";
 
 /**
  * Construct a polygon based on the floating element placement relative to the anchor.
  */
-export function getHoverCardSafeArea(
+export function getSafeAreaPolygon(
 	placement: Placement,
 	anchorEl: Element,
 	floatingEl: Element,

@@ -10,7 +10,6 @@ import { clamp } from "@kobalte/utils";
 import type { ValidComponent } from "@solidjs/web";
 import {
 	type Accessor,
-	createMemo,
 	createSignal,
 	createUniqueId,
 	merge,
@@ -18,18 +17,20 @@ import {
 	untrack,
 } from "solid-js";
 
-import { createNumberFormatter } from "../i18n/index.tsx";
+import { createNumberFormatter } from "../i18n/create-number-formatter.ts";
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
-import { createRegisterId } from "../primitives/index.ts";
+import { createRegisterId } from "../primitives/create-register-id/index.ts";
 import {
 	MeterContext,
 	type MeterContextValue,
 	type MeterDataSet,
 } from "./meter-context.tsx";
+
+const EMPTY_DATASET: MeterDataSet = {};
 
 interface GetValueLabelParams {
 	value: number;
@@ -159,9 +160,7 @@ export function MeterRoot<T extends ValidComponent = "div">(
 		return `${valuePercent() * 100}%`;
 	};
 
-	const dataset: Accessor<MeterDataSet> = createMemo(() => {
-		return {};
-	});
+	const dataset: Accessor<MeterDataSet> = () => EMPTY_DATASET;
 	const context: MeterContextValue = {
 		dataset,
 		value,
@@ -183,7 +182,6 @@ export function MeterRoot<T extends ValidComponent = "div">(
 				aria-valuemax={mergedProps.maxValue}
 				aria-valuetext={valueLabel()}
 				aria-labelledby={labelId()}
-				{...dataset()}
 				{...others}
 			/>
 		</MeterContext>

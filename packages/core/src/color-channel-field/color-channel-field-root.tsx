@@ -1,4 +1,5 @@
 import { clamp, composeEventHandlers } from "@kobalte/utils";
+import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import {
 	type Color,
 	type ColorChannel,
@@ -15,13 +16,16 @@ import {
 	untrack,
 } from "solid-js";
 import { createColorPickerBinding } from "../color-picker/create-color-picker-binding.ts";
-import * as NumberField from "../number-field/index.tsx";
+import {
+	NumberFieldRoot,
+	type NumberFieldRootOptions,
+	type NumberFieldRootRenderProps,
+} from "../number-field/number-field-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
-import { createControllableSignal } from "../primitives/index.ts";
 
 export interface ColorChannelFieldRootOptions
 	extends Omit<
-		NumberField.NumberFieldRootOptions,
+		NumberFieldRootOptions,
 		| "value"
 		| "defaultValue"
 		| "rawValue"
@@ -56,7 +60,7 @@ export interface ColorChannelFieldRootCommonProps<
 
 export interface ColorChannelFieldRootRenderProps
 	extends ColorChannelFieldRootCommonProps,
-		NumberField.NumberFieldRootRenderProps {}
+		NumberFieldRootRenderProps {}
 
 export type ColorChannelFieldRootProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
@@ -180,12 +184,9 @@ export function ColorChannelFieldRoot<T extends ValidComponent = "div">(
 	};
 
 	return (
-		<NumberField.Root<
+		<NumberFieldRoot<
 			Component<
-				Omit<
-					ColorChannelFieldRootRenderProps,
-					keyof NumberField.NumberFieldRootRenderProps
-				>
+				Omit<ColorChannelFieldRootRenderProps, keyof NumberFieldRootRenderProps>
 			>
 		>
 			rawValue={

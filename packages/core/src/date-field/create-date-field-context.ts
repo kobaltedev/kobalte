@@ -2,11 +2,9 @@ import { NumberParser } from "@internationalized/number";
 import { createFocusGroup, type FocusGroup } from "@solid-primitives/focus";
 import { isServer } from "@solidjs/web";
 import { type Accessor, createMemo, createSignal } from "solid-js";
-import {
-	createDateFormatter,
-	createFilter,
-	useLocale,
-} from "../i18n/index.tsx";
+import { createDateFormatter } from "../i18n/create-date-formatter.ts";
+import { createFilter } from "../i18n/create-filter.ts";
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import type { DateFieldState } from "./create-date-field-state.ts";
 import type {
 	DateFieldContextValue,

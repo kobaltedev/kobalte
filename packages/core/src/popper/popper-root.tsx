@@ -27,7 +27,7 @@ import {
 	untrack,
 } from "solid-js";
 
-import { useLocale } from "../i18n/index.tsx";
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import {
 	type PopperBoundary,
 	resolvePopperBoundary,

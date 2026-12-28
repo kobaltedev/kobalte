@@ -7,7 +7,7 @@
  */
 
 import { combineStyle } from "@solid-primitives/props";
-import type { JSX, ValidComponent } from "@solidjs/web";
+import { isDev, type JSX, type ValidComponent } from "@solidjs/web";
 import {
 	createEffect,
 	createMemo,
@@ -251,9 +251,11 @@ export function ResizablePanel<T extends ValidComponent = "div">(
 	const resize = (size: ResizableSize, strategy?: ResizeStrategy) => {
 		const instance = panelInstance();
 		if (!instance) {
-			console.warn(
-				"[kobalte]: Cannot resize a Resizable.Panel before it is mounted.",
-			);
+			if (isDev) {
+				console.warn(
+					"[kobalte]: Cannot resize a Resizable.Panel before it is mounted.",
+				);
+			}
 			return;
 		}
 		instance.resize(size, strategy ?? "both");
@@ -262,9 +264,11 @@ export function ResizablePanel<T extends ValidComponent = "div">(
 	const collapse = (strategy?: ResizeStrategy) => {
 		const instance = panelInstance();
 		if (!instance) {
-			console.warn(
-				"[kobalte]: Cannot collapse a Resizable.Panel before it is mounted.",
-			);
+			if (isDev) {
+				console.warn(
+					"[kobalte]: Cannot collapse a Resizable.Panel before it is mounted.",
+				);
+			}
 			return;
 		}
 		instance.collapse(strategy ?? "both");
@@ -273,9 +277,11 @@ export function ResizablePanel<T extends ValidComponent = "div">(
 	const expand = (strategy?: ResizeStrategy) => {
 		const instance = panelInstance();
 		if (!instance) {
-			console.warn(
-				"[kobalte]: Cannot expand a Resizable.Panel before it is mounted.",
-			);
+			if (isDev) {
+				console.warn(
+					"[kobalte]: Cannot expand a Resizable.Panel before it is mounted.",
+				);
+			}
 			return;
 		}
 		instance.expand(strategy ?? "both");

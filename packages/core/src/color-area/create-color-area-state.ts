@@ -1,4 +1,5 @@
 import { clamp, snapValueToStep } from "@kobalte/utils";
+import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import {
 	type Color,
 	type ColorChannel,
@@ -12,7 +13,6 @@ import {
 	merge,
 	untrack,
 } from "solid-js";
-import { createControllableSignal } from "../primitives/index.ts";
 
 export interface ColorAreaState {
 	readonly value: Accessor<Color>;
