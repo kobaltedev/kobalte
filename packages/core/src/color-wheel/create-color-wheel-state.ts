@@ -1,3 +1,4 @@
+import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import { type Color, parseColor } from "@solid-primitives/utils/colors";
 import {
 	type Accessor,
@@ -6,7 +7,6 @@ import {
 	merge,
 	untrack,
 } from "solid-js";
-import { createControllableSignal } from "../primitives/index.ts";
 import {
 	angleToCartesian,
 	cartesianToAngle,
@@ -41,12 +41,14 @@ interface StateOpts {
 	onChange?: (value: Color) => void;
 	onChangeEnd?: (value: Color) => void;
 	isDisabled?: Accessor<boolean>;
+	isReadOnly?: Accessor<boolean>;
 }
 
 export function createColorWheelState(props: StateOpts): ColorWheelState {
 	const mergedProps: StateOpts = merge(
 		{
 			isDisabled: () => false,
+			isReadOnly: () => false,
 		},
 		props,
 	);
@@ -88,6 +90,7 @@ export function createColorWheelState(props: StateOpts): ColorWheelState {
 	const hue = () => color().getChannelValue("hue");
 
 	const setHue = (value: number) => {
+		if (mergedProps.isReadOnly!()) return;
 		let newValue = value > 360 ? 0 : value;
 		newValue = roundToStep(mod(newValue, 360), step());
 		if (hue() !== newValue) {
@@ -122,7 +125,8 @@ export function createColorWheelState(props: StateOpts): ColorWheelState {
 	};
 
 	const updateDragging = (dragging: boolean) => {
-		if (mergedProps.isDisabled!()) return;
+		if (mergedProps.isDisabled!() || (dragging && mergedProps.isReadOnly!()))
+			return;
 		const wasDragging = isDragging();
 		setIsDragging(dragging);
 

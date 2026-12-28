@@ -8,7 +8,7 @@ import { ColorPicker } from "../color-picker/index.tsx";
 import { ColorSlider } from "../color-slider/index.tsx";
 import { ColorSwatch } from "../color-swatch/index.tsx";
 import { InheritedFormStateContext } from "../form-control/inherited-form-state-context.ts";
-import { I18nProvider } from "../i18n/index.tsx";
+import { I18nProvider } from "../i18n/i18n-provider.tsx";
 import {
 	ColorSwatchPicker,
 	type ColorSwatchPickerRootProps,

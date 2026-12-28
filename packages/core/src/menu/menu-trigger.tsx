@@ -18,10 +18,15 @@ import {
 	untrack,
 } from "solid-js";
 
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootCommonProps,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import { useLocale } from "../i18n/i18n-provider.tsx";
 import type { Direction } from "../i18n/utils.ts";
 import { useOptionalMenubarContext } from "../menubar/menubar-context.tsx";
+import { useOptionalNavigationMenuContext } from "../navigation-menu/navigation-menu-context.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { createTagName } from "../primitives/create-tag-name/index.ts";
 import { type MenuDataSet, useMenuContext } from "./menu-context.tsx";
@@ -30,18 +35,19 @@ import { useMenuRootContext } from "./menu-root-context.tsx";
 export interface MenuTriggerOptions {}
 
 export interface MenuTriggerCommonProps<T extends HTMLElement = HTMLElement>
-	extends Button.ButtonRootCommonProps<T> {
+	extends ButtonRootCommonProps<T> {
 	id: string;
 	onPointerDown: JSX.EventHandlerUnion<T, PointerEvent>;
 	onClick: JSX.EventHandlerUnion<T, MouseEvent>;
 	onKeyDown: JSX.EventHandlerUnion<T, KeyboardEvent>;
 	onMouseOver: JSX.EventHandlerUnion<T, MouseEvent>;
+	onMouseLeave: JSX.EventHandlerUnion<T, MouseEvent>;
 	onFocus: JSX.EventHandlerUnion<T, FocusEvent>;
 }
 
 export interface MenuTriggerRenderProps
 	extends MenuTriggerCommonProps,
-		Button.ButtonRootRenderProps,
+		ButtonRootRenderProps,
 		MenuDataSet {
 	role: "menuitem" | undefined;
 	"data-kb-menu-value-trigger": string | undefined;
@@ -80,6 +86,7 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 	const rootContext = useMenuRootContext();
 	const context = useMenuContext();
 	const optionalMenubarContext = useOptionalMenubarContext();
+	const optionalNavigationMenuContext = useOptionalNavigationMenuContext();
 
 	const { direction } = useLocale();
 
@@ -99,6 +106,7 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 		"onClick",
 		"onKeyDown",
 		"onMouseOver",
+		"onMouseLeave",
 		"onFocus",
 	);
 
@@ -131,6 +139,22 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 		},
 	);
 
+	// Hovering the trigger opens its Menubar menu while another one is active.
+	// The click that follows must keep it open instead of closing it.
+	let openedByHover = false;
+
+	if (
+		optionalMenubarContext !== undefined &&
+		optionalNavigationMenuContext === undefined
+	) {
+		createEffect(
+			() => context.isOpen(),
+			(isOpen) => {
+				if (!isOpen) openedByHover = false;
+			},
+		);
+	}
+
 	const handleClick = () => {
 		if (optionalMenubarContext !== undefined) {
 			// When opened by click, automatically focus Menubar menus
@@ -155,7 +179,14 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 
 		// For consistency with native, open the select on mouse down (main button), but touch up.
 		if (!mergedProps.disabled && e.pointerType !== "touch" && e.button === 0) {
-			handleClick();
+			if (openedByHover && context.isOpen()) {
+				// Prevent trigger from stealing focus from the active item.
+				e.preventDefault();
+			} else {
+				handleClick();
+			}
+
+			openedByHover = false;
 		}
 	};
 
@@ -226,8 +257,25 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 			optionalMenubarContext !== undefined &&
 			optionalMenubarContext.value() !== undefined
 		) {
+			// A link navigates on click and a NavigationMenu opens on hover, so a
+			// click on their trigger still closes the menu.
+			if (
+				optionalNavigationMenuContext === undefined &&
+				!isNativeLink() &&
+				optionalMenubarContext.autoFocusMenu() &&
+				optionalMenubarContext.value() !== key()
+			) {
+				openedByHover = true;
+			}
+
 			optionalMenubarContext.setValue(key);
 		}
+	};
+
+	const onMouseLeave: JSX.EventHandlerUnion<HTMLElement, MouseEvent> = (e) => {
+		callHandler(e, mergedProps.onMouseLeave);
+
+		openedByHover = false;
 	};
 
 	const onFocus: JSX.EventHandlerUnion<HTMLElement, FocusEvent> = (e) => {
@@ -246,11 +294,11 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 	);
 
 	return (
-		<Button.Root<
+		<ButtonRoot<
 			Component<
 				Omit<
 					MenuTriggerRenderProps,
-					Exclude<keyof Button.ButtonRootRenderProps, "role">
+					Exclude<keyof ButtonRootRenderProps, "role">
 				>
 			>
 		>
@@ -280,6 +328,7 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 			}
 			onPointerDown={onPointerDown}
 			onMouseOver={onMouseOver}
+			onMouseLeave={onMouseLeave}
 			onClick={onClick}
 			onKeyDown={onKeyDown}
 			onFocus={onFocus}

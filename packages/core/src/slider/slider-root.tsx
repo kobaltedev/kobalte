@@ -25,14 +25,15 @@ import {
 	FORM_CONTROL_PROP_NAMES,
 	FormControlContext,
 } from "../form-control/index.ts";
-import { createNumberFormatter, useLocale } from "../i18n/index.tsx";
+import { createNumberFormatter } from "../i18n/create-number-formatter.ts";
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import type { CollectionItemWithRef } from "../primitives/create-collection/index.ts";
 import { createDomCollection } from "../primitives/create-dom-collection/index.ts";
-import type { CollectionItemWithRef } from "../primitives/index.ts";
 import { createSliderState } from "./create-slider-state.ts";
 import {
 	SliderContext,
@@ -237,6 +238,9 @@ export function SliderRoot<T extends ValidComponent = "div">(
 	const [trackRef, setTrackRef] = createSignal<HTMLElement>();
 
 	let currentPosition: number | null = null;
+	// Tracked separately from the focused thumb, which is cleared when the thumb
+	// loses focus in the middle of a drag.
+	let slidingThumb: number | undefined;
 	let trackRect: DOMRect | undefined;
 	const onSlideStart = (index: number, value: number) => {
 		if (isReadOnly()) return;
@@ -245,6 +249,7 @@ export function SliderRoot<T extends ValidComponent = "div">(
 		state.setFocusedThumb(index);
 		state.setThumbDragging(index, true);
 		state.setThumbValue(index, value);
+		slidingThumb = index;
 		currentPosition = null;
 	};
 
@@ -255,7 +260,7 @@ export function SliderRoot<T extends ValidComponent = "div">(
 		deltaX: number;
 		deltaY: number;
 	}) => {
-		const active = state.focusedThumb();
+		const active = slidingThumb;
 
 		if (isReadOnly() || active === undefined) {
 			return;
@@ -265,7 +270,7 @@ export function SliderRoot<T extends ValidComponent = "div">(
 		const size = isVertical() ? rect.height : rect.width;
 
 		if (currentPosition === null) {
-			currentPosition = state.getThumbPercent(state.focusedThumb()!) * size;
+			currentPosition = state.getThumbPercent(active) * size;
 		}
 
 		let delta = isVertical() ? deltaY : deltaX;
@@ -291,17 +296,22 @@ export function SliderRoot<T extends ValidComponent = "div">(
 			)
 		) {
 			// `setThumbPercent` reports the change through `onChange`.
-			state.setThumbPercent(state.focusedThumb()!, percent);
+			state.setThumbPercent(active, percent);
 		}
 	};
 
 	const onSlideEnd = () => {
 		trackRect = undefined;
-		const activeThumb = state.focusedThumb();
+		const activeThumb = slidingThumb;
+		slidingThumb = undefined;
 
 		if (activeThumb !== undefined) {
 			state.setThumbDragging(activeThumb, false);
-			(thumbs()[activeThumb].ref() as HTMLElement).focus();
+
+			// Don't steal the focus back if it moved away during the drag.
+			if (state.focusedThumb() === activeThumb) {
+				(thumbs()[activeThumb].ref() as HTMLElement).focus();
+			}
 		}
 	};
 

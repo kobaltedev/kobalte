@@ -275,6 +275,46 @@ describe("TextField", () => {
 		expect(errorMessage.id).not.toBe(input.id);
 	});
 
+	it("references the error message with 'aria-errormessage' when invalid", () => {
+		const { getByRole, getByText } = render(() => (
+			<TextField.Root validationState="invalid">
+				<TextField.Input />
+				<TextField.ErrorMessage>ErrorMessage</TextField.ErrorMessage>
+			</TextField.Root>
+		));
+
+		const input = getByRole("textbox") as HTMLInputElement;
+		const errorMessage = getByText("ErrorMessage");
+
+		expect(input).toHaveAttribute("aria-errormessage", errorMessage.id);
+	});
+
+	it("should not have 'aria-errormessage' when not invalid", () => {
+		const { getByRole } = render(() => (
+			<TextField.Root>
+				<TextField.Input />
+				<TextField.ErrorMessage>ErrorMessage</TextField.ErrorMessage>
+			</TextField.Root>
+		));
+
+		const input = getByRole("textbox") as HTMLInputElement;
+
+		expect(input).not.toHaveAttribute("aria-errormessage");
+	});
+
+	it("keeps an explicit 'aria-errormessage' when invalid", () => {
+		const { getByRole } = render(() => (
+			<TextField.Root validationState="invalid">
+				<TextField.Input aria-errormessage="foo" />
+				<TextField.ErrorMessage>ErrorMessage</TextField.ErrorMessage>
+			</TextField.Root>
+		));
+
+		const input = getByRole("textbox") as HTMLInputElement;
+
+		expect(input).toHaveAttribute("aria-errormessage", "foo");
+	});
+
 	it("should not be described by error message when not invalid", async () => {
 		const { getByRole } = render(() => (
 			<TextField.Root>

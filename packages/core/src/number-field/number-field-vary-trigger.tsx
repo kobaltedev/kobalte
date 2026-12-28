@@ -1,7 +1,11 @@
 import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, omit } from "solid-js";
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootCommonProps,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import { useFormControlContext } from "../form-control/index.ts";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 
@@ -13,13 +17,13 @@ export interface NumberFieldVaryTriggerOptions {
 
 export interface NumberFieldVaryTriggerCommonProps<
 	T extends HTMLElement = HTMLElement,
-> extends Button.ButtonRootCommonProps<T> {
+> extends ButtonRootCommonProps<T> {
 	onClick: JSX.EventHandlerUnion<T, MouseEvent>;
 }
 
 export interface NumberFieldVaryTriggerRenderProps
 	extends NumberFieldVaryTriggerCommonProps,
-		Button.ButtonRootRenderProps {
+		ButtonRootRenderProps {
 	"aria-controls": string | undefined;
 }
 
@@ -41,17 +45,15 @@ export function NumberFieldVaryTrigger<T extends ValidComponent = "button">(
 	);
 
 	return (
-		<Button.Root<
+		<ButtonRoot<
 			Component<
-				Omit<
-					NumberFieldVaryTriggerRenderProps,
-					keyof Button.ButtonRootRenderProps
-				>
+				Omit<NumberFieldVaryTriggerRenderProps, keyof ButtonRootRenderProps>
 			>
 		>
 			tabindex={-1}
 			disabled={
 				formControlContext.isDisabled() ||
+				formControlContext.isReadOnly() ||
 				context.rawValue() ===
 					(props.numberFieldVaryType === "increment"
 						? context.maxValue()
@@ -60,6 +62,8 @@ export function NumberFieldVaryTrigger<T extends ValidComponent = "button">(
 			aria-controls={formControlContext.fieldId()}
 			onClick={(e) => {
 				callHandler(e as any, props.onClick);
+				if (formControlContext.isDisabled() || formControlContext.isReadOnly())
+					return;
 
 				context.varyValue(
 					context.step() * (props.numberFieldVaryType === "increment" ? 1 : -1),

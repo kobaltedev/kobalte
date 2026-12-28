@@ -15,7 +15,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
-import { createTagName } from "../primitives/index.ts";
+import { createTagName } from "../primitives/create-tag-name/index.ts";
 
 export interface SeparatorRootOptions {
 	/** The orientation of the separator. */

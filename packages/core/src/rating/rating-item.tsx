@@ -12,17 +12,15 @@ import {
 } from "solid-js";
 
 import { useFormControlContext } from "../form-control/index.ts";
-import { useLocale } from "../i18n/index.tsx";
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import type { CollectionItemWithRef } from "../primitives/create-collection/index.ts";
 import { createDomCollectionItem } from "../primitives/create-dom-collection/index.ts";
-import {
-	type CollectionItemWithRef,
-	createRegisterId,
-} from "../primitives/index.ts";
+import { createRegisterId } from "../primitives/create-register-id/index.ts";
 import { useRatingContext } from "./rating-context.tsx";
 import {
 	RatingItemContext,

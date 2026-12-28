@@ -18,7 +18,6 @@ import {
 	interactOutside,
 	type PointerDownOutsideEvent,
 } from "@solid-primitives/interaction";
-import { createShortcut } from "@solid-primitives/keyboard";
 import type { ValidComponent } from "@solidjs/web";
 import {
 	type Accessor,
@@ -40,6 +39,9 @@ import {
 import { isInTopLayer, layerStack } from "./layer-stack.tsx";
 
 export interface DismissableLayerOptions {
+	/** Closed content can remain mounted during its exit animation or with forceMount. */
+	"data-closed"?: string;
+
 	/**
 	 * When `true`, hover/focus/click interactions will be disabled on elements outside
 	 * the layer. Users will need to click twice on outside elements to
@@ -87,6 +89,14 @@ export interface DismissableLayerOptions {
 	 * `createInertOthers` targets. Internal use only.
 	 */
 	_nestedLayersSetter?: (layers: Element[]) => void;
+
+	/**
+	 * Whether the closed layer is only mounted to finish its exit animation.
+	 * Layers nested in it then let clicks through too, even if they are still
+	 * open. Leave unset for force-mounted content, which can hold open layers
+	 * after it closes. Internal use only.
+	 */
+	_isExiting?: boolean;
 }
 
 export interface DismissableLayerCommonProps<
@@ -123,7 +133,11 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 		"onDismiss",
 		"bypassTopMostLayerCheck",
 		"_nestedLayersSetter",
+		"_isExiting",
 	);
+	const isExiting = (): boolean =>
+		!!props._isExiting || !!parentContext?.isExiting();
+	const isClosed = () => props["data-closed"] != null || isExiting();
 	const isPointerBlocking = createMemo(() => props.disableOutsidePointerEvents);
 	// Child layers registered with this one. Every change is also handed to the
 	// owning content component through `_nestedLayersSetter`, so it can keep
@@ -211,24 +225,6 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 		onPointerDownOutside,
 		onFocusOutside,
 	});
-	createShortcut(
-		["Escape"],
-		(e) => {
-			untrack(() => {
-				if (!e || !ref() || !layerStack.isTopMostLayer(ref()!)) {
-					return;
-				}
-
-				props.onEscapeKeyDown?.(e);
-
-				if (!e.defaultPrevented && props.onDismiss) {
-					e.preventDefault();
-					props.onDismiss();
-				}
-			});
-		},
-		{ preventDefault: false },
-	);
 
 	const [insertedElement, waitForInsertion] = createInsertionSignal();
 
@@ -248,10 +244,41 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 				return waitForInsertion(element);
 			}
 
+			const doc = element.ownerDocument ?? document;
+
+			const onKeyDown = (e: KeyboardEvent) => {
+				if (
+					e.key !== "Escape" ||
+					e.repeat ||
+					e.shiftKey ||
+					e.ctrlKey ||
+					e.altKey ||
+					e.metaKey
+				) {
+					return;
+				}
+
+				untrack(() => {
+					if (!layerStack.isTopMostLayer(element)) {
+						return;
+					}
+
+					props.onEscapeKeyDown?.(e);
+
+					if (!e.defaultPrevented && props.onDismiss) {
+						e.preventDefault();
+						props.onDismiss();
+					}
+				});
+			};
+
+			doc.addEventListener("keydown", onKeyDown);
+
 			untrack(() => {
 				layerStack.addLayer({
 					node: element,
 					isPointerBlocking: isPointerBlocking(),
+					isClosed: isClosed(),
 					dismiss: props.onDismiss,
 				});
 
@@ -264,6 +291,8 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 				parentContext?.registerNestedLayer(element);
 
 			return () => {
+				doc.removeEventListener("keydown", onKeyDown);
+
 				layerStack.removeLayer(element);
 
 				unregisterFromParentLayer?.();
@@ -274,6 +303,19 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 				layerStack.restoreBodyPointerEvents(element);
 			};
 		},
+	);
+
+	// A non-modal layer can close without changing the body's pointer lock.
+	createEffect(
+		isClosed,
+		(closed) => {
+			const layer = layerStack.find(untrack(ref));
+			if (layer) {
+				layer.isClosed = closed;
+				layerStack.assignPointerEventToLayer(layer);
+			}
+		},
+		{ defer: true },
 	);
 
 	createEffect(
@@ -310,6 +352,7 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 
 	const context: DismissableLayerContextValue = {
 		registerNestedLayer,
+		isExiting,
 	};
 
 	// TODO: restore <Polymorphic> once @solidjs/web Dynamic/spread passes ref callbacks correctly

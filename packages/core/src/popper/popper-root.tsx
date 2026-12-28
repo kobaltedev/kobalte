@@ -26,7 +26,8 @@ import {
 	type ParentProps,
 	untrack,
 } from "solid-js";
-import { useLocale } from "../i18n/index.tsx";
+
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import { createInsertionSignal } from "../primitives/create-insertion-signal/index.ts";
 import {
 	type PopperBoundary,
@@ -129,7 +130,13 @@ export interface PopperRootOptions {
 	boundary?: PopperBoundary;
 }
 
-export interface PopperRootProps extends ParentProps<PopperRootOptions> {}
+export interface PopperRootProps extends ParentProps<PopperRootOptions> {
+	/**
+	 * Called on every position update, even when the placement stays the same.
+	 * @internal
+	 */
+	onPositionUpdate?: () => void;
+}
 
 /**
  * Display a floating content relative to an anchor element with an optional arrow.
@@ -171,6 +178,9 @@ export function PopperRoot(props: PopperRootProps) {
 
 	let lastOverflowPaddingEl: HTMLElement | undefined;
 	let lastOverflowPadding: number | undefined;
+
+	let lastPlacementEl: HTMLElement | undefined;
+	let lastPlacement: Placement | undefined;
 
 	async function updatePosition() {
 		const referenceEl = anchorRef();
@@ -334,7 +344,16 @@ export function PopperRoot(props: PopperRootProps) {
 
 		// Sync the new updated placement of floating-ui with our current placement and notify parent.
 		setCurrentPlacement(pos.placement);
-		mergedProps.onCurrentPlacementChange?.(pos.placement);
+
+		// A new positioner element means the popper was mounted again, so its first
+		// placement is always reported. With `forceMount` the element stays the same.
+		if (floatingEl !== lastPlacementEl || pos.placement !== lastPlacement) {
+			lastPlacementEl = floatingEl;
+			lastPlacement = pos.placement;
+			mergedProps.onCurrentPlacementChange?.(pos.placement);
+		}
+
+		mergedProps.onPositionUpdate?.();
 
 		if (!floatingEl) {
 			return;

@@ -99,18 +99,95 @@ describe("Popover", () => {
 				</Popover.Root>
 			));
 
-			const finish = animations.animate(getByTestId("content"));
+			const content = getByTestId("content");
+			const positioner = content.closest<HTMLElement>(
+				"[data-popper-positioner]",
+			);
+			expect(positioner).toBeInTheDocument();
+			expect(content.style.pointerEvents).toBe("auto");
+			expect(positioner?.style.pointerEvents).not.toBe("none");
+			const finish = animations.animate(content);
 
 			setOpen(false);
 			await wait();
 
 			expect(queryByTestId("content")).toBeInTheDocument();
+			expect(content).toHaveAttribute("data-closed");
+			expect(positioner?.style.pointerEvents).toBe("none");
+			expect(content.style.pointerEvents).toBe("none");
 
 			finish();
 			await wait();
 
 			expect(queryByTestId("content")).not.toBeInTheDocument();
 		});
+	});
+
+	it("leaves body pointer events alone when non-modal content closes", () => {
+		const [open, setOpen] = createSignal(true);
+		render(() => (
+			<Popover.Root open={open()} modal={false} forceMount>
+				<Popover.Trigger>trigger</Popover.Trigger>
+				<Popover.Content>content</Popover.Content>
+			</Popover.Root>
+		));
+
+		// Give the stack a body style to restore before the page sets its own.
+		const blocker = render(() => (
+			<DismissableLayer disableOutsidePointerEvents />
+		));
+		blocker.unmount();
+		flush();
+
+		const original = document.body.style.pointerEvents;
+		try {
+			document.body.style.pointerEvents = "none";
+			setOpen(false);
+			flush();
+			expect(document.body.style.pointerEvents).toBe("none");
+		} finally {
+			document.body.style.pointerEvents = original;
+		}
+	});
+
+	it("keeps force-mounted content in sync with open state and blocking layers", () => {
+		const [open, setOpen] = createSignal(false);
+		const [blocked, setBlocked] = createSignal(false);
+		const { getByTestId } = render(() => (
+			<>
+				<Popover.Root forceMount open={open()}>
+					<Popover.Trigger>trigger</Popover.Trigger>
+					<Popover.Content data-testid="content">content</Popover.Content>
+				</Popover.Root>
+				{blocked() && <DismissableLayer disableOutsidePointerEvents />}
+			</>
+		));
+
+		const content = getByTestId("content");
+		const positioner = content.closest<HTMLElement>("[data-popper-positioner]");
+		expect(content.style.pointerEvents).toBe("none");
+		expect(positioner?.style.pointerEvents).toBe("none");
+
+		setOpen(true);
+		flush();
+		expect(content.style.pointerEvents).toBe("auto");
+		expect(positioner?.style.pointerEvents).not.toBe("none");
+
+		setBlocked(true);
+		flush();
+		expect(content.style.pointerEvents).toBe("none");
+		setOpen(false);
+		flush();
+		setOpen(true);
+		flush();
+		expect(content.style.pointerEvents).toBe("none");
+
+		setOpen(false);
+		flush();
+		setBlocked(false);
+		flush();
+		expect(content.style.pointerEvents).toBe("none");
+		expect(positioner?.style.pointerEvents).toBe("none");
 	});
 
 	describe("non-modal focus", () => {

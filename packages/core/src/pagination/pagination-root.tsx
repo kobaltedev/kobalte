@@ -1,3 +1,4 @@
+import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
 	type Component,
@@ -6,13 +7,11 @@ import {
 	omit,
 	type Setter,
 } from "solid-js";
-
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
-import { createControllableSignal } from "../primitives/index.ts";
 import {
 	PaginationContext,
 	type PaginationContextValue,

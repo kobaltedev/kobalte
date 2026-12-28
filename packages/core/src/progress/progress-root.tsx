@@ -19,7 +19,7 @@ import {
 	untrack,
 } from "solid-js";
 
-import { createNumberFormatter } from "../i18n/index.tsx";
+import { createNumberFormatter } from "../i18n/create-number-formatter.ts";
 import {
 	Meter,
 	type MeterRootCommonProps,
@@ -27,7 +27,7 @@ import {
 	type MeterRootRenderProps,
 } from "../meter/index.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
-import { createRegisterId } from "../primitives/index.ts";
+import { createRegisterId } from "../primitives/create-register-id/index.ts";
 import {
 	ProgressContext,
 	type ProgressContextValue,

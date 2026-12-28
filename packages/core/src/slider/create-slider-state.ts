@@ -7,6 +7,7 @@
  */
 
 import { clamp, snapValueToStep } from "@kobalte/utils";
+import { createControllableArraySignal } from "@solid-primitives/controlled-signal";
 import {
 	type Accessor,
 	createEffect,
@@ -16,8 +17,6 @@ import {
 	onCleanup,
 	untrack,
 } from "solid-js";
-
-import { createControllableArraySignal } from "../primitives/index.ts";
 import { getNextSortedValues, hasMinStepsBetweenValues } from "./utils.ts";
 
 export interface SliderState {

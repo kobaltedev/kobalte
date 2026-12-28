@@ -29,7 +29,7 @@ import {
 	FormControlContext,
 	type FormControlDataSet,
 } from "../form-control/index.ts";
-import { createCollator } from "../i18n/index.tsx";
+import { createCollator } from "../i18n/create-collator.ts";
 import { createListState, ListKeyboardDelegate } from "../list/index.ts";
 import {
 	type ElementOf,
@@ -37,11 +37,9 @@ import {
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
 import { Popper, type PopperRootOptions } from "../popper/index.tsx";
-import {
-	type CollectionNode,
-	createDisclosureState,
-	createRegisterId,
-} from "../primitives/index.ts";
+import type { CollectionNode } from "../primitives/create-collection/index.ts";
+import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
+import { createRegisterId } from "../primitives/create-register-id/index.ts";
 import {
 	type FocusStrategy,
 	type KeyboardDelegate,

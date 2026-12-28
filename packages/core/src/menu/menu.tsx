@@ -24,16 +24,14 @@ import { useOptionalMenubarContext } from "../menubar/menubar-context.tsx";
 import { useOptionalNavigationMenuContext } from "../navigation-menu/navigation-menu-context.tsx";
 import { Popper, type PopperRootOptions } from "../popper/index.tsx";
 import type { Placement } from "../popper/utils.ts";
+import type { CollectionItemWithRef } from "../primitives/create-collection/index.ts";
+import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
 import {
 	createDomCollection,
 	useOptionalDomCollectionContext,
 } from "../primitives/create-dom-collection/index.ts";
 import { createInertOutside } from "../primitives/create-inert-outside/index.ts";
-import {
-	type CollectionItemWithRef,
-	createDisclosureState,
-	createRegisterId,
-} from "../primitives/index.ts";
+import { createRegisterId } from "../primitives/create-register-id/index.ts";
 import type { FocusStrategy } from "../selection/index.ts";
 import {
 	MenuContext,
@@ -257,7 +255,11 @@ export function Menu(props: MenuProps) {
 		() => [rootContext.value(), contentRef(), nestedMenus()] as const,
 		([rootValue, contentEl, menus]) => {
 			if (parentMenuContext !== undefined) return;
-			optionalMenubarContext?.registerMenu(rootValue!, [contentEl!, ...menus]);
+			optionalMenubarContext?.registerMenu(
+				rootValue!,
+				[contentEl!, ...menus],
+				triggerRef,
+			);
 		},
 	);
 
@@ -281,7 +283,7 @@ export function Menu(props: MenuProps) {
 	// REACTIVE_WRITE_IN_OWNED_SCOPE for a signal write inside `onCleanup`.
 	onSettled(() => () => {
 		if (parentMenuContext !== undefined) return;
-		optionalMenubarContext?.unregisterMenu(rootContext.value()!);
+		optionalMenubarContext?.unregisterMenu(rootContext.value()!, triggerRef);
 	});
 
 	const dataset: Accessor<MenuDataSet> = createMemo(() => ({

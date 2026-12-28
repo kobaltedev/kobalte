@@ -1,7 +1,10 @@
 import { composeEventHandlers } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, omit } from "solid-js";
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { useFileFieldContext } from "./file-field-context.tsx";
 import { useFileFieldItemContext } from "./file-field-item-context.tsx";
@@ -16,7 +19,7 @@ export interface FileFieldItemDeleteTriggerCommonProps<
 
 export interface FileFieldItemDeleteTriggerRenderProps
 	extends FileFieldItemDeleteTriggerCommonProps,
-		Button.ButtonRootRenderProps {
+		ButtonRootRenderProps {
 	disabled: boolean | undefined;
 }
 
@@ -37,12 +40,9 @@ export function FileFieldItemDeleteTrigger<T extends ValidComponent = "button">(
 	};
 
 	return (
-		<Button.Root<
+		<ButtonRoot<
 			Component<
-				Omit<
-					FileFieldItemDeleteTriggerRenderProps,
-					keyof Button.ButtonRootRenderProps
-				>
+				Omit<FileFieldItemDeleteTriggerRenderProps, keyof ButtonRootRenderProps>
 			>
 		>
 			onClick={composeEventHandlers([props.onClick, handleDelete])}

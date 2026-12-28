@@ -5,7 +5,7 @@ import {
 } from "@kobalte/tests";
 import { fireEvent, render, within } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
-
+import { I18nProvider } from "../i18n/index.tsx";
 import * as Menubar from ".";
 
 const commonUI = () => (
@@ -119,6 +119,32 @@ async function pointerClick(element: Element) {
 	);
 	await Promise.resolve();
 
+	fireEvent.click(element);
+	await flush();
+}
+
+/**
+ * Simulates moving the mouse over a trigger and clicking it: the browser fires
+ * "mouseover" before "pointerdown", and focuses the trigger after it unless the
+ * "pointerdown" was prevented.
+ */
+async function hoverAndClick(element: HTMLElement) {
+	fireEvent.mouseOver(element);
+	await flush();
+
+	const shouldFocus = fireEvent(
+		element,
+		createPointerEvent("pointerdown", { pointerId: 1, pointerType: "mouse" }),
+	);
+	await Promise.resolve();
+
+	if (shouldFocus) element.focus();
+	await Promise.resolve();
+
+	fireEvent(
+		element,
+		createPointerEvent("pointerup", { pointerId: 1, pointerType: "mouse" }),
+	);
 	fireEvent.click(element);
 	await flush();
 }
@@ -329,6 +355,72 @@ describe("Menubar", () => {
 
 		expect(within(document.body).queryByText("Item 1")).not.toBeInTheDocument();
 		expect(within(document.body).getByText("Item A")).toBeVisible();
+	});
+
+	it("keeps a menu opened by hover open on the first click", async () => {
+		const { getByText } = render(commonUI);
+
+		await hoverAndClick(getByText("Test 1"));
+		expect(getByText("Test 1")).toHaveAttribute("aria-expanded", "true");
+
+		await hoverAndClick(getByText("Test 2"));
+		expect(getByText("Test 1")).toHaveAttribute("aria-expanded", "false");
+		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "true");
+		expect(within(document.body).getByText("Item A")).toHaveFocus();
+
+		await hoverAndClick(getByText("Test 2"));
+		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "false");
+	});
+
+	it("closes a hover-opened menu on the first click after the pointer leaves the trigger", async () => {
+		const { getByText } = render(commonUI);
+
+		await hoverAndClick(getByText("Test 1"));
+		fireEvent.mouseOver(getByText("Test 2"));
+		await flush();
+		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "true");
+
+		fireEvent.mouseLeave(getByText("Test 2"));
+		await flush();
+
+		await hoverAndClick(getByText("Test 2"));
+		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "false");
+	});
+
+	it("opens another menu on the first click after an item is selected", async () => {
+		const { getByText } = render(commonUI);
+
+		await hoverAndClick(getByText("Test 1"));
+		await pointerClick(within(document.body).getByText("Item 1"));
+		expect(getByText("Test 1")).toHaveAttribute("aria-expanded", "false");
+
+		await hoverAndClick(getByText("Test 2"));
+		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "true");
+	});
+
+	it("closes a menu opened by click or keyboard on the next click", async () => {
+		const { getByText } = render(commonUI);
+
+		await hoverAndClick(getByText("Test 1"));
+		await hoverAndClick(getByText("Test 1"));
+		expect(getByText("Test 1")).toHaveAttribute("aria-expanded", "false");
+
+		// Opened by hover, closed with Escape, then opened again by keyboard.
+		await hoverAndClick(getByText("Test 1"));
+		fireEvent.mouseOver(getByText("Test 2"));
+		await flush();
+		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "true");
+
+		fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+		await flush();
+		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "false");
+
+		fireEvent.keyDown(getByText("Test 2"), { key: "Enter" });
+		await flush();
+		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "true");
+
+		await hoverAndClick(getByText("Test 2"));
+		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "false");
 	});
 
 	it("does not close when interacting inside a top-layer element", async () => {
@@ -698,6 +790,187 @@ describe("Menubar", () => {
 
 			expect(getByText("Test 1")).toHaveAttribute("aria-expanded", "true");
 			expect(within(document.body).getByText("Item 1")).toBeVisible();
+		});
+	});
+	describe("navigation with disabled triggers", () => {
+		const renderMenubar = (
+			options: { loop?: boolean; locale?: string } = {},
+		) => {
+			const [disableMiddle, setDisableMiddle] = createSignal(true);
+			const [disableAll, setDisableAll] = createSignal(false);
+			const [disableLast, setDisableLast] = createSignal(false);
+			const onValueChange = vi.fn();
+
+			return {
+				...render(() => (
+					<I18nProvider locale={options.locale ?? "en"}>
+						<Menubar.Root
+							focusOnAlt
+							loop={options.loop}
+							onValueChange={onValueChange}
+						>
+							<Menubar.Menu value="first">
+								<Menubar.Trigger disabled={disableAll()}>First</Menubar.Trigger>
+								<Menubar.Content>
+									<Menubar.Item>First item</Menubar.Item>
+								</Menubar.Content>
+							</Menubar.Menu>
+							<Menubar.Menu value="middle">
+								<Menubar.Trigger as="a" href="#" disabled={disableMiddle()}>
+									Middle
+								</Menubar.Trigger>
+								<Menubar.Content>
+									<Menubar.Item>Middle item</Menubar.Item>
+								</Menubar.Content>
+							</Menubar.Menu>
+							<Menubar.Menu value="last">
+								<Menubar.Trigger disabled={disableAll() || disableLast()}>
+									Last
+								</Menubar.Trigger>
+								<Menubar.Content>
+									<Menubar.Item>Last item</Menubar.Item>
+								</Menubar.Content>
+							</Menubar.Menu>
+						</Menubar.Root>
+					</I18nProvider>
+				)),
+				onValueChange,
+				setDisableMiddle,
+				setDisableAll,
+				setDisableLast,
+			};
+		};
+
+		it.each([
+			{ locale: "en", next: "ArrowRight", previous: "ArrowLeft" },
+			{ locale: "ar", next: "ArrowLeft", previous: "ArrowRight" },
+		])(
+			"skips a disabled trigger in both directions in $locale",
+			async ({ locale, next, previous }) => {
+				const { getByText } = renderMenubar({ locale });
+				await pointerClick(getByText("First"));
+
+				fireEvent.keyDown(getByText("First item"), { key: next });
+				await flush();
+				expect(getByText("Middle")).toHaveAttribute("aria-expanded", "false");
+				expect(getByText("Last item")).toBeVisible();
+
+				fireEvent.keyDown(getByText("Last item"), { key: previous });
+				await flush();
+				expect(getByText("Middle")).toHaveAttribute("aria-expanded", "false");
+				expect(getByText("First item")).toBeVisible();
+			},
+		);
+
+		it.each([true, false])(
+			"respects loop=%s at a disabled end trigger",
+			async (loop) => {
+				const { getByText, setDisableMiddle, setDisableLast } = renderMenubar({
+					loop,
+				});
+				setDisableMiddle(false);
+				setDisableLast(true);
+				await flush();
+				await pointerClick(getByText("Middle"));
+
+				fireEvent.keyDown(getByText("Middle item"), { key: "ArrowRight" });
+				await flush();
+				expect(getByText("Last")).toHaveAttribute("aria-expanded", "false");
+				expect(getByText(loop ? "First" : "Middle")).toHaveAttribute(
+					"data-highlighted",
+				);
+			},
+		);
+
+		it("uses the current disabled state when moving between triggers", async () => {
+			const { getByText, setDisableMiddle } = renderMenubar();
+			fireEvent.focus(getByText("First"));
+			await flush();
+			setDisableMiddle(false);
+			await flush();
+
+			fireEvent.keyDown(getByText("First"), { key: "ArrowRight" });
+			await flush();
+			expect(getByText("Middle")).toHaveFocus();
+
+			fireEvent.keyDown(getByText("Middle"), { key: "ArrowLeft" });
+			await flush();
+			expect(getByText("First")).toHaveFocus();
+
+			setDisableMiddle(true);
+			await flush();
+			fireEvent.keyDown(getByText("First"), { key: "ArrowRight" });
+			await flush();
+			expect(getByText("Last")).toHaveFocus();
+		});
+
+		it("does not select a trigger with Alt when all triggers are disabled", async () => {
+			const { getByText, onValueChange, setDisableAll } = renderMenubar();
+			setDisableAll(true);
+			await flush();
+
+			fireEvent.keyDown(getByText("First"), { key: "Alt" });
+			await flush();
+			expect(onValueChange).not.toHaveBeenCalled();
+		});
+
+		it.each(["ArrowRight", "ArrowLeft"])(
+			"keeps the menu open on %s when there is no other menu to move to",
+			async (key) => {
+				const { getByText, setDisableLast } = renderMenubar();
+				setDisableLast(true);
+				await flush();
+				await pointerClick(getByText("First"));
+				const item = getByText("First item");
+				item.focus();
+
+				fireEvent.keyDown(item, { key });
+				await flush();
+				expect(getByText("First item")).toBeVisible();
+				expect(getByText("First")).toHaveAttribute("aria-expanded", "true");
+				expect(document.body).not.toHaveFocus();
+			},
+		);
+	});
+
+	describe("navigation after a menu value changes", () => {
+		const renderMenubar = () => {
+			const [values, setValues] = createSignal(["a", "b", "c"]);
+			const onValueChange = vi.fn();
+			const menu = (index: number) => (
+				<Menubar.Menu value={values()[index]}>
+					<Menubar.Trigger>{`Trigger ${index}`}</Menubar.Trigger>
+				</Menubar.Menu>
+			);
+			return {
+				...render(() => (
+					<Menubar.Root onValueChange={onValueChange}>
+						{menu(0)}
+						{menu(1)}
+						{menu(2)}
+					</Menubar.Root>
+				)),
+				setValues,
+				onValueChange,
+			};
+		};
+
+		it.each([
+			{ name: "renamed", values: ["a", "b2", "c"] },
+			{ name: "swapped", values: ["b", "a", "c"] },
+		])("keeps the menu order when values are $name", async ({ values }) => {
+			const { getByText, setValues, onValueChange } = renderMenubar();
+			setValues(values);
+			await flush();
+			fireEvent.focus(getByText("Trigger 2"));
+			await flush();
+
+			for (const index of [1, 0, 2]) {
+				fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" });
+				await flush();
+				expect(onValueChange).toHaveBeenLastCalledWith(values[index]);
+				expect(getByText(`Trigger ${index}`)).toHaveFocus();
+			}
 		});
 	});
 });

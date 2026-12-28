@@ -27,7 +27,10 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
-import * as SpinButton from "../spin-button/index.tsx";
+import {
+	SpinButtonRoot,
+	type SpinButtonRootRenderProps,
+} from "../spin-button/spin-button-root.tsx";
 import { useDateFieldContext } from "./date-field-context.tsx";
 import type { DateSegment } from "./types.ts";
 
@@ -49,7 +52,7 @@ export interface DateFieldSegmentCommonProps<
 
 export interface DateFieldSegmentRenderProps
 	extends DateFieldSegmentCommonProps,
-		SpinButton.SpinButtonRootRenderProps {
+		SpinButtonRootRenderProps {
 	tabindex: string | number | false | undefined;
 	contenteditable: boolean | undefined;
 	inputmode: string | false | undefined;
@@ -494,7 +497,7 @@ function DateFieldEditableSegment(props: {
 	);
 
 	return (
-		<SpinButton.Root
+		<SpinButtonRoot
 			ref={[setRef, untrack(() => mergedProps.ref)]}
 			tabindex={formControlContext.isDisabled() ? undefined : 0}
 			value={mergedProps.segment.value}
@@ -539,6 +542,6 @@ function DateFieldEditableSegment(props: {
 			<Show when={resolvedChildren()} fallback={mergedProps.segment.text}>
 				{resolvedChildren()}
 			</Show>
-		</SpinButton.Root>
+		</SpinButtonRoot>
 	);
 }
