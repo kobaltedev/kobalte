@@ -9,14 +9,11 @@ function generateConfig(jsx: boolean): UserConfig {
 		target: "esnext",
 		platform: "browser",
 		format: ["esm"],
-		clean: true,
+		clean: !jsx,
 		dts: !jsx,
-		entry: ["src/index.tsx", "src/*/index.tsx", "src/primitives/*/index.ts"],
+		entry: ["src/*/index.tsx", "src/primitives/*/index.ts"],
 		outDir: "dist",
 		treeshake: true,
-		define: {
-			"process.env.NODE_ENV": '"production"',
-		},
 		outExtensions: () => (jsx ? { js: ".jsx" } : {}),
 		inputOptions: jsx ? { transform: { jsx: "preserve" } } : undefined,
 		outputOptions(options) {

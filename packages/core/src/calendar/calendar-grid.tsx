@@ -10,7 +10,7 @@ import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { createMemo, merge, omit } from "solid-js";
 
-import { createDateFormatter } from "../i18n/index.tsx";
+import { createDateFormatter } from "../i18n/create-date-formatter.ts";
 import {
 	type ElementOf,
 	Polymorphic,

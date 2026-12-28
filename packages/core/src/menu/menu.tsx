@@ -25,15 +25,13 @@ import { useOptionalMenubarContext } from "../menubar/menubar-context.tsx";
 import { useOptionalNavigationMenuContext } from "../navigation-menu/navigation-menu-context.tsx";
 import { Popper, type PopperRootOptions } from "../popper/index.tsx";
 import type { Placement } from "../popper/utils.ts";
+import type { CollectionItemWithRef } from "../primitives/create-collection/index.ts";
+import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
 import {
 	createDomCollection,
 	useOptionalDomCollectionContext,
 } from "../primitives/create-dom-collection/index.ts";
-import {
-	type CollectionItemWithRef,
-	createDisclosureState,
-	createRegisterId,
-} from "../primitives/index.ts";
+import { createRegisterId } from "../primitives/create-register-id/index.ts";
 import type { FocusStrategy } from "../selection/index.ts";
 import {
 	MenuContext,

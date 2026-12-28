@@ -3,7 +3,7 @@ import { fireEvent, render } from "@solidjs/testing-library";
 import { createSignal, flush, Show } from "solid-js";
 import { vi } from "vitest";
 
-import { I18nProvider } from "../i18n/index.tsx";
+import { I18nProvider } from "../i18n/i18n-provider.tsx";
 import * as Slider from "./index.tsx";
 
 // jsdom does not implement pointer capture.

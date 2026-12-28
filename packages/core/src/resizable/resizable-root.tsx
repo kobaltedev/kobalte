@@ -6,6 +6,7 @@
  * https://github.com/corvudev/corvu/tree/main/packages/resizable
  */
 
+import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -22,7 +23,6 @@ import {
 	untrack,
 } from "solid-js";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
-import { createControllableSignal } from "../primitives/index.ts";
 import {
 	ResizableContext,
 	type ResizableContextValue,

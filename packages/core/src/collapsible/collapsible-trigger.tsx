@@ -10,7 +10,11 @@ import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, omit, type Ref } from "solid-js";
 
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootCommonProps,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { useCollapsibleContext } from "./collapsible-context.tsx";
 
@@ -18,14 +22,14 @@ export interface CollapsibleTriggerOptions {}
 
 export interface CollapsibleTriggerCommonProps<
 	T extends HTMLElement = HTMLElement,
-> extends Button.ButtonRootCommonProps<T> {
+> extends ButtonRootCommonProps<T> {
 	ref: Ref<T>;
 	onClick: JSX.EventHandlerUnion<T, MouseEvent>;
 }
 
 export interface CollapsibleTriggerRenderProps
 	extends CollapsibleTriggerCommonProps,
-		Button.ButtonRootRenderProps {
+		ButtonRootRenderProps {
 	"aria-expanded": "true" | "false";
 	"aria-controls": string | undefined;
 }
@@ -55,9 +59,9 @@ export function CollapsibleTrigger<T extends ValidComponent = "div">(
 	const contentId = () => context.contentId() ?? context.generateId("content");
 
 	return (
-		<Button.Root<
+		<ButtonRoot<
 			Component<
-				Omit<CollapsibleTriggerRenderProps, keyof Button.ButtonRootRenderProps>
+				Omit<CollapsibleTriggerRenderProps, keyof ButtonRootRenderProps>
 			>
 		>
 			aria-expanded={context.isOpen() ? "true" : "false"}

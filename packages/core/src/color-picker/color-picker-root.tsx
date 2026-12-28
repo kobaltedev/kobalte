@@ -1,4 +1,8 @@
 import type { ValidationState } from "@kobalte/utils";
+import {
+	createControllableBooleanSignal,
+	createControllableSignal,
+} from "@solid-primitives/controlled-signal";
 import { createFormResetListener } from "@solid-primitives/form";
 import { combineStyle } from "@solid-primitives/props";
 import {
@@ -17,7 +21,6 @@ import {
 	type Ref,
 	untrack,
 } from "solid-js";
-
 import {
 	createFormControl,
 	FormControlContext,
@@ -31,10 +34,6 @@ import {
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
 import { Popover, type PopoverRootOptions } from "../popover/index.tsx";
-import {
-	createControllableBooleanSignal,
-	createControllableSignal,
-} from "../primitives/index.ts";
 import {
 	COLOR_PICKER_INTL_TRANSLATIONS,
 	type ColorPickerIntlTranslations,
@@ -50,7 +49,10 @@ import {
 	isSameColor,
 } from "./utils.ts";
 
-const DEFAULT_VALUE = parseColor("hsb(0, 100%, 100%)");
+let defaultColor: Color | undefined;
+function getDefaultColor(): Color {
+	return (defaultColor ??= parseColor("hsb(0, 100%, 100%)"));
+}
 
 interface EyeDropperResult {
 	sRGBHex: string;
@@ -249,7 +251,7 @@ export function ColorPickerRoot<T extends ValidComponent = "div">(
 	const translations = () =>
 		mergedProps.translations ?? COLOR_PICKER_INTL_TRANSLATIONS;
 
-	const defaultValue = () => mergedProps.defaultValue ?? DEFAULT_VALUE;
+	const defaultValue = () => mergedProps.defaultValue ?? getDefaultColor();
 
 	const [value, setSignal] = createControllableSignal<Color>({
 		value: () => mergedProps.value,
@@ -257,7 +259,7 @@ export function ColorPickerRoot<T extends ValidComponent = "div">(
 		onChange: (value) => mergedProps.onChange?.(value),
 	});
 
-	const color = () => value() ?? DEFAULT_VALUE;
+	const color = () => value() ?? getDefaultColor();
 
 	// Writes are invisible until the next flush, and two bound children may
 	// write in the same tick (an area drag and a slider). Keep the latest

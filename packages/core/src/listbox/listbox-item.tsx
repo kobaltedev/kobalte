@@ -27,9 +27,9 @@ import {
 } from "../polymorphic/index.tsx";
 import {
 	type CollectionNode,
-	createRegisterId,
 	getItemCount,
-} from "../primitives/index.ts";
+} from "../primitives/create-collection/index.ts";
+import { createRegisterId } from "../primitives/create-register-id/index.ts";
 import { createSelectableItem } from "../selection/index.ts";
 import { useListboxContext } from "./listbox-context.tsx";
 import {

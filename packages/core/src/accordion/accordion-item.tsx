@@ -16,9 +16,13 @@ import {
 	untrack,
 } from "solid-js";
 
-import * as Collapsible from "../collapsible/index.tsx";
+import {
+	CollapsibleRoot,
+	type CollapsibleRootCommonProps,
+	type CollapsibleRootRenderProps,
+} from "../collapsible/collapsible-root.tsx";
 import type { PolymorphicProps } from "../polymorphic/index.tsx";
-import { createRegisterId } from "../primitives/index.ts";
+import { createRegisterId } from "../primitives/create-register-id/index.ts";
 import { useAccordionContext } from "./accordion-context.tsx";
 import {
 	AccordionItemContext,
@@ -40,11 +44,11 @@ export interface AccordionItemOptions {
 }
 
 export interface AccordionItemCommonProps<T extends HTMLElement = HTMLElement>
-	extends Collapsible.CollapsibleRootCommonProps<T> {}
+	extends CollapsibleRootCommonProps<T> {}
 
 export interface AccordionItemRenderProps
 	extends AccordionItemCommonProps,
-		Collapsible.CollapsibleRootRenderProps {}
+		CollapsibleRootRenderProps {}
 
 export type AccordionItemProps = AccordionItemOptions &
 	Partial<AccordionItemRenderProps>;
@@ -95,12 +99,9 @@ export function AccordionItem<T extends ValidComponent = "div">(
 
 	return (
 		<AccordionItemContext value={context}>
-			<Collapsible.Root<
+			<CollapsibleRoot<
 				Component<
-					Omit<
-						AccordionItemRenderProps,
-						keyof Collapsible.CollapsibleRootRenderProps
-					>
+					Omit<AccordionItemRenderProps, keyof CollapsibleRootRenderProps>
 				>
 			>
 				id={id()}

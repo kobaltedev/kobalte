@@ -1,4 +1,4 @@
-import type { Direction } from "../i18n/index.tsx";
+import type { Direction } from "../i18n/utils.ts";
 
 export type BasePlacement = "top" | "bottom" | "left" | "right";
 
