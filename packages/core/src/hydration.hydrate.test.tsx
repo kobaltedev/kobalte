@@ -245,9 +245,11 @@ describe("Solid 2.0 end-to-end SSR -> hydrate()", () => {
 		const res = hydrateFixture("otpField");
 		try {
 			expect(res.ssr.html).toContain("<noscript");
+			expect(res.ssr.html).toContain("<style>");
 			expect(res.warnings).toEqual([]);
 			expect(res.errors).toEqual([]);
 			expect(res.container.querySelector("noscript")).not.toBeNull();
+			expect(res.container.querySelector("noscript style")).toBeNull();
 		} finally {
 			res.cleanup();
 		}

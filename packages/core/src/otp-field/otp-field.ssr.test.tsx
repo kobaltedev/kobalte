@@ -49,4 +49,26 @@ describe("OTPField (SSR)", () => {
 			ids.find((id) => id.endsWith("-error-message")) as string,
 		);
 	});
+
+	it("renders the noscript fallback stylesheet in SSR HTML unless disabled", () => {
+		const html = renderToString(() => (
+			<OTPField.Root maxLength={6}>
+				<OTPField.Label>Vault code</OTPField.Label>
+				<OTPField.Input />
+			</OTPField.Root>
+		));
+
+		expect(html).toContain("<noscript>");
+		expect(html).toContain("<style>");
+		expect(html).toContain("[data-kb-otp-field-input]");
+
+		const disabledHtml = renderToString(() => (
+			<OTPField.Root maxLength={6}>
+				<OTPField.Label>Vault code</OTPField.Label>
+				<OTPField.Input noScriptCSSFallback={null} />
+			</OTPField.Root>
+		));
+
+		expect(disabledHtml).not.toContain("<noscript");
+	});
 });
