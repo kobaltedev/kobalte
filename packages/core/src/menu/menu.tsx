@@ -282,6 +282,26 @@ export function Menu(props: MenuProps) {
 		},
 	);
 
+	// A menu opened by hover has no focus. When the keyboard takes over, move
+	// focus to its first item, as a keyboard open would have done.
+	let wasOpenedByHover = false;
+	createEffect(
+		() =>
+			inMenubar &&
+			isMenubarSelected() &&
+			!!optionalNavigationMenuContext?.openedByHover(),
+		(openedByHover) => {
+			const handedOver = wasOpenedByHover && !openedByHover;
+			wasOpenedByHover = openedByHover;
+			if (!handedOver || !untrack(() => disclosureState.isOpen())) return;
+			untrack(() => {
+				const manager = listState.selectionManager();
+				manager.setFocused(true);
+				manager.setFocusedKey(listState.collection().getFirstKey());
+			});
+		},
+	);
+
 	// Unregister through onSettled's cleanup: Solid 2.0.5 throws
 	// REACTIVE_WRITE_IN_OWNED_SCOPE for a signal write inside `onCleanup`.
 	onSettled(() => () => {
