@@ -200,7 +200,9 @@ export function CalendarGrid<T extends ValidComponent = "table">(
 				rootContext.focusNextRow();
 				break;
 			case "Escape":
-				if (rootContext.selectionMode() === "range") {
+				// Without a range in progress there is nothing to cancel, so leave the key to
+				// a parent layer (e.g. the popover of a `DatePicker`).
+				if (rootContext.anchorDate()) {
 					e.preventDefault();
 					rootContext.setAnchorDate(undefined);
 				}
