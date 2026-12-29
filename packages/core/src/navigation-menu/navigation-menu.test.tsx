@@ -59,6 +59,77 @@ describe("NavigationMenu", () => {
 		});
 	});
 
+	describe("hover", () => {
+		it("opens on pointer hover without moving focus", async () => {
+			const { getByText, queryByText } = render(() => (
+				<>
+					<input data-testid="outside" />
+					<NavigationMenu.Root delayDuration={50}>
+						<NavigationMenu.Menu value="learn">
+							<NavigationMenu.Trigger>Learn</NavigationMenu.Trigger>
+							<NavigationMenu.Portal>
+								<NavigationMenu.Content>
+									<NavigationMenu.Item href="#a">
+										<NavigationMenu.ItemLabel>Item</NavigationMenu.ItemLabel>
+									</NavigationMenu.Item>
+								</NavigationMenu.Content>
+							</NavigationMenu.Portal>
+						</NavigationMenu.Menu>
+						<NavigationMenu.Viewport />
+					</NavigationMenu.Root>
+				</>
+			));
+			await wait();
+
+			const outside = document.querySelector<HTMLElement>(
+				"[data-testid=outside]",
+			)!;
+			outside.focus();
+
+			const trigger = getByText("Learn");
+			trigger.dispatchEvent(
+				new PointerEvent("pointerenter", {
+					pointerType: "mouse",
+					bubbles: false,
+				}),
+			);
+			await wait(150);
+
+			expect(trigger).toHaveAttribute("aria-expanded", "true");
+			expect(queryByText("Item")).toBeInTheDocument();
+			expect(document.activeElement).toBe(outside);
+		});
+
+		it("still moves focus into the content on keyboard activation", async () => {
+			const { getByText } = render(() => (
+				<NavigationMenu.Root>
+					<NavigationMenu.Menu value="learn">
+						<NavigationMenu.Trigger>Learn</NavigationMenu.Trigger>
+						<NavigationMenu.Portal>
+							<NavigationMenu.Content>
+								<NavigationMenu.Item href="#a">
+									<NavigationMenu.ItemLabel>Item</NavigationMenu.ItemLabel>
+								</NavigationMenu.Item>
+							</NavigationMenu.Content>
+						</NavigationMenu.Portal>
+					</NavigationMenu.Menu>
+					<NavigationMenu.Viewport />
+				</NavigationMenu.Root>
+			));
+			await wait();
+
+			const trigger = getByText("Learn");
+			trigger.focus();
+			trigger.dispatchEvent(
+				new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+			);
+			await wait(150);
+
+			expect(trigger).toHaveAttribute("aria-expanded", "true");
+			expect(document.activeElement).toBe(getByText("Item").closest("a"));
+		});
+	});
+
 	it("does not log STRICT_READ_UNTRACKED for function-spread props", async () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		const extra = () => ({ "data-extra": "" });

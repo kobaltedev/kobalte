@@ -122,7 +122,9 @@ export function Menu(props: MenuProps) {
 		FocusStrategy | boolean
 	>((prev?: FocusStrategy | boolean) =>
 		inMenubar && isMenubarSelected() && optionalMenubarContext!.autoFocusMenu()
-			? "first"
+			? optionalNavigationMenuContext?.openedByHover()
+				? false
+				: "first"
 			: (prev ?? true),
 	);
 	const [currentPlacement, setCurrentPlacement] = createSignal<Placement>(
@@ -272,10 +274,11 @@ export function Menu(props: MenuProps) {
 				selected: isMenubarSelected(),
 				trigger: triggerRef(),
 				autoFocus: optionalMenubarContext!.autoFocusMenu(),
+				openedByHover: !!optionalNavigationMenuContext?.openedByHover(),
 			};
 		},
 		(state) => {
-			if (state?.selected) state.trigger?.focus();
+			if (state?.selected && !state.openedByHover) state.trigger?.focus();
 		},
 	);
 

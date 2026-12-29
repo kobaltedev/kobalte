@@ -222,6 +222,7 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 				e.preventDefault();
 				e.currentTarget.scrollIntoView({ block: "nearest" });
 				context.open("first");
+				optionalNavigationMenuContext?.setOpenedByHover(false);
 				optionalMenubarContext?.setAutoFocusMenu(true);
 				optionalMenubarContext?.setValue(key);
 				break;

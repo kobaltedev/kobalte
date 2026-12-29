@@ -169,6 +169,12 @@ export function NavigationMenuRoot<T extends ValidComponent = "ul">(
 		() => !!(value() && !value()!.includes("link-trigger-") && autoFocusMenu()),
 	);
 
+	const [openedByHover, setOpenedByHover] = createSignal(false);
+
+	createEffect(expanded, (isExpanded) => {
+		if (!isExpanded) setOpenedByHover(false);
+	});
+
 	const dataset: Accessor<NavigationMenuDataSet> = createMemo(() => ({
 		"data-expanded": expanded() ? "" : undefined,
 		"data-closed": !expanded() ? "" : undefined,
@@ -192,6 +198,8 @@ export function NavigationMenuRoot<T extends ValidComponent = "ul">(
 		skipDelayDuration: () => mergedProps.skipDelayDuration!,
 		autoFocusMenu: autoFocusMenu as Accessor<boolean>,
 		setAutoFocusMenu: setAutoFocusMenu as Setter<boolean>,
+		openedByHover,
+		setOpenedByHover: setOpenedByHover as Setter<boolean>,
 		startLeaveTimer: () => {
 			if (timeoutId !== undefined) clearTimeout(timeoutId);
 			timeoutId = window.setTimeout(() => {
