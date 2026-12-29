@@ -4,6 +4,7 @@ import { type Component, omit } from "solid-js";
 
 import {
 	ButtonRoot,
+	type ButtonRootProps,
 	type ButtonRootRenderProps,
 } from "../button/button-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
@@ -36,13 +37,26 @@ export function PaginationItem<T extends ValidComponent = "button">(
 ) {
 	const context = usePaginationContext();
 
-	const others = omit(props as PaginationItemProps, "page", "onClick");
+	const others = omit(
+		props as PaginationItemProps & ButtonRootProps,
+		"page",
+		"onClick",
+		"disabled",
+	);
 
 	const isCurrent = () => {
 		return context.page() === props.page;
 	};
 
-	const onClick: JSX.EventHandlerUnion<HTMLButtonElement, MouseEvent> = () => {
+	const onClick: JSX.EventHandlerUnion<HTMLButtonElement, MouseEvent> = (
+		event,
+	) => {
+		if (context.isDisabled()) {
+			// A link would still navigate.
+			event.preventDefault();
+			return;
+		}
+
 		context.setPage(props.page);
 	};
 
@@ -53,6 +67,7 @@ export function PaginationItem<T extends ValidComponent = "button">(
 			>
 				aria-current={isCurrent() ? "page" : undefined}
 				data-current={isCurrent() ? "" : undefined}
+				disabled={context.isDisabled() || props.disabled}
 				onClick={composeEventHandlers([props.onClick, onClick])}
 				{...others}
 			/>
