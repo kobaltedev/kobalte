@@ -2,6 +2,7 @@ import { renderToString } from "@solidjs/web";
 import { describe, expect, it } from "vitest";
 
 import * as OTPField from ".";
+import { DEFAULT_NOSCRIPT_CSS_FALLBACK } from "./otp-field-style";
 
 function attr(html: string, name: string): string[] {
 	const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -58,8 +59,9 @@ describe("OTPField (SSR)", () => {
 			</OTPField.Root>
 		));
 
-		expect(html).toContain("<noscript>");
-		expect(html).toContain("<style>");
+		expect(html).toContain(
+			`<noscript><style>${DEFAULT_NOSCRIPT_CSS_FALLBACK}</style></noscript>`,
+		);
 		expect(html).toContain("[data-kb-otp-field-input]");
 
 		const disabledHtml = renderToString(() => (
