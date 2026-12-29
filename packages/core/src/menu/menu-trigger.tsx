@@ -205,9 +205,6 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 			return;
 		}
 
-		// Any keyboard interaction ends the hover-opened state, so focus follows.
-		optionalNavigationMenuContext?.setOpenedByHover(false);
-
 		if (isNativeLink()) {
 			switch (e.key) {
 				case "Enter":
@@ -225,6 +222,7 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 				e.preventDefault();
 				e.currentTarget.scrollIntoView({ block: "nearest" });
 				context.open("first");
+				optionalNavigationMenuContext?.setOpenedByHover(false);
 				optionalMenubarContext?.setAutoFocusMenu(true);
 				optionalMenubarContext?.setValue(key);
 				break;
@@ -232,17 +230,20 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 				e.stopPropagation();
 				e.preventDefault();
 				context.open("last");
+				optionalNavigationMenuContext?.setOpenedByHover(false);
 				break;
 			case MENUBAR_KEYS.next(direction(), rootContext.orientation()):
 				if (optionalMenubarContext === undefined) break;
 				e.stopPropagation();
 				e.preventDefault();
+				optionalNavigationMenuContext?.setOpenedByHover(false);
 				optionalMenubarContext.nextMenu();
 				break;
 			case MENUBAR_KEYS.previous(direction(), rootContext.orientation()):
 				if (optionalMenubarContext === undefined) break;
 				e.stopPropagation();
 				e.preventDefault();
+				optionalNavigationMenuContext?.setOpenedByHover(false);
 				optionalMenubarContext.previousMenu();
 				break;
 		}

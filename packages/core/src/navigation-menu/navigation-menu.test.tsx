@@ -183,6 +183,53 @@ describe("NavigationMenu", () => {
 			expect(document.activeElement).toBe(getByText("Item A").closest("a"));
 		});
 
+		it("does not move focus into the content on Tab after a hover open", async () => {
+			const { getByText } = renderTwo();
+			await wait();
+
+			const trigger = getByText("Learn");
+			await hover(trigger);
+			trigger.focus();
+			trigger.dispatchEvent(
+				new KeyboardEvent("keydown", { key: "Tab", bubbles: true }),
+			);
+			await wait(150);
+
+			expect(document.activeElement).toBe(trigger);
+		});
+
+		it("focuses the last item on ArrowUp after a hover open", async () => {
+			const { getByText } = render(() => (
+				<NavigationMenu.Root delayDuration={50}>
+					<NavigationMenu.Menu value="learn">
+						<NavigationMenu.Trigger>Learn</NavigationMenu.Trigger>
+						<NavigationMenu.Portal>
+							<NavigationMenu.Content>
+								<NavigationMenu.Item href="#a">
+									<NavigationMenu.ItemLabel>Item A</NavigationMenu.ItemLabel>
+								</NavigationMenu.Item>
+								<NavigationMenu.Item href="#c">
+									<NavigationMenu.ItemLabel>Item C</NavigationMenu.ItemLabel>
+								</NavigationMenu.Item>
+							</NavigationMenu.Content>
+						</NavigationMenu.Portal>
+					</NavigationMenu.Menu>
+					<NavigationMenu.Viewport />
+				</NavigationMenu.Root>
+			));
+			await wait();
+
+			const trigger = getByText("Learn");
+			await hover(trigger);
+			trigger.focus();
+			trigger.dispatchEvent(
+				new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }),
+			);
+			await wait(150);
+
+			expect(document.activeElement).toBe(getByText("Item C").closest("a"));
+		});
+
 		it("moves focus into the next menu on ArrowRight after a hover open", async () => {
 			const { getByText } = renderTwo();
 			await wait();

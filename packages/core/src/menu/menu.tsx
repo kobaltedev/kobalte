@@ -159,7 +159,12 @@ export function Menu(props: MenuProps) {
 		dataSource: items,
 	});
 
+	// The strategy of the last `open()`, used when the keyboard takes over a menu
+	// opened by hover (which is already open, so nothing else would apply it).
+	let requestedStrategy: FocusStrategy | boolean = "first";
+
 	const open = (focusStrategy: FocusStrategy | boolean) => {
+		requestedStrategy = focusStrategy;
 		setFocusStrategy(focusStrategy);
 		disclosureState.open();
 	};
@@ -297,7 +302,12 @@ export function Menu(props: MenuProps) {
 			untrack(() => {
 				const manager = listState.selectionManager();
 				manager.setFocused(true);
-				manager.setFocusedKey(listState.collection().getFirstKey());
+				const collection = listState.collection();
+				manager.setFocusedKey(
+					requestedStrategy === "last"
+						? collection.getLastKey()
+						: collection.getFirstKey(),
+				);
 			});
 		},
 	);
