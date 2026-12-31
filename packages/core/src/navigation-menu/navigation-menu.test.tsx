@@ -321,6 +321,23 @@ describe("NavigationMenu", () => {
 			expect(document.activeElement).toBe(getByText("Item A").closest("a"));
 		});
 
+		it("returns focus to the trigger when an item is clicked after a hover open", async () => {
+			const { getByText } = renderTwo();
+			await wait();
+
+			const trigger = getByText("Learn");
+			hoverEvents(trigger);
+			await wait(150);
+
+			const item = getByText("Item A").closest("a")!;
+			item.focus();
+			clickEvents(item);
+			await wait(150);
+
+			expect(trigger).toHaveAttribute("aria-expanded", "false");
+			expect(document.activeElement).toBe(trigger);
+		});
+
 		it("does not move focus into the content on Tab after a hover open", async () => {
 			const { getByText } = renderTwo();
 			await wait();
