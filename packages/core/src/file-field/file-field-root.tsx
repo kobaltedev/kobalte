@@ -163,14 +163,17 @@ export function FileField<T extends ValidComponent = "div">(
 		);
 
 		const uploadAcceptedFiles = acceptedFiles.map(toUploadFile);
+		const listedFiles = snapshot(acceptedFilesState).map((f) => f.file);
 
 		if (mergedProps.multiple) {
+			setInputFiles([...listedFiles, ...acceptedFiles]);
 			setAcceptedFilesState((prevAcceptedFiles) => [
 				...prevAcceptedFiles,
 				...uploadAcceptedFiles,
 			]);
 			setRejectedFilesState(() => rejectedFiles);
 		} else {
+			setInputFiles(acceptedFiles.length === 1 ? acceptedFiles : listedFiles);
 			if (acceptedFiles.length > 0 && acceptedFiles.length === 1) {
 				for (const prevFile of snapshot(acceptedFilesState)) {
 					URL.revokeObjectURL(prevFile.source);
@@ -194,7 +197,8 @@ export function FileField<T extends ValidComponent = "div">(
 		mergedProps.onFileChange?.({ acceptedFiles, rejectedFiles });
 	};
 
-	// A file input that still holds a deleted file submits it, and fires no change event when it is picked again.
+	// The input submits the files it holds, and fires no change event when they are picked again.
+	// Left alone it holds the last pick, so also rejected or deleted files, but no dropped ones.
 	const setInputFiles = (files: File[]) => {
 		const input = fileInputRef();
 		if (!input) {
@@ -208,7 +212,9 @@ export function FileField<T extends ValidComponent = "div">(
 			}
 			input.files = dataTransfer.files;
 		} catch {
-			input.value = "";
+			if (Array.from(input.files ?? []).some((f) => !files.includes(f))) {
+				input.value = "";
+			}
 		}
 	};
 
