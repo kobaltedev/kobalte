@@ -213,6 +213,11 @@ export function DialogContent<T extends ValidComponent = "div">(
 			hasInteractedOutside = false;
 			hasPointerDownOutside = false;
 		}
+
+		if (!untrack(context.isOpen)) {
+			openerElement = null;
+			openerMenuTrigger = undefined;
+		}
 	};
 
 	// Inert everything outside the content (better supported equivalent to setting aria-modal).
@@ -234,10 +239,10 @@ export function DialogContent<T extends ValidComponent = "div">(
 	});
 
 	createEffect(
-		() => ref() !== undefined && context.isOpen() && context.modal(),
-		(isTrapping) => {
-			if (!isTrapping) return;
-			openerElement = getDeepActiveElement();
+		() => (context.isOpen() && context.modal() ? ref() : undefined),
+		(el) => {
+			if (!el) return;
+			openerElement = getDeepActiveElement(el.ownerDocument ?? document);
 			openerMenuTrigger = getFocusReturnTarget(openerElement);
 		},
 	);
