@@ -6,7 +6,6 @@
  * https://github.com/radix-ui/primitives/blob/81b25f4b40c54f72aeb106ca0e64e1e09655153e/packages/react/menu/src/Menu.tsx
  */
 
-import { createInertOthers } from "@solid-primitives/interaction";
 import { createPresence } from "@solid-primitives/presence";
 import {
 	type Accessor,
@@ -31,6 +30,7 @@ import {
 	createDomCollection,
 	useOptionalDomCollectionContext,
 } from "../primitives/create-dom-collection/index.ts";
+import { createInertOutside } from "../primitives/create-inert-outside/index.ts";
 import { createRegisterId } from "../primitives/create-register-id/index.ts";
 import type { FocusStrategy } from "../selection/index.ts";
 import {
@@ -147,6 +147,17 @@ export function Menu(props: MenuProps) {
 		onOpenChange: (isOpen) => mergedProps.onOpenChange?.(isOpen),
 	});
 
+	// Identifies the current opening, so a delayed close can tell that the menu
+	// was closed and opened again in the meantime.
+	let openCount = 0;
+
+	createEffect(
+		() => disclosureState.isOpen(),
+		(isOpen) => {
+			if (isOpen) openCount++;
+		},
+	);
+
 	const { isMounted: contentPresent } = createPresence(
 		() => rootContext.forceMount() || disclosureState.isOpen() || undefined,
 		{ transitionDuration: 0, animations: true, element: contentRef },
@@ -228,7 +239,8 @@ export function Menu(props: MenuProps) {
 	};
 
 	// aria-hide everything except the content (better supported equivalent to setting aria-modal)
-	createInertOthers(
+	createInertOutside(
+		contentRef,
 		() => {
 			const el = contentRef();
 			return el
@@ -239,7 +251,6 @@ export function Menu(props: MenuProps) {
 			parentMenuContext == null &&
 			disclosureState.isOpen() &&
 			rootContext.isModal(),
-		{ ignoreSelector: "[data-kb-top-layer], [data-live-announcer]" },
 	);
 
 	createEffect(
@@ -274,8 +285,11 @@ export function Menu(props: MenuProps) {
 				autoFocus: optionalMenubarContext!.autoFocusMenu(),
 			};
 		},
-		(state) => {
-			if (state?.selected) state.trigger?.focus();
+		(state, prev) => {
+			if (!state?.selected) return;
+			// When the menu was already selected (e.g. it closes after an item is
+			// selected), don't scroll back from where the item's link led.
+			state.trigger?.focus({ preventScroll: prev?.selected === true });
 		},
 	);
 
@@ -294,6 +308,7 @@ export function Menu(props: MenuProps) {
 	const context: MenuContextValue = {
 		dataset,
 		isOpen: disclosureState.isOpen,
+		openCount: () => openCount,
 		contentPresent,
 		nestedMenus,
 		currentPlacement,

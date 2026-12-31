@@ -2,6 +2,7 @@ import { renderToString } from "@solidjs/web";
 import { describe, expect, it } from "vitest";
 
 import * as OTPField from ".";
+import { DEFAULT_NOSCRIPT_CSS_FALLBACK } from "./otp-field-style";
 
 function attr(html: string, name: string): string[] {
 	const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -48,5 +49,28 @@ describe("OTPField (SSR)", () => {
 		expect(describedBy[0]).toContain(
 			ids.find((id) => id.endsWith("-error-message")) as string,
 		);
+	});
+
+	it("renders the noscript fallback stylesheet in SSR HTML unless disabled", () => {
+		const html = renderToString(() => (
+			<OTPField.Root maxLength={6}>
+				<OTPField.Label>Vault code</OTPField.Label>
+				<OTPField.Input />
+			</OTPField.Root>
+		));
+
+		expect(html).toContain(
+			`<noscript><style>${DEFAULT_NOSCRIPT_CSS_FALLBACK}</style></noscript>`,
+		);
+		expect(html).toContain("[data-kb-otp-field-input]");
+
+		const disabledHtml = renderToString(() => (
+			<OTPField.Root maxLength={6}>
+				<OTPField.Label>Vault code</OTPField.Label>
+				<OTPField.Input noScriptCSSFallback={null} />
+			</OTPField.Root>
+		));
+
+		expect(disabledHtml).not.toContain("<noscript");
 	});
 });
