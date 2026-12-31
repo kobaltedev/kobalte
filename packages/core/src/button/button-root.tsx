@@ -115,6 +115,10 @@ export function ButtonRoot<T extends ValidComponent = "button">(
 	// Browsers only turn key presses into clicks for native buttons and links.
 	const isActivationKey = (e: KeyboardEvent) =>
 		(e.key === "Enter" || e.key === " ") &&
+		!e.isComposing &&
+		!e.altKey &&
+		!e.ctrlKey &&
+		!e.metaKey &&
 		e.target === e.currentTarget &&
 		!e.defaultPrevented &&
 		!mergedProps.disabled &&

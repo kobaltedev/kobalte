@@ -311,6 +311,29 @@ describe("Button", () => {
 			expect(screen.getByRole("textbox")).toHaveValue(" ");
 		});
 
+		it("ignores modified keys and IME composition", () => {
+			const onClick = vi.fn();
+			render(() => (
+				<Button.Root as="div" onClick={onClick}>
+					Button
+				</Button.Root>
+			));
+			const button = screen.getByRole("button");
+
+			for (const init of [
+				{ ctrlKey: true },
+				{ metaKey: true },
+				{ altKey: true },
+				{ isComposing: true },
+			]) {
+				expect(fireEvent.keyDown(button, { key: "Enter", ...init })).toBe(true);
+				expect(fireEvent.keyDown(button, { key: " ", ...init })).toBe(true);
+				fireEvent.keyUp(button, { key: " ", ...init });
+			}
+
+			expect(onClick).not.toHaveBeenCalled();
+		});
+
 		describe.each(keys)("triggers rendered as a div on %s", (_, key) => {
 			const onChange = vi.fn();
 			const press = async (name: string) => {
