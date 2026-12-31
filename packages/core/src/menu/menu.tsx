@@ -32,6 +32,7 @@ import {
 } from "../primitives/create-dom-collection/index.ts";
 import { createInertOutside } from "../primitives/create-inert-outside/index.ts";
 import { createRegisterId } from "../primitives/create-register-id/index.ts";
+import { hasFocusMovedOutside } from "../primitives/has-focus-moved-outside/index.ts";
 import type { FocusStrategy } from "../selection/index.ts";
 import {
 	MenuContext,
@@ -196,7 +197,17 @@ export function Menu(props: MenuProps) {
 	const _focusContent = () => {
 		const content = contentRef();
 
-		if (content) {
+		// The pointer can leave an item after selecting it moved focus, e.g. to a
+		// dialog that makes the item stop receiving pointer events.
+		const hasFocusMoved = untrack(() => {
+			const trigger = triggerRef();
+			return hasFocusMovedOutside(
+				content,
+				trigger ? [trigger, ...nestedMenus()] : nestedMenus(),
+			);
+		});
+
+		if (content && !hasFocusMoved) {
 			content.focus({ preventScroll: true });
 			listState.selectionManager().setFocused(true);
 			listState.selectionManager().setFocusedKey(undefined);
