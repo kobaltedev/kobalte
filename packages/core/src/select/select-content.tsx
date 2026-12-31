@@ -92,9 +92,8 @@ export function SelectContent<T extends ValidComponent = "div">(
 	);
 
 	const onEscapeKeyDown = (_e: KeyboardEvent) => {
-		// `createSelectableList` prevent escape key down,
-		// which prevent our `onDismiss` in `DismissableLayer` to run,
-		// so we force "close on escape" here.
+		// `SelectListbox` prevents the escape key down, which keeps `onDismiss` in
+		// `DismissableLayer` from running, so we force "close on escape" here.
 		context.close();
 	};
 

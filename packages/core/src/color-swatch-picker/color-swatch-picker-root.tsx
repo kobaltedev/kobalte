@@ -294,15 +294,7 @@ export function ColorSwatchPickerRoot<T extends ValidComponent = "div">(
 						data-layout={layout()}
 						onKeyDown={composeEventHandlers([
 							mergedProps.onKeyDown,
-							(e) => {
-								// The selection can't be emptied, so Escape has nothing to
-								// clear. Leave it unhandled, or the collection's
-								// preventDefault stops an enclosing popover or dialog from
-								// closing.
-								if (e.key !== "Escape") {
-									selectableList.onKeyDown(e);
-								}
-							},
+							selectableList.onKeyDown,
 						])}
 						onMouseDown={composeEventHandlers([
 							mergedProps.onMouseDown,
