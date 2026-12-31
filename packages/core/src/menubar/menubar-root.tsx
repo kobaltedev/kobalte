@@ -37,8 +37,8 @@ import {
 export interface MenubarRootOptions {
 	/**
 	 * The value of the menu that should be selected when initially rendered.
-	 * This highlights and focuses its trigger, but doesn't open the menu. Use
-	 * when you do not need to control the value state.
+	 * This highlights and focuses its trigger, but doesn't open the menu on its
+	 * own. Use when you do not need to control the value state.
 	 */
 	defaultValue?: string;
 
