@@ -200,6 +200,43 @@ describe("NavigationMenu", () => {
 				expect(result.queryByTestId("viewport")).not.toBeInTheDocument();
 			});
 
+			it("stays open when it was closed and reopened after the tap", async () => {
+				const [value, setValue] = createSignal<string | null | undefined>();
+				const { getByText, getByTestId } = render(() => (
+					<NavigationMenu.Root value={value()} onValueChange={setValue}>
+						<NavigationMenu.Menu value="learn">
+							<NavigationMenu.Trigger>Learn</NavigationMenu.Trigger>
+							<NavigationMenu.Portal>
+								<NavigationMenu.Content>
+									<NavigationMenu.Item onSelect={() => setValue(undefined)}>
+										Item
+									</NavigationMenu.Item>
+								</NavigationMenu.Content>
+							</NavigationMenu.Portal>
+						</NavigationMenu.Menu>
+						<NavigationMenu.Viewport data-testid="viewport" />
+					</NavigationMenu.Root>
+				));
+				await userEvent.setup().click(getByText("Learn"));
+				await wait();
+
+				fireEvent(
+					getByText("Item"),
+					createPointerEvent("pointerup", {
+						pointerId: 1,
+						pointerType: "touch",
+						button: 0,
+					}),
+				);
+				await wait(50);
+				expect(getByText("Learn")).toHaveAttribute("aria-expanded", "false");
+
+				await userEvent.setup().click(getByText("Learn"));
+				await wait(550);
+				expect(getByText("Learn")).toHaveAttribute("aria-expanded", "true");
+				expect(getByTestId("viewport")).toHaveAttribute("data-expanded");
+			});
+
 			it("closes when no click follows the tap", async () => {
 				const result = renderMenu();
 				await tapWithoutClick(result);

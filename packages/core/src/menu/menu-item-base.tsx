@@ -165,6 +165,7 @@ export function MenuItemBase<T extends ValidComponent = "div">(
 
 	let closeTimeoutId: ReturnType<typeof setTimeout> | undefined;
 	let isClosePending = false;
+	let closingOpenCount = 0;
 
 	const scheduleClose = (delay: number) => {
 		isClosePending = true;
@@ -174,6 +175,8 @@ export function MenuItemBase<T extends ValidComponent = "div">(
 			// `onSelect` may have closed this menu already, and another one can be
 			// open by now. The viewport is shared, so leave it to that menu.
 			const isOpen = menuContext.isOpen();
+			// This menu was closed and opened again.
+			if (isOpen && menuContext.openCount() !== closingOpenCount) return;
 			menuContext.close(true);
 			// The viewport follows `autoFocusMenu`, not the open state of the menu.
 			if (isOpen) optionalNavigationMenuContext?.setAutoFocusMenu(false);
@@ -183,7 +186,10 @@ export function MenuItemBase<T extends ValidComponent = "div">(
 	const onSelect = (closeDelay = CLOSE_DELAY) => {
 		mergedProps.onSelect?.();
 
-		if (mergedProps.closeOnSelect) scheduleClose(closeDelay);
+		if (mergedProps.closeOnSelect) {
+			closingOpenCount = menuContext.openCount();
+			scheduleClose(closeDelay);
+		}
 	};
 
 	createDomCollectionItem<CollectionItemWithRef>({
