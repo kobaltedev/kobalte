@@ -1,5 +1,5 @@
 import { fireEvent, render } from "@solidjs/testing-library";
-import { flush } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { vi } from "vitest";
 
 import * as Pagination from ".";
@@ -224,6 +224,132 @@ describe("Pagination", () => {
 		expect(page3).toBeVisible();
 		expect(page4).toBeVisible();
 		expect(page10).toBeVisible();
+	});
+
+	it.each(["button", "div"] as const)(
+		"disables and re-enables controls rendered as %s",
+		(as) => {
+			const [disabled, setDisabled] = createSignal(true);
+			const onPageChange = vi.fn();
+
+			const { getByText } = render(() => (
+				<Pagination.Root
+					count={5}
+					defaultPage={2}
+					disabled={disabled()}
+					onPageChange={onPageChange}
+					itemComponent={(props) => (
+						<Pagination.Item as={as} page={props.page}>
+							Page {props.page}
+						</Pagination.Item>
+					)}
+					ellipsisComponent={() => <></>}
+				>
+					<Pagination.Previous as={as}>Previous</Pagination.Previous>
+					<Pagination.Items />
+					<Pagination.Next as={as}>Next</Pagination.Next>
+				</Pagination.Root>
+			));
+
+			const previous = getByText("Previous");
+			const next = getByText("Next");
+			const page4 = getByText("Page 4");
+
+			for (const control of [previous, next, page4]) {
+				if (as === "button") {
+					expect(control).toBeDisabled();
+				} else {
+					expect(control).toHaveAttribute("aria-disabled", "true");
+				}
+				fireEvent.click(control);
+			}
+			flush();
+
+			expect(onPageChange).not.toHaveBeenCalled();
+			expect(getByText("Page 2")).toHaveAttribute("aria-current", "page");
+
+			setDisabled(false);
+			flush();
+
+			for (const control of [next, previous, page4]) {
+				fireEvent.click(control);
+				flush();
+			}
+
+			expect(onPageChange.mock.calls).toEqual([[3], [2], [4]]);
+			expect(page4).toHaveAttribute("aria-current", "page");
+		},
+	);
+
+	it("keeps controls disabled when they set disabled to false", () => {
+		const { getByText } = render(() => (
+			<Pagination.Root
+				count={5}
+				defaultPage={2}
+				disabled
+				itemComponent={(props) => (
+					<Pagination.Item disabled={false} page={props.page}>
+						Page {props.page}
+					</Pagination.Item>
+				)}
+				ellipsisComponent={() => <></>}
+			>
+				<Pagination.Previous disabled={false}>Previous</Pagination.Previous>
+				<Pagination.Items />
+				<Pagination.Next disabled={false}>Next</Pagination.Next>
+			</Pagination.Root>
+		));
+
+		for (const text of ["Previous", "Page 4", "Next"]) {
+			expect(getByText(text)).toBeDisabled();
+		}
+	});
+
+	it("disables Previous and Next at the ends when they get disabled={undefined}", () => {
+		const { getByText } = render(() => (
+			<Pagination.Root
+				count={1}
+				itemComponent={(props) => (
+					<Pagination.Item page={props.page}>Page {props.page}</Pagination.Item>
+				)}
+				ellipsisComponent={() => <></>}
+			>
+				<Pagination.Previous disabled={undefined}>Previous</Pagination.Previous>
+				<Pagination.Next disabled={undefined}>Next</Pagination.Next>
+			</Pagination.Root>
+		));
+
+		expect(getByText("Previous")).toBeDisabled();
+		expect(getByText("Next")).toBeDisabled();
+	});
+
+	it("does not follow links while disabled", () => {
+		const { getByText } = render(() => (
+			<Pagination.Root
+				count={5}
+				defaultPage={2}
+				disabled
+				itemComponent={(props) => (
+					<Pagination.Item as="a" href={`#${props.page}`} page={props.page}>
+						Page {props.page}
+					</Pagination.Item>
+				)}
+				ellipsisComponent={() => <></>}
+			>
+				<Pagination.Previous as="a" href="#1">
+					Previous
+				</Pagination.Previous>
+				<Pagination.Items />
+				<Pagination.Next as="a" href="#3">
+					Next
+				</Pagination.Next>
+			</Pagination.Root>
+		));
+
+		// fireEvent returns false when the default action was prevented.
+		for (const text of ["Previous", "Page 4", "Next"]) {
+			expect(fireEvent.click(getByText(text))).toBe(false);
+		}
 	});
 
 	it("supports default page", () => {
