@@ -1,8 +1,17 @@
 import { createPointerEvent, installPointerEvent } from "@kobalte/tests";
-import { cleanup, fireEvent, render, within } from "@solidjs/testing-library";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	within,
+} from "@solidjs/testing-library";
+import type { ComponentProps } from "@solidjs/web";
 import userEvent from "@testing-library/user-event";
 import { flush } from "solid-js";
 import { vi } from "vitest";
+import * as Dialog from "../dialog/index.tsx";
+import * as Popover from "../popover/index.tsx";
 import * as ToggleGroup from ".";
 
 describe("ToggleGroup", () => {
@@ -479,5 +488,137 @@ describe("ToggleGroup function-spread props", () => {
 		} finally {
 			warn.mockRestore();
 		}
+	});
+});
+
+// Clearing fake timers with pending Dialog or Popover frames can stall
+// jsdom's requestAnimationFrame in later files with `isolate: false`.
+describe("ToggleGroup Escape key", () => {
+	let user: ReturnType<typeof userEvent.setup>;
+
+	beforeEach(() => {
+		user = userEvent.setup({ delay: null });
+	});
+
+	afterEach(() => {
+		cleanup();
+		vi.clearAllMocks();
+	});
+
+	installPointerEvent();
+
+	const modes = [
+		{ multiple: false, defaultValue: "dogs" },
+		{ multiple: true, defaultValue: ["dogs", "cats"] },
+	] satisfies ToggleGroup.ToggleGroupRootOptions[];
+
+	function TestGroup(props: ComponentProps<typeof ToggleGroup.Root<"div">>) {
+		return (
+			<ToggleGroup.Root {...props}>
+				<ToggleGroup.Item value="dogs">Dogs</ToggleGroup.Item>
+				<ToggleGroup.Item value="cats">Cats</ToggleGroup.Item>
+			</ToggleGroup.Root>
+		);
+	}
+
+	function focusDogs() {
+		const item = screen.getByRole("button", { name: "Dogs" });
+		item.focus();
+		expect(item).toHaveFocus();
+		return item;
+	}
+
+	function expectPressedItems(multiple: boolean) {
+		expect(screen.getByText("Dogs")).toHaveAttribute("aria-pressed", "true");
+		expect(screen.getByText("Cats")).toHaveAttribute(
+			"aria-pressed",
+			String(multiple),
+		);
+	}
+
+	it.each(modes)(
+		"keeps the items pressed and does not prevent the event (multiple: $multiple)",
+		(props) => {
+			const onChangeSpy = vi.fn();
+			const onKeyDownSpy = vi.fn();
+			render(() => (
+				<TestGroup {...props} onChange={onChangeSpy} onKeyDown={onKeyDownSpy} />
+			));
+
+			const item = focusDogs();
+			expect(fireEvent.keyDown(item, { key: "Escape" })).toBe(true);
+			flush();
+
+			expectPressedItems(props.multiple);
+			expect(onChangeSpy).not.toHaveBeenCalled();
+			expect(onKeyDownSpy).toHaveBeenCalledTimes(1);
+		},
+	);
+
+	it("does not prevent the event when no item is pressed", () => {
+		render(() => <TestGroup />);
+
+		const item = focusDogs();
+		expect(fireEvent.keyDown(item, { key: "Escape" })).toBe(true);
+	});
+
+	it.each(modes)(
+		"closes a parent dialog without changing the selection (multiple: $multiple)",
+		async (props) => {
+			const onOpenChangeSpy = vi.fn();
+			render(() => (
+				<Dialog.Root defaultOpen forceMount onOpenChange={onOpenChangeSpy}>
+					<Dialog.Portal>
+						<Dialog.Content>
+							<TestGroup {...props} />
+						</Dialog.Content>
+					</Dialog.Portal>
+				</Dialog.Root>
+			));
+
+			focusDogs();
+			await user.keyboard("{Escape}");
+			flush();
+
+			expect(onOpenChangeSpy).toHaveBeenCalledExactlyOnceWith(false);
+			expectPressedItems(props.multiple);
+		},
+	);
+
+	it("closes a parent popover", async () => {
+		const onOpenChangeSpy = vi.fn();
+		render(() => (
+			<Popover.Root defaultOpen onOpenChange={onOpenChangeSpy}>
+				<Popover.Trigger>Open</Popover.Trigger>
+				<Popover.Portal>
+					<Popover.Content>
+						<TestGroup defaultValue="dogs" />
+					</Popover.Content>
+				</Popover.Portal>
+			</Popover.Root>
+		));
+
+		focusDogs();
+		await user.keyboard("{Escape}");
+
+		expect(onOpenChangeSpy).toHaveBeenCalledExactlyOnceWith(false);
+	});
+
+	it("does not close a parent dialog when 'onKeyDown' prevents the event", async () => {
+		const onOpenChangeSpy = vi.fn();
+		render(() => (
+			<Dialog.Root defaultOpen onOpenChange={onOpenChangeSpy}>
+				<Dialog.Portal>
+					<Dialog.Content>
+						<TestGroup onKeyDown={(e) => e.preventDefault()} />
+					</Dialog.Content>
+				</Dialog.Portal>
+			</Dialog.Root>
+		));
+
+		focusDogs();
+		await user.keyboard("{Escape}");
+
+		expect(onOpenChangeSpy).not.toHaveBeenCalled();
 	});
 });
