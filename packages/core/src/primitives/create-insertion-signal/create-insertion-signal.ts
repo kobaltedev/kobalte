@@ -30,6 +30,7 @@ export function createInsertionSignal(): [
 		const stop = () => {
 			isDone = true;
 			observer.disconnect();
+			resizeObserver?.disconnect();
 		};
 
 		const check = () => {
@@ -41,7 +42,16 @@ export function createInsertionSignal(): [
 		const observer = new MutationObserver(check);
 		observer.observe(document, { childList: true, subtree: true });
 
-		// The observer doesn't see insertions inside a shadow root.
+		// The observer above doesn't see insertions inside a shadow root. This one
+		// reports the element once it has a size, wherever it was inserted.
+		// Waiting a frame keeps the resulting updates out of its notification loop.
+		const resizeObserver =
+			typeof ResizeObserver === "function"
+				? new ResizeObserver(() => requestAnimationFrame(check))
+				: undefined;
+		resizeObserver?.observe(element);
+
+		// Usually the element is inserted later in the current task.
 		queueMicrotask(check);
 
 		stopWaiting = stop;

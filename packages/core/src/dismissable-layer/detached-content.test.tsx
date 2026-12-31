@@ -1,5 +1,7 @@
-import { render, screen } from "@solidjs/testing-library";
+import { createPointerEvent } from "@kobalte/tests";
+import { fireEvent, render, screen } from "@solidjs/testing-library";
 import { createSignal, flush } from "solid-js";
+import { vi } from "vitest";
 import * as Combobox from "../combobox/index.tsx";
 import * as Dialog from "../dialog/index.tsx";
 import * as DropdownMenu from "../dropdown-menu/index.tsx";
@@ -119,6 +121,84 @@ describe("content inserted after its effects ran (#958)", () => {
 			expect(document.body.style.pointerEvents).toBe("");
 		},
 	);
+
+	const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+	const renderDialog = () => {
+		const onOpenChange = vi.fn();
+		render(() => (
+			<Dialog.Root open modal onOpenChange={onOpenChange}>
+				<Dialog.Portal mount={mount}>
+					<Dialog.Content>content</Dialog.Content>
+				</Dialog.Portal>
+			</Dialog.Root>
+		));
+		flush();
+		return onOpenChange;
+	};
+
+	const expectDismissable = (onOpenChange: ReturnType<typeof vi.fn>) => {
+		fireEvent(
+			document.body,
+			createPointerEvent("pointerdown", {
+				pointerId: 1,
+				pointerType: "mouse",
+				button: 0,
+			}),
+		);
+		expect(onOpenChange.mock.calls).toEqual([[false]]);
+
+		fireEvent.keyDown(document.body, { key: "Escape" });
+		expect(onOpenChange.mock.calls).toEqual([[false], [false]]);
+	};
+
+	it("can be dismissed when the content is inserted in a later task", async () => {
+		const onOpenChange = renderDialog();
+
+		await wait(20);
+		document.body.append(mount);
+		await wait(20);
+		flush();
+
+		expectDismissable(onOpenChange);
+	});
+
+	it("notices a later insertion inside a shadow root", async () => {
+		// jsdom has no ResizeObserver. A browser reports an element once it's
+		// laid out, also inside a shadow root.
+		const observed = new Map<Element, () => void>();
+		vi.stubGlobal(
+			"ResizeObserver",
+			class {
+				constructor(private callback: () => void) {}
+				observe(element: Element) {
+					observed.set(element, this.callback);
+				}
+				unobserve() {}
+				disconnect() {}
+			},
+		);
+		const host = document.createElement("div");
+		document.body.append(host);
+
+		try {
+			const onOpenChange = renderDialog();
+
+			await wait(20);
+			host.attachShadow({ mode: "open" }).append(mount);
+			for (const [element, callback] of observed) {
+				if (element.isConnected) callback();
+			}
+			await wait(50);
+			flush();
+
+			expect(document.body.style.pointerEvents).toBe("none");
+			expectDismissable(onOpenChange);
+		} finally {
+			host.remove();
+			vi.unstubAllGlobals();
+		}
+	});
 
 	it("does nothing when the content is removed before it is inserted", async () => {
 		const [open, setOpen] = createSignal(true);

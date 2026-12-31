@@ -15,7 +15,7 @@
 import {
 	type FocusOutsideEvent,
 	type InteractOutsideEvent,
-	interactOutside,
+	makeInteractOutside,
 	type PointerDownOutsideEvent,
 } from "@solid-primitives/interaction";
 import type { ValidComponent } from "@solidjs/web";
@@ -220,12 +220,6 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 		});
 	};
 
-	const interactOutsideRef = interactOutside({
-		shouldExcludeElement,
-		onPointerDownOutside,
-		onFocusOutside,
-	});
-
 	const [insertedElement, waitForInsertion] = createInsertionSignal();
 
 	// Register the layer whenever the element becomes available. This must react
@@ -274,6 +268,13 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 
 			doc.addEventListener("keydown", onKeyDown);
 
+			// Listens on the element's document, so it has to be inserted by now.
+			const stopInteractOutside = makeInteractOutside(element, {
+				shouldExcludeElement,
+				onPointerDownOutside,
+				onFocusOutside,
+			});
+
 			untrack(() => {
 				layerStack.addLayer({
 					node: element,
@@ -292,6 +293,7 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 
 			return () => {
 				doc.removeEventListener("keydown", onKeyDown);
+				stopInteractOutside();
 
 				layerStack.removeLayer(element);
 
@@ -358,14 +360,7 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 	// TODO: restore <Polymorphic> once @solidjs/web Dynamic/spread passes ref callbacks correctly
 	return (
 		<DismissableLayerContext value={context}>
-			<div
-				ref={[
-					setRef,
-					interactOutsideRef as (el: HTMLElement) => void,
-					untrack(() => props.ref),
-				]}
-				{...(others as any)}
-			>
+			<div ref={[setRef, untrack(() => props.ref)]} {...(others as any)}>
 				{(others as any).children}
 			</div>
 		</DismissableLayerContext>
