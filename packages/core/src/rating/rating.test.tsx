@@ -81,6 +81,36 @@ describe("Rating", () => {
 		},
 	);
 
+	it("keeps its form invalid while it is required and has no value", async () => {
+		const { container, getAllByRole, getByTestId } = render(() => (
+			<form>
+				<Stars name="stars" required />
+			</form>
+		));
+		const form = container.querySelector("form")!;
+		const items = getAllByRole("radio");
+		expect(form.checkValidity()).toBe(false);
+
+		items[2].click();
+		flush();
+		expect(getByTestId("input")).toHaveValue("3");
+		expect(form.checkValidity()).toBe(true);
+
+		form.reset();
+		await Promise.resolve();
+		flush();
+		expect(form.checkValidity()).toBe(false);
+
+		// Browsers focus the invalid input.
+		getByTestId("input").focus();
+		expect(items[0]).toHaveFocus();
+		await userEvent.keyboard("{ArrowRight}");
+		expect(form.checkValidity()).toBe(true);
+
+		await userEvent.keyboard("{ArrowLeft}");
+		expect(form.checkValidity()).toBe(false);
+	});
+
 	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		const extra = () => ({ "data-extra": "" });
