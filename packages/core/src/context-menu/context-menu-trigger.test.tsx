@@ -1,4 +1,4 @@
-import { fireEvent, render } from "@solidjs/testing-library";
+import { fireEvent, render, screen } from "@solidjs/testing-library";
 import { flush } from "solid-js";
 
 import * as ContextMenu from ".";
@@ -54,6 +54,38 @@ describe("ContextMenuTrigger onContextMenu", () => {
 		fireEvent.contextMenu(getByText("Target"));
 
 		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	it("still focuses the menu on contextmenu when already open and focus is outside", async () => {
+		const { getByText } = render(() => (
+			<>
+				<button type="button">Outside</button>
+				<ContextMenu.Root modal={false}>
+					<ContextMenu.Trigger>Target</ContextMenu.Trigger>
+					<ContextMenu.Portal>
+						<ContextMenu.Content onFocusOutside={(e) => e.preventDefault()}>
+							<ContextMenu.Item>Item</ContextMenu.Item>
+						</ContextMenu.Content>
+					</ContextMenu.Portal>
+				</ContextMenu.Root>
+			</>
+		));
+
+		const target = getByText("Target");
+		fireEvent.contextMenu(target);
+		flush();
+		await Promise.resolve();
+		flush();
+
+		const menu = screen.getByRole("menu");
+		const outside = getByText("Outside");
+		outside.focus();
+		expect(document.activeElement).toBe(outside);
+
+		fireEvent.contextMenu(target);
+		flush();
+
+		expect(menu.contains(document.activeElement)).toBe(true);
 	});
 
 	it("does not log STRICT_READ_UNTRACKED for function-spread props", async () => {

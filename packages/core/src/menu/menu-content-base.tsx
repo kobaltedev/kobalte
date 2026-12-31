@@ -47,6 +47,7 @@ import {
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
 import { Popper } from "../popper/index.tsx";
+import { setFocusReturnTarget } from "../primitives/focus-return-target/index.ts";
 import { type MenuDataSet, useMenuContext } from "./menu-context.tsx";
 import { useMenuRootContext } from "./menu-root-context.tsx";
 import { MENUBAR_KEYS } from "./menu-trigger.tsx";
@@ -268,6 +269,7 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 						// Stay open when there is no other menu, or focus would be lost.
 						if (!optionalMenubarContext.hasNextMenu()) break;
 						context.close(true);
+						optionalNavigationMenuContext?.setOpenedByHover(false);
 						optionalMenubarContext.setAutoFocusMenu(true);
 						optionalMenubarContext.nextMenu();
 
@@ -288,6 +290,7 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 						e.preventDefault();
 						if (!optionalMenubarContext.hasPreviousMenu()) break;
 						context.close(true);
+						optionalNavigationMenuContext?.setOpenedByHover(false);
 						optionalMenubarContext.setAutoFocusMenu(true);
 						optionalMenubarContext.previousMenu();
 						break;
@@ -363,6 +366,20 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 		(id) => context.registerContentId(id),
 	);
 
+	// The trigger of the outermost menu: sub triggers unmount with their menu.
+	const getRootTrigger = () =>
+		untrack(() => {
+			let menu = context;
+			for (
+				let parent = menu.parentMenuContext();
+				parent;
+				parent = menu.parentMenuContext()
+			) {
+				menu = parent;
+			}
+			return menu.triggerRef();
+		});
+
 	onSettled(() => () => context.setContentRef(undefined));
 
 	const commonAttributes: Omit<MenuContentBaseRenderProps, keyof MenuDataSet> =
@@ -371,6 +388,7 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 				(el) => {
 					context.setContentRef(el);
 					setRef(el);
+					setFocusReturnTarget(el, getRootTrigger);
 				},
 				untrack(() => mergedProps.ref),
 			],

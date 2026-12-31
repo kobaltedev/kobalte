@@ -166,17 +166,24 @@ describe("content inserted after its effects ran (#958)", () => {
 	it("notices a later insertion inside a shadow root", async () => {
 		// jsdom has no ResizeObserver. A browser reports an element once it's
 		// laid out, also inside a shadow root.
-		const observed = new Map<Element, () => void>();
+		// Several observers can watch the same element.
+		const observed: Array<[Element, () => void]> = [];
 		vi.stubGlobal(
 			"ResizeObserver",
 			class {
 				constructor(private callback: () => void) {}
 				observe(element: Element) {
-					observed.set(element, this.callback);
+					observed.push([element, this.callback]);
 				}
 				unobserve() {}
 				disconnect() {}
 			},
+		);
+		// jsdom's own frames can stall when many test files share a worker, so the
+		// test runs them itself.
+		const frames: Array<() => void> = [];
+		vi.stubGlobal("requestAnimationFrame", (callback: () => void) =>
+			frames.push(callback),
 		);
 		const host = document.createElement("div");
 		document.body.append(host);
@@ -189,10 +196,13 @@ describe("content inserted after its effects ran (#958)", () => {
 			for (const [element, callback] of observed) {
 				if (element.isConnected) callback();
 			}
-			await wait(50);
+			for (const frame of frames.splice(0)) frame();
 			flush();
 
 			expect(document.body.style.pointerEvents).toBe("none");
+
+			// The outside interaction listeners are attached on a timer.
+			await wait(20);
 			expectDismissable(onOpenChange);
 		} finally {
 			host.remove();
