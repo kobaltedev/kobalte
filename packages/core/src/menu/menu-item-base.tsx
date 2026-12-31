@@ -187,9 +187,7 @@ export function MenuItemBase<T extends ValidComponent = "div">(
 				// While `autoFocusMenu` is on, hovering another trigger opens its menu
 				// and a navigation menu keeps its viewport open. Turning it off also
 				// returns focus to the trigger.
-				(
-					optionalNavigationMenuContext ?? optionalMenubarContext
-				)?.setAutoFocusMenu(false);
+				optionalMenubarContext?.setAutoFocusMenu(false);
 			}
 		}, delay);
 	};
