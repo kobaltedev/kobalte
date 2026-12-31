@@ -24,7 +24,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
-import { createRegisterId } from "../primitives/index.ts";
+import { createRegisterId } from "../primitives/create-register-id/index.ts";
 import { useRadioGroupContext } from "./radio-group-context.tsx";
 import {
 	RadioGroupItemContext,

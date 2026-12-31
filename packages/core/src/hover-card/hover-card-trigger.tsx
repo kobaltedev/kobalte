@@ -10,7 +10,7 @@ import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, omit, onCleanup, type Ref, untrack } from "solid-js";
 
-import * as Link from "../link/index.tsx";
+import { LinkRoot, type LinkRootRenderProps } from "../link/link-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import {
 	type HoverCardDataSet,
@@ -32,7 +32,7 @@ export interface HoverCardTriggerCommonProps<
 
 export interface HoverCardTriggerRenderProps
 	extends HoverCardTriggerCommonProps,
-		Link.LinkRootRenderProps,
+		LinkRootRenderProps,
 		HoverCardDataSet {}
 
 export type HoverCardTriggerProps<
@@ -117,10 +117,8 @@ export function HoverCardTrigger<T extends ValidComponent = "a">(
 	onCleanup(context.cancelOpening);
 
 	return (
-		<Link.Root<
-			Component<
-				Omit<HoverCardTriggerRenderProps, keyof Link.LinkRootRenderProps>
-			>
+		<LinkRoot<
+			Component<Omit<HoverCardTriggerRenderProps, keyof LinkRootRenderProps>>
 		>
 			ref={[context.setTriggerRef, untrack(() => p.ref)]}
 			onPointerEnter={onPointerEnter}

@@ -11,7 +11,6 @@ import { fireEvent, render, within } from "@solidjs/testing-library";
 import { vi } from "vitest";
 
 import * as Search from ".";
-import { DebouncerTimeout } from "./utils.ts";
 
 interface DataSourceItem {
 	key: string;
@@ -45,27 +44,55 @@ describe("Search", () => {
 		vi.useRealTimers();
 	});
 
-	it("debounce", () => {
-		const callbackSpy = vi.fn();
-		const debouncer = DebouncerTimeout();
-		debouncer.setDebounceMillisecond(1000);
+	it("debounces onInputChange when debounceOptionsMillisecond is set", () => {
+		const onInputChange = vi.fn();
 
-		debouncer.debounce(callbackSpy);
-		expect(callbackSpy).not.toHaveBeenCalled();
+		const { getByRole } = render(() => (
+			<Search.Root
+				options={DATA_SOURCE}
+				optionValue="key"
+				optionTextValue="textValue"
+				optionLabel="label"
+				optionDisabled="disabled"
+				debounceOptionsMillisecond={1000}
+				onInputChange={onInputChange}
+				itemComponent={(props) => (
+					<Search.Item item={props.item}>
+						{props.item.rawValue.label}
+					</Search.Item>
+				)}
+			>
+				<Search.Control>
+					<Search.Input />
+				</Search.Control>
+				<Search.Portal>
+					<Search.Content>
+						<Search.Listbox />
+					</Search.Content>
+				</Search.Portal>
+			</Search.Root>
+		));
+
+		const input = getByRole("combobox");
+
+		fireEvent.input(input, { target: { value: "O" } });
+		expect(onInputChange).not.toHaveBeenCalled();
 
 		vi.advanceTimersByTime(500);
-		debouncer.debounce(callbackSpy);
-		expect(callbackSpy).not.toHaveBeenCalled();
+		fireEvent.input(input, { target: { value: "On" } });
+		expect(onInputChange).not.toHaveBeenCalled();
 
 		vi.advanceTimersByTime(1000);
-		debouncer.debounce(callbackSpy);
-		expect(callbackSpy).toHaveBeenCalledOnce();
+		expect(onInputChange).toHaveBeenCalledTimes(1);
+		expect(onInputChange).toHaveBeenLastCalledWith("On");
+
+		fireEvent.input(input, { target: { value: "One" } });
+		vi.advanceTimersByTime(500);
+		expect(onInputChange).toHaveBeenCalledTimes(1);
 
 		vi.advanceTimersByTime(500);
-		expect(callbackSpy).toHaveBeenCalledOnce();
-
-		vi.advanceTimersByTime(1000);
-		expect(callbackSpy).toHaveBeenCalledTimes(2);
+		expect(onInputChange).toHaveBeenCalledTimes(2);
+		expect(onInputChange).toHaveBeenLastCalledWith("One");
 	});
 
 	it("renders correctly", () => {

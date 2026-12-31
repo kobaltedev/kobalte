@@ -15,10 +15,9 @@
 import {
 	type FocusOutsideEvent,
 	type InteractOutsideEvent,
-	interactOutside,
+	makeInteractOutside,
 	type PointerDownOutsideEvent,
 } from "@solid-primitives/interaction";
-import { createShortcut } from "@solid-primitives/keyboard";
 import type { ValidComponent } from "@solidjs/web";
 import {
 	type Accessor,
@@ -31,6 +30,7 @@ import {
 	untrack,
 } from "solid-js";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
+import { createInsertionSignal } from "../primitives/create-insertion-signal/index.ts";
 import {
 	DismissableLayerContext,
 	type DismissableLayerContextValue,
@@ -220,29 +220,7 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 		});
 	};
 
-	const interactOutsideRef = interactOutside({
-		shouldExcludeElement,
-		onPointerDownOutside,
-		onFocusOutside,
-	});
-	createShortcut(
-		["Escape"],
-		(e) => {
-			untrack(() => {
-				if (!e || !ref() || !layerStack.isTopMostLayer(ref()!)) {
-					return;
-				}
-
-				props.onEscapeKeyDown?.(e);
-
-				if (!e.defaultPrevented && props.onDismiss) {
-					e.preventDefault();
-					props.onDismiss();
-				}
-			});
-		},
-		{ preventDefault: false },
-	);
+	const [insertedElement, waitForInsertion] = createInsertionSignal();
 
 	// Register the layer whenever the element becomes available. This must react
 	// to `ref()` instead of running once on settle: when the content mounts late
@@ -250,11 +228,52 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 	// yet at settle time, so a one-shot registration would be skipped for good and
 	// the layer would ignore Escape and outside interactions.
 	createEffect(
-		() => ref(),
-		(element) => {
+		() => [ref(), insertedElement()] as const,
+		([element]) => {
 			if (!element) {
 				return;
 			}
+
+			if (!element.isConnected) {
+				return waitForInsertion(element);
+			}
+
+			const doc = element.ownerDocument ?? document;
+
+			const onKeyDown = (e: KeyboardEvent) => {
+				if (
+					e.key !== "Escape" ||
+					e.repeat ||
+					e.shiftKey ||
+					e.ctrlKey ||
+					e.altKey ||
+					e.metaKey
+				) {
+					return;
+				}
+
+				untrack(() => {
+					if (!layerStack.isTopMostLayer(element)) {
+						return;
+					}
+
+					props.onEscapeKeyDown?.(e);
+
+					if (!e.defaultPrevented && props.onDismiss) {
+						e.preventDefault();
+						props.onDismiss();
+					}
+				});
+			};
+
+			doc.addEventListener("keydown", onKeyDown);
+
+			// Listens on the element's document, so it has to be inserted by now.
+			const stopInteractOutside = makeInteractOutside(element, {
+				shouldExcludeElement,
+				onPointerDownOutside,
+				onFocusOutside,
+			});
 
 			untrack(() => {
 				layerStack.addLayer({
@@ -273,6 +292,9 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 				parentContext?.registerNestedLayer(element);
 
 			return () => {
+				doc.removeEventListener("keydown", onKeyDown);
+				stopInteractOutside();
+
 				layerStack.removeLayer(element);
 
 				unregisterFromParentLayer?.();
@@ -301,7 +323,8 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 	createEffect(
 		() => ({ ref: ref(), disabled: isPointerBlocking() }),
 		({ ref, disabled: disableOutsidePointerEvents }) => {
-			if (!ref) return;
+			// A detached layer isn't registered yet, see above.
+			if (!ref?.isConnected) return;
 
 			const layer = layerStack.find(ref);
 
@@ -337,14 +360,7 @@ export function DismissableLayer<T extends ValidComponent = "div">(
 	// TODO: restore <Polymorphic> once @solidjs/web Dynamic/spread passes ref callbacks correctly
 	return (
 		<DismissableLayerContext value={context}>
-			<div
-				ref={[
-					setRef,
-					interactOutsideRef as (el: HTMLElement) => void,
-					untrack(() => props.ref),
-				]}
-				{...(others as any)}
-			>
+			<div ref={[setRef, untrack(() => props.ref)]} {...(others as any)}>
 				{(others as any).children}
 			</div>
 		</DismissableLayerContext>

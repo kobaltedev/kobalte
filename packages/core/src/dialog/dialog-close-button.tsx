@@ -2,22 +2,27 @@ import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, omit } from "solid-js";
 
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootCommonProps,
+	type ButtonRootOptions,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { useDialogContext } from "./dialog-context.tsx";
 
-export interface DialogCloseButtonOptions extends Button.ButtonRootOptions {}
+export interface DialogCloseButtonOptions extends ButtonRootOptions {}
 
 export interface DialogCloseButtonCommonProps<
 	T extends HTMLElement = HTMLElement,
-> extends Button.ButtonRootCommonProps<T> {
+> extends ButtonRootCommonProps<T> {
 	onClick: JSX.EventHandlerUnion<T, MouseEvent>;
 	"aria-label": string;
 }
 
 export interface DialogCloseButtonRenderProps
 	extends DialogCloseButtonCommonProps,
-		Button.ButtonRootRenderProps {}
+		ButtonRootRenderProps {}
 
 export type DialogCloseButtonProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
@@ -41,10 +46,8 @@ export function DialogCloseButton<T extends ValidComponent = "button">(
 	};
 
 	return (
-		<Button.Root<
-			Component<
-				Omit<DialogCloseButtonRenderProps, keyof Button.ButtonRootRenderProps>
-			>
+		<ButtonRoot<
+			Component<Omit<DialogCloseButtonRenderProps, keyof ButtonRootRenderProps>>
 		>
 			aria-label={p["aria-label"] || context.translations().dismiss}
 			onClick={onClick}

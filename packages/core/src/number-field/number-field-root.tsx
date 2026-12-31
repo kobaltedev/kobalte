@@ -4,6 +4,7 @@ import {
 	snapValueToStep,
 	type ValidationState,
 } from "@kobalte/utils";
+import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import { createFormResetListener } from "@solid-primitives/form";
 import { access } from "@solid-primitives/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
@@ -23,13 +24,12 @@ import {
 	FormControlContext,
 	type FormControlDataSet,
 } from "../form-control/index.ts";
-import { useLocale } from "../i18n/index.tsx";
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
-import { createControllableSignal } from "../primitives/index.ts";
 import type { SpinButtonRootOptions } from "../spin-button/index.tsx";
 import {
 	NumberFieldContext,

@@ -10,7 +10,7 @@ import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { createMemo, merge, omit } from "solid-js";
 
-import { createDateFormatter } from "../i18n/index.tsx";
+import { createDateFormatter } from "../i18n/create-date-formatter.ts";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -200,7 +200,9 @@ export function CalendarGrid<T extends ValidComponent = "table">(
 				rootContext.focusNextRow();
 				break;
 			case "Escape":
-				if (rootContext.selectionMode() === "range") {
+				// Without a range in progress there is nothing to cancel, so leave the key to
+				// a parent layer (e.g. the popover of a `DatePicker`).
+				if (rootContext.anchorDate()) {
 					e.preventDefault();
 					rootContext.setAnchorDate(undefined);
 				}

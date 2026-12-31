@@ -12,6 +12,7 @@
  */
 
 import type { RangeValue, ValidationState } from "@kobalte/utils";
+import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import {
 	type Accessor,
 	createEffect,
@@ -19,14 +20,9 @@ import {
 	createSignal,
 	untrack,
 } from "solid-js";
-
-import {
-	type Direction,
-	getReadingDirection,
-	useLocale,
-} from "../i18n/index.tsx";
+import { useLocale } from "../i18n/i18n-provider.tsx";
+import { type Direction, getReadingDirection } from "../i18n/utils.ts";
 import { announce } from "../live-announcer/index.ts";
-import { createControllableSignal } from "../primitives/index.ts";
 import {
 	CALENDAR_INTL_MESSAGES,
 	type CalendarIntlTranslations,
@@ -192,6 +188,8 @@ export interface CalendarState {
 	) => Array<DateValue | null>;
 }
 
+const DEFAULT_VISIBLE_DURATION: DateDuration = { months: 1 };
+
 /**
  * Provides state management for a `Calendar` component.
  * Handles focused-date tracking, visible-range pagination, and single/multiple/range selection,
@@ -214,7 +212,8 @@ export function createCalendarState(
 		return currentToday !== undefined && isSameDay(date, currentToday);
 	};
 
-	const visibleDuration = () => props.visibleDuration ?? { months: 1 };
+	const visibleDuration = () =>
+		props.visibleDuration ?? DEFAULT_VISIBLE_DURATION;
 	const selectionMode = () => props.selectionMode ?? "single";
 
 	const locale = createMemo(() => props.locale ?? localeContext.locale());
@@ -266,20 +265,16 @@ export function createCalendarState(
 	});
 
 	const min = createMemo((): DateValue | undefined => {
-		const startRange = availableRange()?.start;
-
-		if (selectionMode() === "range" && props.minValue && startRange) {
-			return maxDate(props.minValue, startRange) ?? undefined;
+		if (selectionMode() === "range") {
+			return maxDate(props.minValue, availableRange()?.start);
 		}
 
 		return props.minValue;
 	});
 
 	const max = createMemo((): DateValue | undefined => {
-		const endRange = availableRange()?.end;
-
-		if (selectionMode() === "range" && props.maxValue && endRange) {
-			return minDate(props.maxValue, endRange) ?? undefined;
+		if (selectionMode() === "range") {
+			return minDate(props.maxValue, availableRange()?.end);
 		}
 
 		return props.maxValue;

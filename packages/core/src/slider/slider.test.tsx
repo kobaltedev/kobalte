@@ -1,9 +1,9 @@
 import { captureReactivityDiagnostics } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
-import { createSignal, flush, Show } from "solid-js";
+import { createSignal, For, flush, Show } from "solid-js";
 import { vi } from "vitest";
 
-import { I18nProvider } from "../i18n/index.tsx";
+import { I18nProvider } from "../i18n/i18n-provider.tsx";
 import * as Slider from "./index.tsx";
 
 // jsdom does not implement pointer capture.
@@ -118,6 +118,96 @@ describe("Slider dragging", () => {
 
 		expect(onChangeEnd).toHaveBeenCalledTimes(1);
 		expect(onChangeEnd).toHaveBeenCalledWith([40]);
+	});
+
+	it.each(
+		[
+			{ initial: [80], min: 0, max: 60, expected: [60] },
+			{ initial: [20], min: 40, max: 100, expected: [40] },
+			{ initial: [20, 80], min: 30, max: 60, expected: [30, 60] },
+		].flatMap((bounds) =>
+			[false, true].map((controlled) => ({ ...bounds, controlled })),
+		),
+	)(
+		"clamps $initial when the bounds become $min to $max during a drag (controlled: $controlled)",
+		({ initial, min, max, expected, controlled }) => {
+			const [bounds, setBounds] = createSignal({ min: 0, max: 100 });
+			const onChange = vi.fn();
+			const onChangeEnd = vi.fn();
+			const { getAllByTestId } = render(() => (
+				<Slider.Root
+					value={controlled ? initial : undefined}
+					defaultValue={initial}
+					minValue={bounds().min}
+					maxValue={bounds().max}
+					onChange={onChange}
+					onChangeEnd={onChangeEnd}
+				>
+					<Slider.Track>
+						<For each={initial}>
+							{() => <Slider.Thumb data-testid="thumb" />}
+						</For>
+					</Slider.Track>
+				</Slider.Root>
+			));
+			flush();
+			const thumbs = getAllByTestId("thumb");
+
+			fireEvent.pointerDown(thumbs[0], { pointerId: 1, clientX: 0 });
+			flush();
+			setBounds({ min, max });
+			flush();
+
+			expect(
+				thumbs.map((thumb) => Number(thumb.getAttribute("aria-valuenow"))),
+			).toEqual(expected);
+
+			fireEvent.pointerUp(thumbs[0], { pointerId: 1, clientX: 0 });
+			flush();
+
+			expect(onChange).not.toHaveBeenCalled();
+			expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith(expected);
+		},
+	);
+
+	it.each([
+		{ value: -10, expected: "0" },
+		{ value: 120, expected: "100" },
+	])("shows an initial $value at the nearest bound", ({ value, expected }) => {
+		const { getByTestId } = render(() => <TestSlider defaultValue={[value]} />);
+		flush();
+
+		expect(getByTestId("thumb")).toHaveAttribute("aria-valuenow", expected);
+	});
+
+	it("reports every thumb inside the current bounds when a drag goes on after they changed", () => {
+		const [maxValue, setMaxValue] = createSignal(100);
+		const onChange = vi.fn();
+		const { getAllByTestId, getByTestId } = render(() => (
+			<Slider.Root
+				defaultValue={[20, 80]}
+				maxValue={maxValue()}
+				onChange={onChange}
+			>
+				<Slider.Track data-testid="track">
+					<Slider.Thumb data-testid="thumb" />
+					<Slider.Thumb data-testid="thumb" />
+				</Slider.Track>
+			</Slider.Root>
+		));
+		flush();
+		mockTrackSize(getByTestId("track"));
+		const [thumb] = getAllByTestId("thumb");
+
+		fireEvent.pointerDown(thumb, { pointerId: 1, clientX: 0 });
+		flush();
+		setMaxValue(50);
+		flush();
+		fireEvent.pointerMove(thumb, { pointerId: 1, clientX: 20 });
+		flush();
+
+		// 20 of 50 is 40% of the track, and the move adds 20%.
+		expect(onChange.mock.calls).toEqual([[[30, 50]]]);
 	});
 
 	it.each(["thumb", "track"])(

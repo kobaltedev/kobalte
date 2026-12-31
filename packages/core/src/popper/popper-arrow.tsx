@@ -22,6 +22,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { createInsertionSignal } from "../primitives/create-insertion-signal/index.ts";
 import { usePopperContext } from "./popper-context.tsx";
 import type { BasePlacement } from "./utils.ts";
 
@@ -85,10 +86,14 @@ export function PopperArrow<T extends ValidComponent = "div">(
 		{ ownedWrite: true },
 	);
 
+	const [insertedContent, waitForInsertion] = createInsertionSignal();
+
 	createEffect(
-		() => [context.contentRef(), dir()] as const,
+		() => [context.contentRef(), dir(), insertedContent()] as const,
 		([el, currentDir]) => {
 			if (!el) return;
+			// A detached element has no computed styles.
+			if (!el.isConnected) return waitForInsertion(el);
 			const computed = (
 				el.ownerDocument.defaultView ?? window
 			).getComputedStyle(el);

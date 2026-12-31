@@ -2,7 +2,11 @@ import { composeEventHandlers } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, omit } from "solid-js";
 
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootProps,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { usePaginationContext } from "./pagination-context.tsx";
 
@@ -19,7 +23,7 @@ export interface PaginationItemCommonProps<
 
 export interface PaginationItemRenderProps
 	extends PaginationItemCommonProps,
-		Button.ButtonRootRenderProps {
+		ButtonRootRenderProps {
 	"aria-current": "page" | undefined;
 	"data-current": "" | undefined;
 }
@@ -33,25 +37,37 @@ export function PaginationItem<T extends ValidComponent = "button">(
 ) {
 	const context = usePaginationContext();
 
-	const others = omit(props as PaginationItemProps, "page", "onClick");
+	const others = omit(
+		props as PaginationItemProps & ButtonRootProps,
+		"page",
+		"onClick",
+		"disabled",
+	);
 
 	const isCurrent = () => {
 		return context.page() === props.page;
 	};
 
-	const onClick: JSX.EventHandlerUnion<HTMLButtonElement, MouseEvent> = () => {
+	const onClick: JSX.EventHandlerUnion<HTMLButtonElement, MouseEvent> = (
+		event,
+	) => {
+		if (context.isDisabled()) {
+			// A link would still navigate.
+			event.preventDefault();
+			return;
+		}
+
 		context.setPage(props.page);
 	};
 
 	return (
 		<li>
-			<Button.Root<
-				Component<
-					Omit<PaginationItemRenderProps, keyof Button.ButtonRootRenderProps>
-				>
+			<ButtonRoot<
+				Component<Omit<PaginationItemRenderProps, keyof ButtonRootRenderProps>>
 			>
 				aria-current={isCurrent() ? "page" : undefined}
 				data-current={isCurrent() ? "" : undefined}
+				disabled={context.isDisabled() || props.disabled}
 				onClick={composeEventHandlers([props.onClick, onClick])}
 				{...others}
 			/>

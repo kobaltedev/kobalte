@@ -7,6 +7,7 @@
  */
 
 import { clamp, snapValueToStep } from "@kobalte/utils";
+import { createControllableArraySignal } from "@solid-primitives/controlled-signal";
 import {
 	type Accessor,
 	createEffect,
@@ -16,8 +17,6 @@ import {
 	onCleanup,
 	untrack,
 } from "solid-js";
-
-import { createControllableArraySignal } from "../primitives/index.ts";
 import { getNextSortedValues, hasMinStepsBetweenValues } from "./utils.ts";
 
 export interface SliderState {
@@ -125,11 +124,21 @@ export function createSliderState(props: StateOpts): SliderState {
 		return mergedProps.defaultValue() ?? [mergedProps.minValue!()];
 	});
 
-	const [values, setValues] = createControllableArraySignal<number>({
+	const [unclampedValues, setValues] = createControllableArraySignal<number>({
 		value: () => mergedProps.value(),
 		defaultValue,
 		onChange: (values) => mergedProps.onChange?.(values),
 	});
+
+	const clampToBounds = (values: number[]) => {
+		return values.map((value) =>
+			clamp(value, mergedProps.minValue!(), mergedProps.maxValue!()),
+		);
+	};
+
+	// The bounds can change while a thumb is dragged, which leaves the stored
+	// values outside of them until the next update.
+	const values = () => clampToBounds(unclampedValues());
 
 	// Per-thumb flags, written by index. A missing entry reads as `false`, so
 	// the arrays start empty instead of being sized from `values()`.
@@ -226,7 +235,9 @@ export function createSliderState(props: StateOpts): SliderState {
 			setKeyboardTick((n) => n + 1);
 		}
 
-		setValues((prev) => [...replaceIndex(prev, index, snappedValue)]);
+		setValues((prev) => [
+			...replaceIndex(clampToBounds(prev), index, snappedValue),
+		]);
 	};
 
 	const updateDragging = (index: number, dragging: boolean) => {

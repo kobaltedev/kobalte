@@ -27,8 +27,8 @@ import {
 import {
 	createDateFormatter,
 	getCachedDateTimeFormat,
-	useLocale,
-} from "../i18n/index.tsx";
+} from "../i18n/create-date-formatter.ts";
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import type { DateFieldIntlTranslations } from "./date-field.intl.ts";
 import type { DateFieldContextValue } from "./date-field-context.tsx";
 import type {

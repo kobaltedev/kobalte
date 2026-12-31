@@ -4,7 +4,7 @@ import { fireEvent, render } from "@solidjs/testing-library";
 import { createRoot, createSignal, flush } from "solid-js";
 import { vi } from "vitest";
 
-import { I18nProvider } from "../i18n/index.tsx";
+import { I18nProvider } from "../i18n/i18n-provider.tsx";
 import { createColorAreaState } from "./create-color-area-state.ts";
 import * as ColorArea from "./index.tsx";
 

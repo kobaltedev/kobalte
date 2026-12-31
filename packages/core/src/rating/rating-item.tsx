@@ -12,17 +12,16 @@ import {
 } from "solid-js";
 
 import { useFormControlContext } from "../form-control/index.ts";
-import { useLocale } from "../i18n/index.tsx";
+import { getElementDirection } from "../i18n/get-element-direction.ts";
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import type { CollectionItemWithRef } from "../primitives/create-collection/index.ts";
 import { createDomCollectionItem } from "../primitives/create-dom-collection/index.ts";
-import {
-	type CollectionItemWithRef,
-	createRegisterId,
-} from "../primitives/index.ts";
+import { createRegisterId } from "../primitives/create-register-id/index.ts";
 import { useRatingContext } from "./rating-context.tsx";
 import {
 	RatingItemContext,
@@ -124,7 +123,10 @@ export function RatingItem<T extends ValidComponent = "div">(
 		);
 	};
 
-	const { direction } = useLocale();
+	const { direction: localeDirection } = useLocale();
+	// Half values and arrow keys follow the visual layout, so a `dir` attribute
+	// on the item or an ancestor wins over the locale's direction.
+	const direction = () => getElementDirection(ref(), localeDirection());
 	const isLTR = () => direction() === "ltr";
 
 	const [labelId, setLabelId] = createSignal<string | undefined>(undefined, {
@@ -146,7 +148,7 @@ export function RatingItem<T extends ValidComponent = "div">(
 		if (!ref()) return undefined;
 		const i = items.findIndex((v) => v.ref() === ref());
 		if (i === -1) return undefined;
-		return direction() === "ltr" ? i + 1 : items.length - i;
+		return i + 1;
 	});
 	const newValue = () =>
 		RatingContext.isHovering()
@@ -223,8 +225,15 @@ export function RatingItem<T extends ValidComponent = "div">(
 		callHandler(e, mergedProps.onKeyDown);
 
 		switch (e.key) {
-			case "ArrowLeft":
 			case "ArrowUp":
+				e.preventDefault();
+				setPrevValue();
+				break;
+			case "ArrowDown":
+				e.preventDefault();
+				setNextValue();
+				break;
+			case "ArrowLeft":
 				e.preventDefault();
 				if (isLTR()) {
 					setPrevValue();
@@ -233,7 +242,6 @@ export function RatingItem<T extends ValidComponent = "div">(
 				}
 				break;
 			case "ArrowRight":
-			case "ArrowDown":
 				e.preventDefault();
 				if (isLTR()) {
 					setNextValue();

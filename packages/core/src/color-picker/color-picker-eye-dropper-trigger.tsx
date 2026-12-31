@@ -2,7 +2,10 @@ import { composeEventHandlers } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, omit, Show } from "solid-js";
 
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { useColorPickerContext } from "./color-picker-context.tsx";
 
@@ -23,7 +26,7 @@ export interface ColorPickerEyeDropperTriggerCommonProps<
 
 export interface ColorPickerEyeDropperTriggerRenderProps
 	extends ColorPickerEyeDropperTriggerCommonProps,
-		Button.ButtonRootRenderProps {
+		ButtonRootRenderProps {
 	disabled: boolean | undefined;
 	"data-unsupported": string | undefined;
 }
@@ -52,11 +55,11 @@ export function ColorPickerEyeDropperTrigger<
 
 	return (
 		<Show when={context.isEyeDropperSupported() || props.forceMount}>
-			<Button.Root<
+			<ButtonRoot<
 				Component<
 					Omit<
 						ColorPickerEyeDropperTriggerRenderProps,
-						keyof Button.ButtonRootRenderProps
+						keyof ButtonRootRenderProps
 					>
 				>
 			>

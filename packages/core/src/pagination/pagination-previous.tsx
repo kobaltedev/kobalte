@@ -1,7 +1,11 @@
 import { composeEventHandlers } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, omit } from "solid-js";
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootProps,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { usePaginationContext } from "./pagination-context.tsx";
@@ -16,7 +20,7 @@ export interface PaginationPreviousCommonProps<
 
 export interface PaginationPreviousRenderProps
 	extends PaginationPreviousCommonProps,
-		Button.ButtonRootRenderProps {}
+		ButtonRootRenderProps {}
 
 export type PaginationPreviousProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
@@ -28,26 +32,33 @@ export function PaginationPrevious<T extends ValidComponent = "button">(
 ) {
 	const context = usePaginationContext();
 
-	const others = omit(props as PaginationPreviousProps, "onClick");
+	const others = omit(
+		props as PaginationPreviousProps & ButtonRootProps,
+		"onClick",
+		"disabled",
+	);
 
-	const onClick: JSX.EventHandlerUnion<HTMLElement, MouseEvent> = () => {
+	const onClick: JSX.EventHandlerUnion<HTMLElement, MouseEvent> = (event) => {
+		if (context.isDisabled()) {
+			// A link would still navigate.
+			event.preventDefault();
+			return;
+		}
+
 		context.setPage(context.page() - 1);
 	};
 
-	const isDisabled = () => context.page() === 1;
+	const isDisabled = () => context.isDisabled() || context.page() === 1;
 
 	return (
 		<li>
-			<Button.Root<
+			<ButtonRoot<
 				Component<
-					Omit<
-						PaginationPreviousRenderProps,
-						keyof Button.ButtonRootRenderProps
-					>
+					Omit<PaginationPreviousRenderProps, keyof ButtonRootRenderProps>
 				>
 			>
-				tabindex={isDisabled() || context.page() === 1 ? -1 : undefined}
-				disabled={isDisabled()}
+				tabindex={isDisabled() ? -1 : undefined}
+				disabled={context.isDisabled() || (props.disabled ?? isDisabled())}
 				aria-disabled={isDisabled() ? "true" : undefined}
 				data-disabled={isDisabled() ? "" : undefined}
 				onClick={composeEventHandlers([props.onClick, onClick])}
