@@ -19,6 +19,7 @@ import {
 	untrack,
 } from "solid-js";
 
+import { useOptionalMenubarContext } from "../menubar/menubar-context.tsx";
 import { useOptionalNavigationMenuContext } from "../navigation-menu/navigation-menu-context.tsx";
 import {
 	type ElementOf,
@@ -113,6 +114,7 @@ export function MenuItemBase<T extends ValidComponent = "div">(
 
 	const rootContext = useMenuRootContext();
 	const menuContext = useMenuContext();
+	const optionalMenubarContext = useOptionalMenubarContext();
 	const optionalNavigationMenuContext = useOptionalNavigationMenuContext();
 
 	const mergedProps = merge(
@@ -178,12 +180,16 @@ export function MenuItemBase<T extends ValidComponent = "div">(
 			// This menu was closed and opened again.
 			if (isOpen && menuContext.openCount() !== closingOpenCount) return;
 			menuContext.close(true);
-			// The viewport follows `autoFocusMenu`, not the open state of the menu.
 			if (isOpen) {
 				// Selecting an item moved focus into the menu, so return it to the
 				// trigger even if the menu was opened by hover.
 				optionalNavigationMenuContext?.setOpenedByHover(false);
-				optionalNavigationMenuContext?.setAutoFocusMenu(false);
+				// While `autoFocusMenu` is on, hovering another trigger opens its menu
+				// and a navigation menu keeps its viewport open. Turning it off also
+				// returns focus to the trigger.
+				(
+					optionalNavigationMenuContext ?? optionalMenubarContext
+				)?.setAutoFocusMenu(false);
 			}
 		}, delay);
 	};
