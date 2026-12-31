@@ -281,6 +281,77 @@ describe("Pagination", () => {
 		},
 	);
 
+	it.each(["button", "div"] as const)(
+		"reacts to disabled on Previous and Next rendered as %s",
+		(as) => {
+			const [disabled, setDisabled] = createSignal(true);
+			const onPageChange = vi.fn();
+
+			const { getByText } = render(() => (
+				<Pagination.Root
+					count={3}
+					defaultPage={2}
+					onPageChange={onPageChange}
+					itemComponent={() => <></>}
+					ellipsisComponent={() => <></>}
+				>
+					<Pagination.Previous as={as} disabled={disabled()}>
+						Previous
+					</Pagination.Previous>
+					<Pagination.Next as={as} disabled={disabled()}>
+						Next
+					</Pagination.Next>
+				</Pagination.Root>
+			));
+
+			const controls = [getByText("Previous"), getByText("Next")];
+			for (const control of controls) {
+				expect(control).toHaveAttribute("aria-disabled", "true");
+				expect(control).toHaveAttribute("data-disabled", "");
+				expect(control).toHaveAttribute("tabindex", "-1");
+				if (as === "button") expect(control).toBeDisabled();
+				fireEvent.click(control);
+			}
+			flush();
+
+			expect(onPageChange).not.toHaveBeenCalled();
+
+			setDisabled(false);
+			flush();
+
+			for (const control of controls) {
+				expect(control).not.toHaveAttribute("aria-disabled");
+				expect(control).not.toHaveAttribute("data-disabled");
+				if (as === "div") {
+					expect(control).toHaveAttribute("tabindex", "0");
+				} else {
+					expect(control).toBeEnabled();
+				}
+			}
+		},
+	);
+
+	it("honors disabled={false} on Previous and Next at the ends", () => {
+		const { getByText } = render(() => (
+			<Pagination.Root
+				count={1}
+				itemComponent={() => <></>}
+				ellipsisComponent={() => <></>}
+			>
+				<Pagination.Previous disabled={false}>Previous</Pagination.Previous>
+				<Pagination.Next disabled={false}>Next</Pagination.Next>
+			</Pagination.Root>
+		));
+
+		for (const text of ["Previous", "Next"]) {
+			const control = getByText(text);
+			expect(control).toBeEnabled();
+			expect(control).not.toHaveAttribute("aria-disabled");
+			expect(control).not.toHaveAttribute("data-disabled");
+			expect(control).not.toHaveAttribute("tabindex");
+		}
+	});
+
 	it("keeps controls disabled when they set disabled to false", () => {
 		const { getByText } = render(() => (
 			<Pagination.Root
@@ -305,23 +376,40 @@ describe("Pagination", () => {
 		}
 	});
 
-	it("disables Previous and Next at the ends when they get disabled={undefined}", () => {
-		const { getByText } = render(() => (
-			<Pagination.Root
-				count={1}
-				itemComponent={(props) => (
-					<Pagination.Item page={props.page}>Page {props.page}</Pagination.Item>
-				)}
-				ellipsisComponent={() => <></>}
-			>
-				<Pagination.Previous disabled={undefined}>Previous</Pagination.Previous>
-				<Pagination.Next disabled={undefined}>Next</Pagination.Next>
-			</Pagination.Root>
-		));
+	it.each(["button", "div"] as const)(
+		"disables Previous and Next rendered as %s at the ends when they get disabled={undefined}",
+		(as) => {
+			const onPageChange = vi.fn();
 
-		expect(getByText("Previous")).toBeDisabled();
-		expect(getByText("Next")).toBeDisabled();
-	});
+			const { getByText } = render(() => (
+				<Pagination.Root
+					count={1}
+					onPageChange={onPageChange}
+					itemComponent={() => <></>}
+					ellipsisComponent={() => <></>}
+				>
+					<Pagination.Previous as={as} disabled={undefined}>
+						Previous
+					</Pagination.Previous>
+					<Pagination.Next as={as} disabled={undefined}>
+						Next
+					</Pagination.Next>
+				</Pagination.Root>
+			));
+
+			for (const text of ["Previous", "Next"]) {
+				const control = getByText(text);
+				if (as === "button") expect(control).toBeDisabled();
+				expect(control).toHaveAttribute("aria-disabled", "true");
+				expect(control).toHaveAttribute("data-disabled", "");
+				expect(control).toHaveAttribute("tabindex", "-1");
+				fireEvent.click(control);
+			}
+			flush();
+
+			expect(onPageChange).not.toHaveBeenCalled();
+		},
+	);
 
 	it("does not follow links while disabled", () => {
 		const { getByText } = render(() => (
