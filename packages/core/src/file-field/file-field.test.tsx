@@ -251,6 +251,58 @@ describe("FileField", () => {
 		}
 	});
 
+	it("clears the list when the form is reset", () => {
+		const createObjectURL = URL.createObjectURL;
+		const revokeObjectURL = URL.revokeObjectURL;
+		URL.createObjectURL = () => "blob:file";
+		const onRevoke = vi.fn();
+		URL.revokeObjectURL = onRevoke;
+
+		try {
+			const onFileChange = vi.fn();
+			const { container } = render(() => (
+				<form>
+					<FileField.Root onFileChange={onFileChange}>
+						<FileField.HiddenInput />
+						<FileField.ItemList>
+							{() => (
+								<FileField.Item>
+									<FileField.ItemName />
+								</FileField.Item>
+							)}
+						</FileField.ItemList>
+					</FileField.Root>
+				</form>
+			));
+			const form = container.querySelector("form") as HTMLFormElement;
+			const input = container.querySelector("input") as HTMLInputElement;
+
+			form.reset();
+			flush();
+			expect(onFileChange).not.toHaveBeenCalled();
+
+			Object.defineProperty(input, "files", {
+				value: [new File(["a"], "a.txt", { type: "text/plain" })],
+				configurable: true,
+			});
+			fireEvent.change(input);
+			flush();
+			expect(container.querySelectorAll("li").length).toBe(1);
+
+			form.reset();
+			flush();
+			expect(container.querySelectorAll("li").length).toBe(0);
+			expect(onRevoke).toHaveBeenCalledWith("blob:file");
+			expect(onFileChange).toHaveBeenLastCalledWith({
+				acceptedFiles: [],
+				rejectedFiles: [],
+			});
+		} finally {
+			URL.createObjectURL = createObjectURL;
+			URL.revokeObjectURL = revokeObjectURL;
+		}
+	});
+
 	it("counts files already in the field toward maxFiles", () => {
 		const createObjectURL = URL.createObjectURL;
 		const revokeObjectURL = URL.revokeObjectURL;
