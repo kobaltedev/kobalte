@@ -135,6 +135,28 @@ describe("Escape key in a selectable collection", () => {
 			expect(onDialogOpenChange).not.toHaveBeenCalled();
 		});
 
+		it("does not prevent Escape when a forceMounted DropdownMenu is closed", () => {
+			let wasDefaultPrevented: boolean | undefined;
+			const { container } = render(() => (
+				<DropdownMenu.Root forceMount onOpenChange={onOpenChange}>
+					<DropdownMenu.Trigger>Menu</DropdownMenu.Trigger>
+					<DropdownMenu.Content>
+						<DropdownMenu.Item>Item</DropdownMenu.Item>
+					</DropdownMenu.Content>
+				</DropdownMenu.Root>
+			));
+			container.addEventListener("keydown", (e) => {
+				wasDefaultPrevented = e.defaultPrevented;
+			});
+
+			const item = screen.getByRole("menuitem");
+			item.focus();
+			fireEvent.keyDown(item, { key: "Escape" });
+
+			expect(wasDefaultPrevented).toBe(false);
+			expect(onOpenChange).not.toHaveBeenCalled();
+		});
+
 		it("Combobox", async () => {
 			renderInDialog(() => (
 				<Combobox.Root

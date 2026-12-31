@@ -260,7 +260,7 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 		}
 
 		// `onEscapeKeyDown` closes the menu, so nothing else should handle the key.
-		if (e.key === "Escape") {
+		if (e.key === "Escape" && context.isOpen()) {
 			e.preventDefault();
 		}
 
