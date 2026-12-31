@@ -1,8 +1,10 @@
 import {
 	captureReactivityDiagnostics,
+	createPointerEvent,
 	installAnimationsMock,
 } from "@kobalte/tests";
-import { render } from "@solidjs/testing-library";
+import { fireEvent, render } from "@solidjs/testing-library";
+import userEvent from "@testing-library/user-event";
 import { createSignal } from "solid-js";
 import { vi } from "vitest";
 
@@ -104,6 +106,190 @@ describe("NavigationMenu", () => {
 		} finally {
 			warn.mockRestore();
 		}
+	});
+
+	describe("closeOnSelect", () => {
+		const renderMenu = (closeOnSelect?: boolean) =>
+			render(() => (
+				<NavigationMenu.Root>
+					<NavigationMenu.Menu value="learn">
+						<NavigationMenu.Trigger>Learn</NavigationMenu.Trigger>
+						<NavigationMenu.Portal>
+							<NavigationMenu.Content>
+								<NavigationMenu.Item closeOnSelect={closeOnSelect ?? true}>
+									Item
+								</NavigationMenu.Item>
+							</NavigationMenu.Content>
+						</NavigationMenu.Portal>
+					</NavigationMenu.Menu>
+					<NavigationMenu.Viewport data-testid="viewport" />
+				</NavigationMenu.Root>
+			));
+
+		it("closes when an item is clicked, with the pointer still over it", async () => {
+			const user = userEvent.setup();
+			const { getByText, getByTestId, queryByTestId } = renderMenu();
+
+			await user.click(getByText("Learn"));
+			await wait();
+			expect(getByTestId("viewport")).toBeInTheDocument();
+
+			await user.click(getByText("Item"));
+			await wait();
+			expect(queryByTestId("viewport")).not.toBeInTheDocument();
+		});
+
+		it("closes when an item is selected with the keyboard", async () => {
+			const user = userEvent.setup();
+			const { getByTestId, queryByTestId } = renderMenu();
+
+			await user.tab();
+			await user.keyboard("{Enter}");
+			await wait();
+			expect(getByTestId("viewport")).toBeInTheDocument();
+
+			await user.keyboard("{Enter}");
+			await wait();
+			expect(queryByTestId("viewport")).not.toBeInTheDocument();
+		});
+
+		it("returns focus to the trigger without scrolling back to it", async () => {
+			const user = userEvent.setup();
+			const { getByText } = renderMenu();
+
+			await user.click(getByText("Learn"));
+			await wait();
+			const focus = vi.spyOn(getByText("Learn"), "focus");
+
+			await user.click(getByText("Item"));
+			await wait();
+			expect(getByText("Learn")).toHaveFocus();
+			expect(focus).toHaveBeenCalled();
+			for (const [options] of focus.mock.calls) {
+				expect(options).toEqual({ preventScroll: true });
+			}
+		});
+
+		describe("with touch", () => {
+			const tapWithoutClick = async (result: ReturnType<typeof renderMenu>) => {
+				await userEvent.setup().click(result.getByText("Learn"));
+				await wait();
+
+				const item = result.getByText("Item");
+				for (const type of ["pointerdown", "pointerup"] as const) {
+					fireEvent(
+						item,
+						createPointerEvent(type, {
+							pointerId: 1,
+							pointerType: "touch",
+							button: 0,
+						}),
+					);
+				}
+				await wait(50);
+				return item;
+			};
+
+			it("stays open until the tap's click arrives", async () => {
+				const result = renderMenu();
+				const item = await tapWithoutClick(result);
+				expect(result.getByTestId("viewport")).toBeInTheDocument();
+
+				fireEvent.click(item, { detail: 1 });
+				await wait();
+				expect(result.queryByTestId("viewport")).not.toBeInTheDocument();
+			});
+
+			it("stays open when it was closed and reopened after the tap", async () => {
+				const [value, setValue] = createSignal<string | null | undefined>();
+				const { getByText, getByTestId } = render(() => (
+					<NavigationMenu.Root value={value()} onValueChange={setValue}>
+						<NavigationMenu.Menu value="learn">
+							<NavigationMenu.Trigger>Learn</NavigationMenu.Trigger>
+							<NavigationMenu.Portal>
+								<NavigationMenu.Content>
+									<NavigationMenu.Item onSelect={() => setValue(undefined)}>
+										Item
+									</NavigationMenu.Item>
+								</NavigationMenu.Content>
+							</NavigationMenu.Portal>
+						</NavigationMenu.Menu>
+						<NavigationMenu.Viewport data-testid="viewport" />
+					</NavigationMenu.Root>
+				));
+				await userEvent.setup().click(getByText("Learn"));
+				await wait();
+
+				fireEvent(
+					getByText("Item"),
+					createPointerEvent("pointerup", {
+						pointerId: 1,
+						pointerType: "touch",
+						button: 0,
+					}),
+				);
+				await wait(50);
+				expect(getByText("Learn")).toHaveAttribute("aria-expanded", "false");
+
+				await userEvent.setup().click(getByText("Learn"));
+				await wait(550);
+				expect(getByText("Learn")).toHaveAttribute("aria-expanded", "true");
+				expect(getByTestId("viewport")).toHaveAttribute("data-expanded");
+			});
+
+			it("closes when no click follows the tap", async () => {
+				const result = renderMenu();
+				await tapWithoutClick(result);
+				await wait(500);
+				expect(result.queryByTestId("viewport")).not.toBeInTheDocument();
+			});
+		});
+
+		it("keeps another menu open when onSelect switches to it", async () => {
+			const user = userEvent.setup();
+			const [value, setValue] = createSignal<string | null | undefined>();
+			const { getByText, getByTestId } = render(() => (
+				<NavigationMenu.Root value={value()} onValueChange={setValue}>
+					<NavigationMenu.Menu value="learn">
+						<NavigationMenu.Trigger>Learn</NavigationMenu.Trigger>
+						<NavigationMenu.Portal>
+							<NavigationMenu.Content>
+								<NavigationMenu.Item onSelect={() => setValue("more")}>
+									Go to More
+								</NavigationMenu.Item>
+							</NavigationMenu.Content>
+						</NavigationMenu.Portal>
+					</NavigationMenu.Menu>
+					<NavigationMenu.Menu value="more">
+						<NavigationMenu.Trigger>More</NavigationMenu.Trigger>
+						<NavigationMenu.Portal>
+							<NavigationMenu.Content>
+								<NavigationMenu.Item>More item</NavigationMenu.Item>
+							</NavigationMenu.Content>
+						</NavigationMenu.Portal>
+					</NavigationMenu.Menu>
+					<NavigationMenu.Viewport data-testid="viewport" />
+				</NavigationMenu.Root>
+			));
+			await user.click(getByText("Learn"));
+			await wait();
+			await user.click(getByText("Go to More"));
+			await wait(50);
+
+			expect(getByText("More item")).toBeInTheDocument();
+			expect(getByTestId("viewport")).toHaveAttribute("data-expanded");
+		});
+
+		it("stays open when closeOnSelect is false", async () => {
+			const user = userEvent.setup();
+			const { getByText, getByTestId } = renderMenu(false);
+
+			await user.click(getByText("Learn"));
+			await wait();
+			await user.click(getByText("Item"));
+			await wait();
+			expect(getByTestId("viewport")).toBeInTheDocument();
+		});
 	});
 
 	describe("reactivity", () => {
