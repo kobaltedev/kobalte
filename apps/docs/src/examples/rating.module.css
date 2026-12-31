@@ -49,6 +49,10 @@
 	fill: hsl(240 6% 90%);
 }
 
+[dir="rtl"] .half-star-icon {
+	transform: scaleX(-1);
+}
+
 [data-theme*="dark"] .half-star-icon > path + path {
 	fill: hsl(240 5% 26%);
 }
