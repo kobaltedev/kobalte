@@ -32,6 +32,7 @@ import {
 } from "../primitives/create-dom-collection/index.ts";
 import { createInertOutside } from "../primitives/create-inert-outside/index.ts";
 import { createRegisterId } from "../primitives/create-register-id/index.ts";
+import { hasFocusMovedOutside } from "../primitives/has-focus-moved-outside/index.ts";
 import type { FocusStrategy } from "../selection/index.ts";
 import {
 	MenuContext,
@@ -193,20 +194,28 @@ export function Menu(props: MenuProps) {
 		disclosureState.toggle();
 	};
 
-	const _focusContent = () => {
+	const _focusContent = (onlyIfFocusedInside = false) => {
 		const content = contentRef();
-
-		if (content) {
-			content.focus({ preventScroll: true });
-			listState.selectionManager().setFocused(true);
-			listState.selectionManager().setFocusedKey(undefined);
+		if (!content) {
+			return;
 		}
+
+		if (
+			onlyIfFocusedInside &&
+			untrack(() => hasFocusMovedOutside(content, nestedMenus()))
+		) {
+			return;
+		}
+
+		content.focus({ preventScroll: true });
+		listState.selectionManager().setFocused(true);
+		listState.selectionManager().setFocusedKey(undefined);
 	};
 
-	const focusContent = () => {
+	const focusContent = (onlyIfFocusedInside = false) => {
 		if (optionalNavigationMenuContext != null)
-			setTimeout(() => _focusContent());
-		else _focusContent();
+			setTimeout(() => _focusContent(onlyIfFocusedInside));
+		else _focusContent(onlyIfFocusedInside);
 	};
 
 	const registerNestedMenu = (element: HTMLElement) => {
@@ -236,7 +245,10 @@ export function Menu(props: MenuProps) {
 			return;
 		}
 
-		focusContent();
+		// The pointer can leave an item (or move over a disabled one) after focus
+		// moved elsewhere, e.g. to a dialog the item opened or while a hover-opened
+		// NavigationMenu left focus on its trigger or an outside element.
+		focusContent(true);
 	};
 
 	const onTriggerLeave = (e: PointerEvent) => {
@@ -358,7 +370,7 @@ export function Menu(props: MenuProps) {
 		open,
 		close,
 		toggle,
-		focusContent,
+		focusContent: () => focusContent(),
 		onItemEnter,
 		onItemLeave,
 		onTriggerLeave,
