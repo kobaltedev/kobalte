@@ -8,8 +8,11 @@ export function hasFocusMovedOutside(
 	content: Element | undefined,
 	nestedContents: Element[] = [],
 ) {
-	const doc = content?.ownerDocument ?? document;
-	const root = content?.getRootNode();
+	const connected = content?.isConnected
+		? content
+		: nestedContents.find((nested) => nested.isConnected);
+	const doc = connected?.ownerDocument ?? content?.ownerDocument ?? document;
+	const root = connected?.getRootNode();
 	const activeElement =
 		root instanceof ShadowRoot && root.activeElement != null
 			? root.activeElement
