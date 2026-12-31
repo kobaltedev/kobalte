@@ -193,6 +193,8 @@ export function ComboboxInput<T extends ValidComponent = "input">(
 				break;
 			case "Escape":
 				if (context.isOpen()) {
+					// Only close the combobox, not a parent layer.
+					e.preventDefault();
 					context.close();
 					context.resetInputValue(
 						context.listState().selectionManager().selectedKeys(),

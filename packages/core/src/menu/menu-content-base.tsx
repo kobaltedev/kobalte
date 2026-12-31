@@ -259,6 +259,11 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 			e.preventDefault();
 		}
 
+		// `onEscapeKeyDown` closes the menu, so nothing else should handle the key.
+		if (e.key === "Escape") {
+			e.preventDefault();
+		}
+
 		if (optionalMenubarContext !== undefined) {
 			if (e.currentTarget.getAttribute("aria-haspopup") !== "true")
 				switch (e.key) {
@@ -302,9 +307,8 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 
 		optionalMenubarContext?.setAutoFocusMenu(false);
 
-		// `createSelectableList` prevent escape key down,
-		// which prevent our `onDismiss` in `DismissableLayer` to run,
-		// so we force "close on escape" here.
+		// `onKeyDown` prevents the escape key down, which keeps `onDismiss` in
+		// `DismissableLayer` from running, so we force "close on escape" here.
 		context.close(true);
 	};
 
