@@ -265,20 +265,16 @@ export function createCalendarState(
 	});
 
 	const min = createMemo((): DateValue | undefined => {
-		const startRange = availableRange()?.start;
-
-		if (selectionMode() === "range" && props.minValue && startRange) {
-			return maxDate(props.minValue, startRange) ?? undefined;
+		if (selectionMode() === "range") {
+			return maxDate(props.minValue, availableRange()?.start);
 		}
 
 		return props.minValue;
 	});
 
 	const max = createMemo((): DateValue | undefined => {
-		const endRange = availableRange()?.end;
-
-		if (selectionMode() === "range" && props.maxValue && endRange) {
-			return minDate(props.maxValue, endRange) ?? undefined;
+		if (selectionMode() === "range") {
+			return minDate(props.maxValue, availableRange()?.end);
 		}
 
 		return props.maxValue;
