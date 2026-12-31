@@ -145,6 +145,183 @@ describe("Calendar", () => {
 		expect(range.end.getDate()).toBe(20);
 	});
 
+	describe("contiguous ranges", () => {
+		// January 15th 2024 splits the month in two available stretches.
+		const isDateUnavailable = (date: Date) =>
+			date.getMonth() === 0 && date.getDate() === 15;
+
+		it.each([
+			["no bounds", {}],
+			["only minValue", { minValue: new Date(2024, 0, 2) }],
+			["only maxValue", { maxValue: new Date(2024, 0, 30) }],
+			[
+				"minValue and maxValue",
+				{ minValue: new Date(2024, 0, 2), maxValue: new Date(2024, 0, 30) },
+			],
+		])(
+			"doesn't select past an unavailable date by click with %s",
+			(_, bounds) => {
+				const onChangeSpy = vi.fn();
+
+				const { container } = render(() => (
+					<CalendarExample
+						selectionMode="range"
+						defaultFocusedValue={new Date(2024, 0, 10)}
+						isDateUnavailable={isDateUnavailable}
+						onChange={onChangeSpy}
+						{...bounds}
+					/>
+				));
+
+				fireEvent.click(getCell(container, "2024-01-10"));
+				flush();
+
+				expect(getCell(container, "2024-01-14")).not.toHaveAttribute(
+					"data-disabled",
+				);
+				expect(getCell(container, "2024-01-20")).toHaveAttribute(
+					"data-disabled",
+				);
+
+				fireEvent.click(getCell(container, "2024-01-20"));
+				flush();
+
+				expect(onChangeSpy).not.toHaveBeenCalled();
+
+				fireEvent.click(getCell(container, "2024-01-14"));
+				flush();
+
+				expect(onChangeSpy).toHaveBeenCalledTimes(1);
+				expect(onChangeSpy.mock.calls[0]![0]).toEqual({
+					start: new Date(2024, 0, 10),
+					end: new Date(2024, 0, 14),
+				});
+
+				// The whole month is selectable again once the range is committed.
+				expect(getCell(container, "2024-01-20")).not.toHaveAttribute(
+					"data-disabled",
+				);
+			},
+		);
+
+		it("doesn't select past an unavailable date before the start of the range", () => {
+			const onChangeSpy = vi.fn();
+
+			const { container } = render(() => (
+				<CalendarExample
+					selectionMode="range"
+					defaultFocusedValue={new Date(2024, 0, 20)}
+					isDateUnavailable={isDateUnavailable}
+					onChange={onChangeSpy}
+				/>
+			));
+
+			fireEvent.click(getCell(container, "2024-01-20"));
+			flush();
+			fireEvent.click(getCell(container, "2024-01-10"));
+			flush();
+
+			expect(onChangeSpy).not.toHaveBeenCalled();
+			expect(getCell(container, "2024-01-10")).toHaveAttribute("data-disabled");
+			expect(getCell(container, "2024-01-16")).not.toHaveAttribute(
+				"data-disabled",
+			);
+		});
+
+		it("doesn't select past an unavailable date with the keyboard", () => {
+			const onChangeSpy = vi.fn();
+
+			const { container, getByRole } = render(() => (
+				<CalendarExample
+					selectionMode="range"
+					defaultFocusedValue={new Date(2024, 0, 10)}
+					isDateUnavailable={isDateUnavailable}
+					onChange={onChangeSpy}
+				/>
+			));
+
+			fireEvent.click(getCell(container, "2024-01-10"));
+			flush();
+
+			const grid = getByRole("grid");
+			fireEvent.keyDown(grid, { key: "ArrowDown" });
+			flush();
+			fireEvent.keyDown(grid, { key: "Enter" });
+			flush();
+
+			expect(onChangeSpy).toHaveBeenCalledTimes(1);
+			expect(onChangeSpy.mock.calls[0]![0]).toEqual({
+				start: new Date(2024, 0, 10),
+				end: new Date(2024, 0, 14),
+			});
+		});
+
+		it("doesn't select past an unavailable date in another month", () => {
+			const onChangeSpy = vi.fn();
+
+			const { container, getByRole } = render(() => (
+				<CalendarExample
+					selectionMode="range"
+					defaultFocusedValue={new Date(2024, 0, 20)}
+					isDateUnavailable={(date: Date) =>
+						date.getMonth() === 1 && date.getDate() === 5
+					}
+					onChange={onChangeSpy}
+				/>
+			));
+
+			fireEvent.click(getCell(container, "2024-01-20"));
+			flush();
+
+			const grid = getByRole("grid");
+			fireEvent.keyDown(grid, { key: "PageDown" });
+			flush();
+
+			expect(getCell(container, "2024-02-04")).toHaveAttribute(
+				"data-highlighted",
+			);
+
+			fireEvent.click(getCell(container, "2024-02-10"));
+			flush();
+
+			expect(onChangeSpy).not.toHaveBeenCalled();
+
+			fireEvent.keyDown(grid, { key: "Enter" });
+			flush();
+
+			expect(onChangeSpy).toHaveBeenCalledTimes(1);
+			expect(onChangeSpy.mock.calls[0]![0]).toEqual({
+				start: new Date(2024, 0, 20),
+				end: new Date(2024, 1, 4),
+			});
+		});
+
+		it("selects past an unavailable date with allowsNonContiguousRanges", () => {
+			const onChangeSpy = vi.fn();
+
+			const { container } = render(() => (
+				<CalendarExample
+					selectionMode="range"
+					defaultFocusedValue={new Date(2024, 0, 10)}
+					isDateUnavailable={isDateUnavailable}
+					allowsNonContiguousRanges
+					onChange={onChangeSpy}
+				/>
+			));
+
+			fireEvent.click(getCell(container, "2024-01-10"));
+			flush();
+			fireEvent.click(getCell(container, "2024-01-20"));
+			flush();
+
+			expect(onChangeSpy).toHaveBeenCalledTimes(1);
+			expect(onChangeSpy.mock.calls[0]![0]).toEqual({
+				start: new Date(2024, 0, 10),
+				end: new Date(2024, 0, 20),
+			});
+		});
+	});
+
 	it("moves focus with arrow keys", async () => {
 		const { container, getByRole } = render(() => (
 			<CalendarExample

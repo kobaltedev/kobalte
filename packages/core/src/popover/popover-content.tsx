@@ -2,13 +2,11 @@ import {
 	createFocusTrap,
 	getFocusableTreeWalker,
 } from "@solid-primitives/focus";
-import {
-	createInertOthers,
-	type FocusOutsideEvent,
-	type InteractOutsideEvent,
-	type PointerDownOutsideEvent,
+import type {
+	FocusOutsideEvent,
+	InteractOutsideEvent,
+	PointerDownOutsideEvent,
 } from "@solid-primitives/interaction";
-
 import { combineStyle } from "@solid-primitives/props";
 import { createPreventScroll } from "@solid-primitives/scroll";
 import { afterPaint } from "@solid-primitives/utils";
@@ -29,6 +27,7 @@ import {
 } from "../dismissable-layer/index.ts";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { Popper } from "../popper/index.tsx";
+import { createInertOutside } from "../primitives/create-inert-outside/index.ts";
 import { type PopoverDataSet, usePopoverContext } from "./popover-context.tsx";
 
 export interface PopoverContentOptions {
@@ -235,13 +234,13 @@ export function PopoverContent<T extends ValidComponent = "div">(
 	// Inert everything outside the content (better supported equivalent to setting aria-modal).
 	// Also include nested portalled layers (e.g. Select.Content inside this popover)
 	// so they are not incorrectly inerted by createInertOthers. See: #766
-	createInertOthers(
+	createInertOutside(
+		ref,
 		() => {
 			const el = ref();
 			return el ? [el, ...(nestedLayers() as HTMLElement[])] : [];
 		},
 		() => context.isOpen() && context.isModal(),
-		{ ignoreSelector: "[data-kb-top-layer], [data-live-announcer]" },
 	);
 
 	createPreventScroll({

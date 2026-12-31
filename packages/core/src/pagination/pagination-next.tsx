@@ -4,6 +4,7 @@ import { type Component, omit } from "solid-js";
 
 import {
 	ButtonRoot,
+	type ButtonRootProps,
 	type ButtonRootRenderProps,
 } from "../button/button-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
@@ -30,23 +31,32 @@ export function PaginationNext<T extends ValidComponent = "button">(
 ) {
 	const context = usePaginationContext();
 
-	const others = omit(props as PaginationNextProps, "onClick");
+	const others = omit(
+		props as PaginationNextProps & ButtonRootProps,
+		"onClick",
+		"disabled",
+	);
 
-	const onClick: JSX.EventHandlerUnion<HTMLElement, MouseEvent> = () => {
+	const onClick: JSX.EventHandlerUnion<HTMLElement, MouseEvent> = (event) => {
+		if (context.isDisabled()) {
+			// A link would still navigate.
+			event.preventDefault();
+			return;
+		}
+
 		context.setPage(context.page() + 1);
 	};
 
-	const isDisabled = () => context.page() === context.count();
+	const isDisabled = () =>
+		context.isDisabled() || context.page() === context.count();
 
 	return (
 		<li>
 			<ButtonRoot<
 				Component<Omit<PaginationNextRenderProps, keyof ButtonRootRenderProps>>
 			>
-				tabindex={
-					isDisabled() || context.page() === context.count() ? -1 : undefined
-				}
-				disabled={isDisabled()}
+				tabindex={isDisabled() ? -1 : undefined}
+				disabled={context.isDisabled() || (props.disabled ?? isDisabled())}
 				aria-disabled={isDisabled() ? "true" : undefined}
 				data-disabled={isDisabled() ? "" : undefined}
 				onClick={composeEventHandlers([props.onClick, onClick])}
