@@ -30,6 +30,7 @@ export function FileFieldHiddenInput(props: FileFieldHiddenInputProps) {
 		<input
 			type="file"
 			id={context.inputId()}
+			name={context.name()}
 			accept={context.accept()}
 			multiple={context.multiple()}
 			ref={(el: HTMLInputElement) => {

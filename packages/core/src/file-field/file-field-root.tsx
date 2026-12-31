@@ -255,6 +255,7 @@ export function FileField<T extends ValidComponent = "div">(
 
 	const context: FileFieldContextValue = {
 		inputId: () => `${id()}-input`,
+		name: () => mergedProps.name,
 		fileInputRef,
 		setFileInputRef,
 		dropzoneRef,
