@@ -54,6 +54,9 @@ export function FileFieldDropzone<T extends ValidComponent = "div">(
 	);
 
 	const onClick: JSX.EventHandlerUnion<HTMLElement, MouseEvent> = (e) => {
+		if (e.defaultPrevented) {
+			return;
+		}
 		// if label is within file dropzone, avoid opening up file dialog
 		if (e.target.tagName === "LABEL") {
 			e.stopPropagation();
