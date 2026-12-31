@@ -321,6 +321,110 @@ describe("FileField", () => {
 		}
 	});
 
+	describe("files held by the hidden input", () => {
+		const a = new File(["a"], "a.txt", { type: "text/plain" });
+		const b = new File(["b"], "b.txt", { type: "text/plain" });
+		const c = new File(["c"], "c.txt", { type: "text/plain" });
+		const image = new File(["d"], "d.png", { type: "image/png" });
+
+		// jsdom has no `DataTransfer`.
+		beforeEach(() => {
+			vi.stubGlobal(
+				"DataTransfer",
+				class {
+					files: File[] = [];
+					items = { add: (file: File) => this.files.push(file) };
+				},
+			);
+		});
+
+		afterEach(() => {
+			vi.unstubAllGlobals();
+		});
+
+		function setup(props: { multiple?: boolean; maxFiles?: number } = {}) {
+			const { container, getByTestId } = render(() => (
+				<FileField.Root accept="text/plain" {...props}>
+					<FileField.Dropzone data-testid="dropzone" />
+					<FileField.HiddenInput />
+				</FileField.Root>
+			));
+			const input = container.querySelector(
+				'input[type="file"]',
+			) as HTMLInputElement;
+
+			return {
+				input,
+				heldFiles: () => Array.from(input.files ?? [], (file) => file.name),
+				pick: (files: File[]) => {
+					Object.defineProperty(input, "files", {
+						value: files,
+						configurable: true,
+						writable: true,
+					});
+					fireEvent.change(input);
+					flush();
+				},
+				drop: (files: File[]) => {
+					fireEvent.drop(getByTestId("dropzone"), {
+						dataTransfer: { types: ["Files"], files },
+					});
+					flush();
+				},
+			};
+		}
+
+		it("are all the accepted files of a multiple field", () => {
+			const { heldFiles, pick, drop } = setup({ multiple: true, maxFiles: 3 });
+
+			pick([a]);
+			expect(heldFiles()).toEqual(["a.txt"]);
+
+			drop([b]);
+			expect(heldFiles()).toEqual(["a.txt", "b.txt"]);
+
+			pick([c, image]);
+			expect(heldFiles()).toEqual(["a.txt", "b.txt", "c.txt"]);
+
+			// Over `maxFiles`.
+			pick([a]);
+			expect(heldFiles()).toEqual(["a.txt", "b.txt", "c.txt"]);
+		});
+
+		it("are the accepted file of a single file field", () => {
+			const { heldFiles, pick, drop } = setup();
+
+			pick([image]);
+			expect(heldFiles()).toEqual([]);
+
+			drop([a]);
+			expect(heldFiles()).toEqual(["a.txt"]);
+
+			pick([image]);
+			expect(heldFiles()).toEqual(["a.txt"]);
+
+			drop([b, c]);
+			expect(heldFiles()).toEqual(["a.txt"]);
+
+			pick([b]);
+			expect(heldFiles()).toEqual(["b.txt"]);
+		});
+
+		it("are only cleared for a rejected file when 'DataTransfer' is not available", async () => {
+			vi.unstubAllGlobals();
+			const { input, heldFiles } = setup();
+			const user = userEvent.setup({ applyAccept: false });
+
+			await user.upload(input, a);
+			flush();
+			expect(heldFiles()).toEqual(["a.txt"]);
+
+			await user.upload(input, image);
+			flush();
+			expect(heldFiles()).toEqual([]);
+		});
+	});
+
 	it("revokes object URLs when replacing a file in single-file mode and on unmount", () => {
 		const createObjectURL = URL.createObjectURL;
 		const revokeObjectURL = URL.revokeObjectURL;
@@ -373,11 +477,12 @@ describe("FileField", () => {
 	describe("Dropzone", () => {
 		function renderAnatomy(
 			props: { allowDragAndDrop?: boolean; onFileChange?: () => void } = {},
+			onDropzoneClick?: (event: MouseEvent) => void,
 		) {
 			const result = render(() => (
 				<FileField.Root multiple {...props}>
 					<FileField.Label>Documents</FileField.Label>
-					<FileField.Dropzone data-testid="dropzone">
+					<FileField.Dropzone data-testid="dropzone" onClick={onDropzoneClick}>
 						Drop files here
 						<FileField.Trigger>Choose files</FileField.Trigger>
 					</FileField.Dropzone>
@@ -433,6 +538,27 @@ describe("FileField", () => {
 
 			fireEvent.click(dropzone);
 			expect(inputClick).toHaveBeenCalledTimes(2);
+		});
+
+		it("does not open the file dialog when 'onClick' prevents the event", () => {
+			const onFileChange = vi.fn();
+			const { trigger, dropzone, inputClick } = renderAnatomy(
+				{ onFileChange },
+				(event) => event.preventDefault(),
+			);
+
+			fireEvent.click(dropzone);
+			expect(inputClick).not.toHaveBeenCalled();
+
+			fireEvent.click(trigger);
+			expect(inputClick).toHaveBeenCalledTimes(1);
+
+			fireEvent.drop(dropzone, {
+				dataTransfer: filesDataTransfer([
+					new File(["a"], "a.txt", { type: "text/plain" }),
+				]),
+			});
+			expect(onFileChange).toHaveBeenCalledTimes(1);
 		});
 
 		it("still opens on Enter and Space when the consumer opts in to button semantics", () => {
