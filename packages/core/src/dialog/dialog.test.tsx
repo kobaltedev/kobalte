@@ -16,6 +16,7 @@ import { createSignal, flush } from "solid-js";
 import { vi } from "vitest";
 
 import { DismissableLayer } from "../dismissable-layer/index.ts";
+import * as DropdownMenu from "../dropdown-menu/index.tsx";
 import * as Popover from "../popover/index.tsx";
 import * as Dialog from ".";
 
@@ -580,6 +581,107 @@ describe("Dialog", () => {
 			} finally {
 				vi.useRealTimers();
 			}
+		});
+	});
+
+	describe("focus return when opened from a menu", () => {
+		beforeEach(() => {
+			vi.useFakeTimers();
+		});
+
+		afterEach(() => {
+			vi.clearAllTimers();
+			vi.useRealTimers();
+		});
+
+		const press = async (key: string) => {
+			fireEvent.keyDown(document.activeElement!, { key });
+			// Mounting, focusing after paint and closing each take a pass.
+			for (let i = 0; i < 4; i++) {
+				await Promise.resolve();
+				vi.runAllTimers();
+			}
+			await Promise.resolve();
+		};
+
+		const renderMenu = (options?: {
+			modal?: boolean;
+			closeOnSelect?: boolean;
+		}) => {
+			const [open, setOpen] = createSignal(false);
+			const onSelect = () => setOpen(true);
+
+			render(() => (
+				<>
+					<DropdownMenu.Root modal={options?.modal ?? false}>
+						<DropdownMenu.Trigger>Actions</DropdownMenu.Trigger>
+						<DropdownMenu.Portal>
+							<DropdownMenu.Content>
+								<DropdownMenu.Item
+									onSelect={onSelect}
+									closeOnSelect={options?.closeOnSelect}
+								>
+									Rename
+								</DropdownMenu.Item>
+								<DropdownMenu.Sub>
+									<DropdownMenu.SubTrigger>More</DropdownMenu.SubTrigger>
+									<DropdownMenu.Portal>
+										<DropdownMenu.SubContent>
+											<DropdownMenu.Item onSelect={onSelect}>
+												Share
+											</DropdownMenu.Item>
+										</DropdownMenu.SubContent>
+									</DropdownMenu.Portal>
+								</DropdownMenu.Sub>
+							</DropdownMenu.Content>
+						</DropdownMenu.Portal>
+					</DropdownMenu.Root>
+					<Dialog.Root open={open()} onOpenChange={setOpen}>
+						<Dialog.Portal>
+							<Dialog.Content>
+								<button type="button">Save</button>
+							</Dialog.Content>
+						</Dialog.Portal>
+					</Dialog.Root>
+				</>
+			));
+
+			screen.getByText("Actions").focus();
+		};
+
+		it("returns focus to the menu's trigger once the menu item is gone", async () => {
+			renderMenu();
+			await press("Enter");
+			await press("Enter");
+			expect(screen.queryByRole("menu")).toBeNull();
+			expect(document.activeElement).toBe(screen.getByText("Save"));
+
+			await press("Escape");
+			expect(screen.queryByRole("dialog")).toBeNull();
+			expect(document.activeElement).toBe(screen.getByText("Actions"));
+		});
+
+		it("returns focus to the root menu's trigger from a submenu item", async () => {
+			renderMenu();
+			await press("Enter");
+			await press("ArrowDown");
+			await press("ArrowRight");
+			expect(document.activeElement).toBe(screen.getByText("Share"));
+			await press("Enter");
+			expect(document.activeElement).toBe(screen.getByText("Save"));
+
+			await press("Escape");
+			expect(document.activeElement).toBe(screen.getByText("Actions"));
+		});
+
+		it("returns focus to the item when the menu stays open", async () => {
+			renderMenu({ modal: true, closeOnSelect: false });
+			await press("Enter");
+			await press("Enter");
+			expect(document.activeElement).toBe(screen.getByText("Save"));
+
+			await press("Escape");
+			expect(document.activeElement).toBe(screen.getByText("Rename"));
 		});
 	});
 
