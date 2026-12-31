@@ -135,7 +135,11 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 		() => optionalMenubarContext?.value(),
 		(value) => {
 			if (!untrack(isNativeLink)) return;
-			if (value === untrack(key)) untrack(() => context.triggerRef())?.focus();
+			if (
+				value === untrack(key) &&
+				!untrack(() => optionalNavigationMenuContext?.openedByHover())
+			)
+				untrack(() => context.triggerRef())?.focus();
 		},
 	);
 
@@ -159,6 +163,7 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 		if (optionalMenubarContext !== undefined) {
 			// When opened by click, automatically focus Menubar menus
 			if (!context.isOpen()) {
+				optionalNavigationMenuContext?.setOpenedByHover(false);
 				if (!optionalMenubarContext.autoFocusMenu()) {
 					optionalMenubarContext.setAutoFocusMenu(true);
 				}
@@ -272,6 +277,8 @@ export function MenuTrigger<T extends ValidComponent = "button">(
 				openedByHover = true;
 			}
 
+			if (!optionalMenubarContext.autoFocusMenu())
+				optionalNavigationMenuContext?.setOpenedByHover(true);
 			optionalMenubarContext.setValue(key);
 		}
 	};

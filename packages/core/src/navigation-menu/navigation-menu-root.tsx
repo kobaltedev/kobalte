@@ -171,8 +171,8 @@ export function NavigationMenuRoot<T extends ValidComponent = "ul">(
 
 	const [openedByHover, setOpenedByHover] = createSignal(false);
 
-	createEffect(expanded, (isExpanded) => {
-		if (!isExpanded) setOpenedByHover(false);
+	createEffect(value, (current) => {
+		if (current == null) setOpenedByHover(false);
 	});
 
 	const dataset: Accessor<NavigationMenuDataSet> = createMemo(() => ({
