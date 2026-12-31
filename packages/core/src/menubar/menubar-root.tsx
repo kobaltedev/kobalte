@@ -35,13 +35,25 @@ import {
 } from "./menubar-context.tsx";
 
 export interface MenubarRootOptions {
-	/** The value of the menu that should be open when initially rendered. Use when you do not need to control the value state. */
+	/**
+	 * The value of the menu that should be selected when initially rendered.
+	 * This highlights and focuses its trigger, but doesn't open the menu on its
+	 * own. Use when you do not need to control the value state.
+	 */
 	defaultValue?: string;
 
-	/** The controlled value of the menu to open. Should be used in conjunction with onValueChange. */
+	/**
+	 * The controlled value of the selected menu, whose trigger is highlighted. A
+	 * menu can be selected without being open. Changing the value opens the new
+	 * menu only if another one is already open. Should be used in conjunction
+	 * with onValueChange.
+	 */
 	value?: string | null;
 
-	/** Event handler called when the value changes. */
+	/**
+	 * Event handler called when the selected menu changes. To know when a menu
+	 * opens or closes, use `onOpenChange` on `Menubar.Menu`.
+	 */
 	onValueChange?: (value: string | undefined | null) => void;
 
 	/** When true, keyboard navigation will loop from last item to first, and vice versa. (default: true) */

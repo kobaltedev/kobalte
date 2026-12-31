@@ -399,6 +399,57 @@ describe("NavigationMenu", () => {
 
 			expect(document.activeElement).toBe(getByText("Item B").closest("a"));
 		});
+
+		it("does not take focus from outside or the trigger when hovering a disabled item after a hover open", async () => {
+			const { getByText, getByTestId } = render(() => (
+				<>
+					<input data-testid="outside" />
+					<NavigationMenu.Root delayDuration={50}>
+						<NavigationMenu.Menu value="learn">
+							<NavigationMenu.Trigger>Learn</NavigationMenu.Trigger>
+							<NavigationMenu.Portal>
+								<NavigationMenu.Content>
+									<NavigationMenu.Item disabled>
+										<NavigationMenu.ItemLabel>
+											Disabled
+										</NavigationMenu.ItemLabel>
+									</NavigationMenu.Item>
+								</NavigationMenu.Content>
+							</NavigationMenu.Portal>
+						</NavigationMenu.Menu>
+						<NavigationMenu.Viewport />
+					</NavigationMenu.Root>
+				</>
+			));
+			await wait();
+
+			const trigger = getByText("Learn");
+			const outside = getByTestId("outside");
+			outside.focus();
+			await hover(trigger);
+
+			const disabledItem = getByText("Disabled").closest("[role='menuitem']")!;
+			fireEvent(
+				disabledItem,
+				createPointerEvent("pointermove", {
+					pointerId: 1,
+					pointerType: "mouse",
+				}),
+			);
+			await wait();
+			expect(document.activeElement).toBe(outside);
+
+			trigger.focus();
+			fireEvent(
+				disabledItem,
+				createPointerEvent("pointermove", {
+					pointerId: 1,
+					pointerType: "mouse",
+				}),
+			);
+			await wait();
+			expect(document.activeElement).toBe(trigger);
+		});
 	});
 
 	it("does not log STRICT_READ_UNTRACKED for function-spread props", async () => {
