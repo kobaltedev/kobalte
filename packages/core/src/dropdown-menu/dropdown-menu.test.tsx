@@ -1,13 +1,16 @@
 import {
 	captureReactivityDiagnostics,
 	captureReruns,
+	createPointerEvent,
 	installAnimationsMock,
+	installPointerEvent,
 } from "@kobalte/tests";
 import { fireEvent, render, screen } from "@solidjs/testing-library";
 import { createSignal, type DiagnosticEvent, OBSERVE } from "solid-js";
 import { attribution } from "solid-js/attribution";
 import { vi } from "vitest";
 
+import * as Dialog from "../dialog/index.tsx";
 import * as Popover from "../popover/index.tsx";
 import * as Select from "../select/index.tsx";
 import * as DropdownMenu from ".";
@@ -702,6 +705,106 @@ describe("DropdownMenu", () => {
 		expect(onSelect).not.toHaveBeenCalled();
 		expect(items[2]).toHaveAttribute("data-highlighted");
 		expect(document.activeElement).toBe(items[2]);
+	});
+});
+
+describe("DropdownMenu - pointer leaving an item", () => {
+	installPointerEvent();
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+
+	afterEach(() => {
+		vi.clearAllTimers();
+		vi.useRealTimers();
+	});
+
+	const renderMenu = async (isDialogModal: boolean) => {
+		const [open, setOpen] = createSignal(false);
+
+		render(() => (
+			<>
+				<DropdownMenu.Root>
+					<DropdownMenu.Trigger>Actions</DropdownMenu.Trigger>
+					<DropdownMenu.Portal>
+						<DropdownMenu.Content>
+							<DropdownMenu.Item
+								closeOnSelect={false}
+								onSelect={() => setOpen(true)}
+							>
+								Rename
+							</DropdownMenu.Item>
+						</DropdownMenu.Content>
+					</DropdownMenu.Portal>
+				</DropdownMenu.Root>
+				<Dialog.Root modal={isDialogModal} open={open()} onOpenChange={setOpen}>
+					<Dialog.Portal>
+						<Dialog.Content>
+							<button type="button">Save</button>
+						</Dialog.Content>
+					</Dialog.Portal>
+				</Dialog.Root>
+			</>
+		));
+
+		screen.getByText("Actions").focus();
+		await press("Enter");
+		expect(document.activeElement).toBe(screen.getByText("Rename"));
+	};
+
+	const settle = async () => {
+		await flush();
+		await flush();
+		await flush();
+	};
+
+	const press = async (key: string) => {
+		fireEvent.keyDown(document.activeElement!, { key });
+		await settle();
+	};
+
+	const leaveItem = async () => {
+		fireEvent(
+			screen.getByText("Rename"),
+			createPointerEvent("pointerleave", {
+				pointerId: 1,
+				pointerType: "mouse",
+			}),
+		);
+		await settle();
+	};
+
+	it("focuses the menu while focus is in it", async () => {
+		await renderMenu(true);
+		await leaveItem();
+		expect(document.activeElement).toBe(screen.getByRole("menu"));
+	});
+
+	it("keeps focus in a modal dialog the item opened, so Escape closes it", async () => {
+		await renderMenu(true);
+		await press("Enter");
+		const save = screen.getByText("Save");
+		expect(document.activeElement).toBe(save);
+
+		await leaveItem();
+		expect(document.activeElement).toBe(save);
+
+		await press("Escape");
+		expect(screen.queryByText("Save")).toBeNull();
+	});
+
+	it("keeps a non-modal dialog the item opened open and focused", async () => {
+		await renderMenu(false);
+		await press("Enter");
+		const save = screen.getByText("Save");
+		save.focus();
+		await settle();
+
+		await leaveItem();
+		// Not found by role: the open modal menu hides everything outside it.
+		expect(screen.queryByText("Save")).not.toBeNull();
+		expect(document.activeElement).toBe(save);
 	});
 });
 
