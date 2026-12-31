@@ -47,16 +47,11 @@ export function NavigationMenuTrigger<T extends ValidComponent = "button">(
 	);
 
 	let timeoutId: number | undefined;
-	let innerTimeoutId: number | undefined;
 
 	const clearTimers = () => {
 		if (timeoutId !== undefined) {
 			clearTimeout(timeoutId);
 			timeoutId = undefined;
-		}
-		if (innerTimeoutId !== undefined) {
-			clearTimeout(innerTimeoutId);
-			innerTimeoutId = undefined;
 		}
 	};
 
@@ -92,11 +87,11 @@ export function NavigationMenuTrigger<T extends ValidComponent = "button">(
 		clearTimers();
 		timeoutId = window.setTimeout(() => {
 			timeoutId = undefined;
-			menuContext?.triggerRef()?.focus();
-			innerTimeoutId = window.setTimeout(() => {
-				innerTimeoutId = undefined;
-				context.setAutoFocusMenu(true);
-			});
+			// Open without moving focus, like Radix: focus only enters the content
+			// on keyboard or click activation.
+			context.setOpenedByHover(true);
+			menuContext?.open(false);
+			context.setAutoFocusMenu(true);
 		}, context.delayDuration());
 	};
 

@@ -61,6 +61,346 @@ describe("NavigationMenu", () => {
 		});
 	});
 
+	describe("hover", () => {
+		it("opens on pointer hover without moving focus", async () => {
+			const { getByText, queryByText } = render(() => (
+				<>
+					<input data-testid="outside" />
+					<NavigationMenu.Root delayDuration={50}>
+						<NavigationMenu.Menu value="learn">
+							<NavigationMenu.Trigger>Learn</NavigationMenu.Trigger>
+							<NavigationMenu.Portal>
+								<NavigationMenu.Content>
+									<NavigationMenu.Item href="#a">
+										<NavigationMenu.ItemLabel>Item</NavigationMenu.ItemLabel>
+									</NavigationMenu.Item>
+								</NavigationMenu.Content>
+							</NavigationMenu.Portal>
+						</NavigationMenu.Menu>
+						<NavigationMenu.Viewport />
+					</NavigationMenu.Root>
+				</>
+			));
+			await wait();
+
+			const outside = document.querySelector<HTMLElement>(
+				"[data-testid=outside]",
+			)!;
+			outside.focus();
+
+			const trigger = getByText("Learn");
+			trigger.dispatchEvent(
+				new PointerEvent("pointerenter", {
+					pointerType: "mouse",
+					bubbles: false,
+				}),
+			);
+			// A real mouse also sends mouseover.
+			trigger.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+			await wait(150);
+
+			expect(trigger).toHaveAttribute("aria-expanded", "true");
+			expect(queryByText("Item")).toBeInTheDocument();
+			expect(document.activeElement).toBe(outside);
+		});
+
+		it("still moves focus into the content on keyboard activation", async () => {
+			const { getByText } = render(() => (
+				<NavigationMenu.Root>
+					<NavigationMenu.Menu value="learn">
+						<NavigationMenu.Trigger>Learn</NavigationMenu.Trigger>
+						<NavigationMenu.Portal>
+							<NavigationMenu.Content>
+								<NavigationMenu.Item href="#a">
+									<NavigationMenu.ItemLabel>Item</NavigationMenu.ItemLabel>
+								</NavigationMenu.Item>
+							</NavigationMenu.Content>
+						</NavigationMenu.Portal>
+					</NavigationMenu.Menu>
+					<NavigationMenu.Viewport />
+				</NavigationMenu.Root>
+			));
+			await wait();
+
+			const trigger = getByText("Learn");
+			trigger.focus();
+			trigger.dispatchEvent(
+				new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+			);
+			await wait(150);
+
+			expect(trigger).toHaveAttribute("aria-expanded", "true");
+			expect(document.activeElement).toBe(getByText("Item").closest("a"));
+		});
+
+		const renderTwo = () =>
+			render(() => (
+				<>
+					<input data-testid="outside" />
+					<NavigationMenu.Root delayDuration={50}>
+						<NavigationMenu.Menu value="learn">
+							<NavigationMenu.Trigger>Learn</NavigationMenu.Trigger>
+							<NavigationMenu.Portal>
+								<NavigationMenu.Content>
+									<NavigationMenu.Item href="#a">
+										<NavigationMenu.ItemLabel>Item A</NavigationMenu.ItemLabel>
+									</NavigationMenu.Item>
+								</NavigationMenu.Content>
+							</NavigationMenu.Portal>
+						</NavigationMenu.Menu>
+						<NavigationMenu.Menu value="more">
+							<NavigationMenu.Trigger>More</NavigationMenu.Trigger>
+							<NavigationMenu.Portal>
+								<NavigationMenu.Content>
+									<NavigationMenu.Item href="#b">
+										<NavigationMenu.ItemLabel>Item B</NavigationMenu.ItemLabel>
+									</NavigationMenu.Item>
+								</NavigationMenu.Content>
+							</NavigationMenu.Portal>
+						</NavigationMenu.Menu>
+						<NavigationMenu.Viewport />
+					</NavigationMenu.Root>
+				</>
+			));
+
+		const hover = async (el: HTMLElement) => {
+			el.dispatchEvent(
+				new PointerEvent("pointerenter", { pointerType: "mouse" }),
+			);
+			await wait(150);
+		};
+
+		const renderLink = () =>
+			render(() => (
+				<NavigationMenu.Root delayDuration={200}>
+					<NavigationMenu.Menu value="learn">
+						<NavigationMenu.Trigger as="a" href="#learn">
+							Learn
+						</NavigationMenu.Trigger>
+						<NavigationMenu.Portal>
+							<NavigationMenu.Content>
+								<NavigationMenu.Item href="#a">
+									<NavigationMenu.ItemLabel>Item A</NavigationMenu.ItemLabel>
+								</NavigationMenu.Item>
+							</NavigationMenu.Content>
+						</NavigationMenu.Portal>
+					</NavigationMenu.Menu>
+					<NavigationMenu.Viewport />
+				</NavigationMenu.Root>
+			));
+
+		const hoverEvents = (el: HTMLElement) => {
+			el.dispatchEvent(
+				new PointerEvent("pointerenter", { pointerType: "mouse" }),
+			);
+			el.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+		};
+
+		const leaveEvents = (el: HTMLElement) => {
+			el.dispatchEvent(
+				new PointerEvent("pointerleave", { pointerType: "mouse" }),
+			);
+			el.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
+		};
+
+		const clickEvents = (el: HTMLElement) => {
+			el.dispatchEvent(
+				new PointerEvent("pointerdown", {
+					pointerType: "mouse",
+					button: 0,
+					bubbles: true,
+				}),
+			);
+			el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+		};
+
+		it("does not focus a link trigger when hovering it", async () => {
+			const { getByText } = renderLink();
+			await wait();
+
+			const outside = document.createElement("input");
+			document.body.appendChild(outside);
+			outside.focus();
+
+			const trigger = getByText("Learn");
+			hoverEvents(trigger);
+			await wait(300);
+
+			expect(trigger).toHaveAttribute("aria-expanded", "true");
+			expect(document.activeElement).toBe(outside);
+			outside.remove();
+		});
+
+		it("moves focus to the first item when a link trigger is clicked after an earlier hover open", async () => {
+			const { getByText } = renderLink();
+			await wait();
+
+			const trigger = getByText("Learn");
+			hoverEvents(trigger);
+			await wait(300);
+			leaveEvents(trigger);
+			await wait(700);
+			expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+			hoverEvents(trigger);
+			clickEvents(trigger);
+			await wait(100);
+
+			expect(document.activeElement).toBe(getByText("Item A").closest("a"));
+		});
+
+		it("keeps focus off a link trigger clicked after a hover open and close", async () => {
+			const { getByText } = renderLink();
+			await wait();
+
+			const trigger = getByText("Learn");
+			hoverEvents(trigger);
+			await wait(300);
+			leaveEvents(trigger);
+			await wait(700);
+
+			hoverEvents(trigger);
+			await wait(20);
+			clickEvents(trigger);
+			await wait(100);
+
+			expect(document.activeElement).not.toBe(trigger);
+			expect(document.activeElement).toBe(getByText("Item A").closest("a"));
+		});
+
+		it("moves focus to the first item when a link trigger is hovered, left, then clicked before the hover delay", async () => {
+			const { getByText } = renderLink();
+			await wait();
+
+			const trigger = getByText("Learn");
+			hoverEvents(trigger);
+			leaveEvents(trigger);
+			await wait(20);
+			hoverEvents(trigger);
+			trigger.dispatchEvent(
+				new PointerEvent("pointerdown", {
+					pointerType: "mouse",
+					button: 0,
+					bubbles: true,
+				}),
+			);
+			trigger.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+			trigger.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+			await wait(500);
+
+			expect(trigger).toHaveAttribute("aria-expanded", "true");
+			expect(document.activeElement).toBe(getByText("Item A").closest("a"));
+		});
+
+		it("moves focus to the first item when a button trigger is clicked before the hover delay", async () => {
+			const { getByText } = renderTwo();
+			await wait();
+
+			const trigger = getByText("Learn");
+			hoverEvents(trigger);
+			clickEvents(trigger);
+			await wait(300);
+
+			expect(document.activeElement).toBe(getByText("Item A").closest("a"));
+		});
+
+		it("moves focus into the content on Enter after a hover open", async () => {
+			const { getByText } = renderTwo();
+			await wait();
+
+			const trigger = getByText("Learn");
+			await hover(trigger);
+			expect(document.activeElement).not.toBe(trigger);
+
+			trigger.focus();
+			trigger.dispatchEvent(
+				new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+			);
+			await wait(150);
+
+			expect(document.activeElement).toBe(getByText("Item A").closest("a"));
+		});
+
+		it("returns focus to the trigger when an item is clicked after a hover open", async () => {
+			const { getByText } = renderTwo();
+			await wait();
+
+			const trigger = getByText("Learn");
+			hoverEvents(trigger);
+			await wait(150);
+
+			const item = getByText("Item A").closest("a")!;
+			item.focus();
+			clickEvents(item);
+			await wait(150);
+
+			expect(trigger).toHaveAttribute("aria-expanded", "false");
+			expect(document.activeElement).toBe(trigger);
+		});
+
+		it("does not move focus into the content on Tab after a hover open", async () => {
+			const { getByText } = renderTwo();
+			await wait();
+
+			const trigger = getByText("Learn");
+			await hover(trigger);
+			trigger.focus();
+			trigger.dispatchEvent(
+				new KeyboardEvent("keydown", { key: "Tab", bubbles: true }),
+			);
+			await wait(150);
+
+			expect(document.activeElement).toBe(trigger);
+		});
+
+		it("focuses the last item on ArrowUp after a hover open", async () => {
+			const { getByText } = render(() => (
+				<NavigationMenu.Root delayDuration={50}>
+					<NavigationMenu.Menu value="learn">
+						<NavigationMenu.Trigger>Learn</NavigationMenu.Trigger>
+						<NavigationMenu.Portal>
+							<NavigationMenu.Content>
+								<NavigationMenu.Item href="#a">
+									<NavigationMenu.ItemLabel>Item A</NavigationMenu.ItemLabel>
+								</NavigationMenu.Item>
+								<NavigationMenu.Item href="#c">
+									<NavigationMenu.ItemLabel>Item C</NavigationMenu.ItemLabel>
+								</NavigationMenu.Item>
+							</NavigationMenu.Content>
+						</NavigationMenu.Portal>
+					</NavigationMenu.Menu>
+					<NavigationMenu.Viewport />
+				</NavigationMenu.Root>
+			));
+			await wait();
+
+			const trigger = getByText("Learn");
+			await hover(trigger);
+			trigger.focus();
+			trigger.dispatchEvent(
+				new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }),
+			);
+			await wait(150);
+
+			expect(document.activeElement).toBe(getByText("Item C").closest("a"));
+		});
+
+		it("moves focus into the next menu on ArrowRight after a hover open", async () => {
+			const { getByText } = renderTwo();
+			await wait();
+
+			await hover(getByText("Learn"));
+			const itemA = getByText("Item A").closest("a")!;
+			itemA.focus();
+			itemA.dispatchEvent(
+				new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+			);
+			await wait(150);
+
+			expect(document.activeElement).toBe(getByText("Item B").closest("a"));
+		});
+	});
+
 	it("does not log STRICT_READ_UNTRACKED for function-spread props", async () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		const extra = () => ({ "data-extra": "" });

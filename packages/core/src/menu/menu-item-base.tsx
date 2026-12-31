@@ -179,7 +179,12 @@ export function MenuItemBase<T extends ValidComponent = "div">(
 			if (isOpen && menuContext.openCount() !== closingOpenCount) return;
 			menuContext.close(true);
 			// The viewport follows `autoFocusMenu`, not the open state of the menu.
-			if (isOpen) optionalNavigationMenuContext?.setAutoFocusMenu(false);
+			if (isOpen) {
+				// Selecting an item moved focus into the menu, so return it to the
+				// trigger even if the menu was opened by hover.
+				optionalNavigationMenuContext?.setOpenedByHover(false);
+				optionalNavigationMenuContext?.setAutoFocusMenu(false);
+			}
 		}, delay);
 	};
 

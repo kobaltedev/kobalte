@@ -268,6 +268,7 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 						// Stay open when there is no other menu, or focus would be lost.
 						if (!optionalMenubarContext.hasNextMenu()) break;
 						context.close(true);
+						optionalNavigationMenuContext?.setOpenedByHover(false);
 						optionalMenubarContext.setAutoFocusMenu(true);
 						optionalMenubarContext.nextMenu();
 
@@ -288,6 +289,7 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 						e.preventDefault();
 						if (!optionalMenubarContext.hasPreviousMenu()) break;
 						context.close(true);
+						optionalNavigationMenuContext?.setOpenedByHover(false);
 						optionalMenubarContext.setAutoFocusMenu(true);
 						optionalMenubarContext.previousMenu();
 						break;
