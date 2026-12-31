@@ -8,6 +8,7 @@ import { createSignal, type DiagnosticEvent, OBSERVE } from "solid-js";
 import { attribution } from "solid-js/attribution";
 import { vi } from "vitest";
 
+import * as Dialog from "../dialog/index.tsx";
 import * as Popover from "../popover/index.tsx";
 import * as Select from "../select/index.tsx";
 import * as DropdownMenu from ".";
@@ -574,6 +575,109 @@ describe("DropdownMenu", () => {
 
 			expect(onOpenAutoFocus).toHaveBeenCalledTimes(1);
 			expect(document.activeElement).toBe(screen.getByText("Expelliarmus"));
+		});
+	});
+
+	describe("focus on close", () => {
+		const renderMenu = (props: {
+			onSelect?: () => void;
+			onCloseAutoFocus?: (e: Event) => void;
+		}) => {
+			const [isDialogOpen, setIsDialogOpen] = createSignal(false);
+
+			render(() => (
+				<>
+					<DropdownMenu.Root>
+						<DropdownMenu.Trigger>Actions</DropdownMenu.Trigger>
+						<DropdownMenu.Portal>
+							<DropdownMenu.Content onCloseAutoFocus={props.onCloseAutoFocus}>
+								<DropdownMenu.Item
+									onSelect={() =>
+										props.onSelect ? props.onSelect() : setIsDialogOpen(true)
+									}
+								>
+									Rename
+								</DropdownMenu.Item>
+								<DropdownMenu.Sub>
+									<DropdownMenu.SubTrigger>More</DropdownMenu.SubTrigger>
+									<DropdownMenu.Portal>
+										<DropdownMenu.SubContent>
+											<DropdownMenu.Item>Copy</DropdownMenu.Item>
+										</DropdownMenu.SubContent>
+									</DropdownMenu.Portal>
+								</DropdownMenu.Sub>
+							</DropdownMenu.Content>
+						</DropdownMenu.Portal>
+					</DropdownMenu.Root>
+					<Dialog.Root open={isDialogOpen()} onOpenChange={setIsDialogOpen}>
+						<Dialog.Portal>
+							<Dialog.Content>
+								<button type="button">Save</button>
+							</Dialog.Content>
+						</Dialog.Portal>
+					</Dialog.Root>
+					<input data-testid="input" />
+				</>
+			));
+		};
+
+		const press = async (key: string) => {
+			fireEvent.keyDown(document.activeElement!, { key });
+			// Closing, and then restoring focus after paint, each take a flush.
+			await flush();
+			await flush();
+			await flush();
+		};
+
+		const openMenu = async () => {
+			screen.getByText("Actions").focus();
+			await press("Enter");
+			expect(document.activeElement).toBe(screen.getByText("Rename"));
+		};
+
+		it("keeps focus in a dialog opened by an item", async () => {
+			renderMenu({});
+			await openMenu();
+			await press("Enter");
+
+			expect(screen.queryByRole("menu")).toBeNull();
+			expect(document.activeElement).toBe(screen.getByText("Save"));
+		});
+
+		it("keeps focus where onSelect moved it", async () => {
+			renderMenu({ onSelect: () => screen.getByTestId("input").focus() });
+			await openMenu();
+			await press("Enter");
+
+			expect(screen.queryByRole("menu")).toBeNull();
+			expect(document.activeElement).toBe(screen.getByTestId("input"));
+		});
+
+		it("returns focus to the trigger after a plain item or a submenu item", async () => {
+			renderMenu({ onSelect: () => {} });
+			await openMenu();
+			await press("Enter");
+			expect(document.activeElement).toBe(screen.getByText("Actions"));
+
+			await openMenu();
+			await press("ArrowDown");
+			await press("ArrowRight");
+			expect(document.activeElement).toBe(screen.getByText("Copy"));
+			await press("Enter");
+			expect(screen.queryByRole("menu")).toBeNull();
+			expect(document.activeElement).toBe(screen.getByText("Actions"));
+		});
+
+		it("does not focus the trigger when onCloseAutoFocus is prevented", async () => {
+			renderMenu({
+				onSelect: () => {},
+				onCloseAutoFocus: (e) => e.preventDefault(),
+			});
+			await openMenu();
+			await press("Enter");
+
+			expect(screen.queryByRole("menu")).toBeNull();
+			expect(document.activeElement).not.toBe(screen.getByText("Actions"));
 		});
 	});
 
