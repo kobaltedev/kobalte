@@ -30,6 +30,10 @@ import {
 } from "../dismissable-layer/index.ts";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { createInertOutside } from "../primitives/create-inert-outside/index.ts";
+import {
+	getDeepActiveElement,
+	getFocusReturnTarget,
+} from "../primitives/focus-return-target/index.ts";
 import { useDialogContext } from "./dialog-context.tsx";
 
 export interface DialogContentOptions {
@@ -117,6 +121,8 @@ export function DialogContent<T extends ValidComponent = "div">(
 
 	let hasInteractedOutside = false;
 	let hasPointerDownOutside = false;
+	let openerElement: Element | null = null;
+	let openerMenuTrigger: HTMLElement | undefined;
 
 	// Plain signal updated by DismissableLayer whenever a child layer registers/unregisters.
 	// Included in createInertOthers targets so portalled child overlays are not inerted. (#766)
@@ -184,9 +190,14 @@ export function DialogContent<T extends ValidComponent = "div">(
 				// Dialog.Trigger, leave the event un-prevented so createFocusTrap falls
 				// back to the element that was focused before the dialog opened. (#768)
 				const trigger = context.triggerRef();
-				if (trigger) {
+				// A dialog opened from a menu item outlives that item, so return focus
+				// to the menu's trigger instead.
+				const target = (trigger ?? openerElement)?.isConnected
+					? trigger
+					: (openerMenuTrigger ?? trigger);
+				if (target) {
 					e.preventDefault();
-					trigger.focus({ preventScroll: true });
+					target.focus({ preventScroll: true });
 				}
 			}
 		} else {
@@ -201,6 +212,11 @@ export function DialogContent<T extends ValidComponent = "div">(
 
 			hasInteractedOutside = false;
 			hasPointerDownOutside = false;
+		}
+
+		if (!untrack(context.isOpen)) {
+			openerElement = null;
+			openerMenuTrigger = undefined;
 		}
 	};
 
@@ -221,6 +237,15 @@ export function DialogContent<T extends ValidComponent = "div">(
 		enabled: () => context.contentPresent() && context.preventScroll(),
 		allowPinchZoom: true,
 	});
+
+	createEffect(
+		() => (context.isOpen() && context.modal() ? ref() : undefined),
+		(el) => {
+			if (!el) return;
+			openerElement = getDeepActiveElement(el.ownerDocument ?? document);
+			openerMenuTrigger = getFocusReturnTarget(openerElement);
+		},
+	);
 
 	createFocusTrap({
 		element: ref,
