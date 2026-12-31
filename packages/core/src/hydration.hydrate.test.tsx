@@ -20,6 +20,7 @@ declare module "vitest" {
 }
 
 import { HYDRATION_FIXTURES } from "./hydration-fixtures.tsx";
+import { DEFAULT_NOSCRIPT_CSS_FALLBACK } from "./otp-field/otp-field-style.ts";
 import * as Toast from "./toast/index.tsx";
 import { toaster } from "./toast/toaster.ts";
 
@@ -244,10 +245,16 @@ describe("Solid 2.0 end-to-end SSR -> hydrate()", () => {
 	it("preserves OTPField noscript fallback node across SSR and hydration", () => {
 		const res = hydrateFixture("otpField");
 		try {
-			expect(res.ssr.html).toContain("<noscript");
+			const noscript = /<noscript(?:\s[^>]*)?>([\s\S]*?)<\/noscript>/.exec(
+				res.ssr.html,
+			);
+			expect(noscript?.[1]).toBe(
+				`<style>${DEFAULT_NOSCRIPT_CSS_FALLBACK}</style>`,
+			);
 			expect(res.warnings).toEqual([]);
 			expect(res.errors).toEqual([]);
 			expect(res.container.querySelector("noscript")).not.toBeNull();
+			expect(res.container.querySelector("noscript style")).toBeNull();
 		} finally {
 			res.cleanup();
 		}

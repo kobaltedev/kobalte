@@ -137,4 +137,29 @@ describe("OTPField", () => {
 			removeSpy.mockRestore();
 		}
 	});
+
+	it("does not inject the noscript fallback stylesheet on client mount", () => {
+		const { container } = render(() => (
+			<OTPField.Root maxLength={6}>
+				<OTPField.Label>Vault code</OTPField.Label>
+				<OTPField.Input />
+			</OTPField.Root>
+		));
+
+		const noscript = container.querySelector("noscript");
+		expect(noscript).not.toBeNull();
+		expect(container.querySelector("noscript style")).toBeNull();
+		expect(noscript?.innerHTML).toBe("");
+	});
+
+	it("omits the noscript element when noScriptCSSFallback is null", () => {
+		const { container } = render(() => (
+			<OTPField.Root maxLength={6}>
+				<OTPField.Label>Vault code</OTPField.Label>
+				<OTPField.Input noScriptCSSFallback={null} />
+			</OTPField.Root>
+		));
+
+		expect(container.querySelector("noscript")).toBeNull();
+	});
 });

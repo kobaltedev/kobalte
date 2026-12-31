@@ -292,6 +292,68 @@ describe("DatePicker", () => {
 		});
 	});
 
+	it.each(["single", "multiple", "range"])(
+		"closes on Escape from the calendar grid in '%s' selection mode",
+		async (selectionMode) => {
+			render(() => (
+				<DatePickerExample
+					selectionMode={selectionMode}
+					placeholderValue={new Date(2024, 0, 15)}
+				/>
+			));
+
+			const trigger = screen.getByRole("button");
+			fireEvent.click(trigger);
+			await Promise.resolve();
+
+			const cell = getCell("2024-01-15");
+			cell.focus();
+			flush();
+
+			fireEvent.keyDown(cell, { key: "Escape" });
+			await Promise.resolve();
+			vi.runAllTimers();
+			await Promise.resolve();
+
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+			expect(trigger).toHaveFocus();
+		},
+	);
+
+	it("cancels a range in progress on the first Escape and closes on the second", async () => {
+		const onChangeSpy = vi.fn();
+
+		render(() => (
+			<DatePickerExample
+				selectionMode="range"
+				placeholderValue={new Date(2024, 0, 15)}
+				onChange={onChangeSpy}
+			/>
+		));
+
+		fireEvent.click(screen.getByRole("button"));
+		await Promise.resolve();
+
+		const cell = getCell("2024-01-15");
+		cell.focus();
+		fireEvent.click(cell);
+		flush();
+		expect(cell).toHaveAttribute("data-selection-start");
+
+		fireEvent.keyDown(cell, { key: "Escape" });
+		flush();
+		expect(cell).not.toHaveAttribute("data-selection-start");
+		expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+		fireEvent.keyDown(cell, { key: "Escape" });
+		await Promise.resolve();
+		vi.runAllTimers();
+		await Promise.resolve();
+
+		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+		expect(onChangeSpy).not.toHaveBeenCalled();
+	});
+
 	it("marks the root invalid with a form error for its name", () => {
 		render(() => (
 			<FormValidationContext
