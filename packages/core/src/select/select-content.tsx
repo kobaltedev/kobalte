@@ -23,6 +23,7 @@ import {
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { Popper } from "../popper/index.tsx";
 import { createInertOutside } from "../primitives/create-inert-outside/index.ts";
+import { hasFocusMovedOutside } from "../primitives/has-focus-moved-outside/index.ts";
 import { type SelectDataSet, useSelectContext } from "./select-context.tsx";
 
 export interface SelectContentOptions {
@@ -66,22 +67,6 @@ export type SelectContentProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
 > = SelectContentOptions & Partial<SelectContentCommonProps<ElementOf<T>>>;
 
-function hasFocusMovedOutside(content: HTMLElement | undefined) {
-	const doc = content?.ownerDocument ?? document;
-	const root = content?.getRootNode();
-	const activeElement =
-		root instanceof ShadowRoot && root.activeElement != null
-			? root.activeElement
-			: doc.activeElement;
-
-	return (
-		activeElement != null &&
-		activeElement !== doc.body &&
-		activeElement !== doc.documentElement &&
-		!content?.contains(activeElement)
-	);
-}
-
 /**
  * The component that pops out when the select is open.
  */
@@ -107,9 +92,8 @@ export function SelectContent<T extends ValidComponent = "div">(
 	);
 
 	const onEscapeKeyDown = (_e: KeyboardEvent) => {
-		// `createSelectableList` prevent escape key down,
-		// which prevent our `onDismiss` in `DismissableLayer` to run,
-		// so we force "close on escape" here.
+		// `SelectListbox` prevents the escape key down, which keeps `onDismiss` in
+		// `DismissableLayer` from running, so we force "close on escape" here.
 		context.close();
 	};
 

@@ -477,11 +477,12 @@ describe("FileField", () => {
 	describe("Dropzone", () => {
 		function renderAnatomy(
 			props: { allowDragAndDrop?: boolean; onFileChange?: () => void } = {},
+			onDropzoneClick?: (event: MouseEvent) => void,
 		) {
 			const result = render(() => (
 				<FileField.Root multiple {...props}>
 					<FileField.Label>Documents</FileField.Label>
-					<FileField.Dropzone data-testid="dropzone">
+					<FileField.Dropzone data-testid="dropzone" onClick={onDropzoneClick}>
 						Drop files here
 						<FileField.Trigger>Choose files</FileField.Trigger>
 					</FileField.Dropzone>
@@ -537,6 +538,27 @@ describe("FileField", () => {
 
 			fireEvent.click(dropzone);
 			expect(inputClick).toHaveBeenCalledTimes(2);
+		});
+
+		it("does not open the file dialog when 'onClick' prevents the event", () => {
+			const onFileChange = vi.fn();
+			const { trigger, dropzone, inputClick } = renderAnatomy(
+				{ onFileChange },
+				(event) => event.preventDefault(),
+			);
+
+			fireEvent.click(dropzone);
+			expect(inputClick).not.toHaveBeenCalled();
+
+			fireEvent.click(trigger);
+			expect(inputClick).toHaveBeenCalledTimes(1);
+
+			fireEvent.drop(dropzone, {
+				dataTransfer: filesDataTransfer([
+					new File(["a"], "a.txt", { type: "text/plain" }),
+				]),
+			});
+			expect(onFileChange).toHaveBeenCalledTimes(1);
 		});
 
 		it("still opens on Enter and Space when the consumer opts in to button semantics", () => {
