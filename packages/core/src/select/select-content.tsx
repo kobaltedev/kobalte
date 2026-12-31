@@ -1,11 +1,9 @@
 import { createFocusTrap } from "@solid-primitives/focus";
-import {
-	createInertOthers,
-	type FocusOutsideEvent,
-	type InteractOutsideEvent,
-	type PointerDownOutsideEvent,
+import type {
+	FocusOutsideEvent,
+	InteractOutsideEvent,
+	PointerDownOutsideEvent,
 } from "@solid-primitives/interaction";
-
 import { combineStyle } from "@solid-primitives/props";
 import { createPreventScroll } from "@solid-primitives/scroll";
 import type { JSX, ValidComponent } from "@solidjs/web";
@@ -24,6 +22,7 @@ import {
 } from "../dismissable-layer/index.ts";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { Popper } from "../popper/index.tsx";
+import { createInertOutside } from "../primitives/create-inert-outside/index.ts";
 import { type SelectDataSet, useSelectContext } from "./select-context.tsx";
 
 export interface SelectContentOptions {
@@ -126,13 +125,13 @@ export function SelectContent<T extends ValidComponent = "div">(
 
 	// Inert everything except the content (better supported equivalent to setting aria-modal).
 	// Also include nested portalled layers. See: #766
-	createInertOthers(
+	createInertOutside(
+		ref,
 		() => {
 			const el = ref();
 			return el ? [el, ...(nestedLayers() as HTMLElement[])] : [];
 		},
 		() => context.isOpen() && context.isModal(),
-		{ ignoreSelector: "[data-kb-top-layer], [data-live-announcer]" },
 	);
 
 	createPreventScroll({
