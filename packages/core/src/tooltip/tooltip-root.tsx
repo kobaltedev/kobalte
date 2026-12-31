@@ -41,6 +41,8 @@ import {
 const tooltips = new Map<string, (immediate?: boolean) => void>();
 let tooltipsCounter = 0;
 let globalWarmedUp = false;
+// The last tooltip to start warming up or to show, so that only its unmount resets them.
+let globalWarmUpOwner: string | undefined;
 let globalWarmUpTimeout: number | undefined;
 let globalCoolDownTimeout: number | undefined;
 let globalSkipDelayTimeout: number | undefined;
@@ -221,8 +223,8 @@ export function TooltipRoot(props: TooltipRootProps) {
 		closeTimeoutId = undefined;
 		closeOpenTooltips();
 		ensureTooltipEntry();
+		globalWarmUpOwner = tooltipId;
 		globalWarmedUp = true;
-		disclosureState.open();
 
 		window.clearTimeout(globalWarmUpTimeout);
 		globalWarmUpTimeout = undefined;
@@ -232,6 +234,9 @@ export function TooltipRoot(props: TooltipRootProps) {
 
 		window.clearTimeout(globalSkipDelayTimeout);
 		globalSkipDelayTimeout = undefined;
+
+		// Last, because `onOpenChange` can unmount this tooltip.
+		disclosureState.open();
 	};
 
 	const warmupTooltip = () => {
@@ -243,6 +248,7 @@ export function TooltipRoot(props: TooltipRootProps) {
 		ensureTooltipEntry();
 
 		if (!disclosureState.isOpen() && !globalWarmUpTimeout && !globalWarmedUp) {
+			globalWarmUpOwner = tooltipId;
 			globalWarmUpTimeout = window.setTimeout(() => {
 				globalWarmUpTimeout = undefined;
 				globalWarmedUp = true;
@@ -402,6 +408,16 @@ export function TooltipRoot(props: TooltipRootProps) {
 	onCleanup(() => {
 		clearTimeout(closeTimeoutId);
 		tooltips.delete(tooltipId);
+
+		if (globalWarmUpOwner === tooltipId) {
+			clearTimeout(globalWarmUpTimeout);
+			globalWarmUpTimeout = undefined;
+			globalWarmUpOwner = undefined;
+
+			if (globalCoolDownTimeout === undefined) {
+				globalWarmedUp = false;
+			}
+		}
 	});
 
 	const dataset: Accessor<TooltipDataSet> = createMemo(() => ({

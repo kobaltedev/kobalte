@@ -14,6 +14,8 @@ export interface MenuDataSet {
 export interface MenuContextValue {
 	dataset: Accessor<MenuDataSet>;
 	isOpen: Accessor<boolean>;
+	/** How many times the menu has opened. Not reactive. */
+	openCount: () => number;
 	contentPresent: Accessor<boolean>;
 	currentPlacement: Accessor<Placement>;
 	pointerGraceTimeoutId: Accessor<number>;

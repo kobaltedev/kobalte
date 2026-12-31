@@ -122,7 +122,9 @@ export function Menu(props: MenuProps) {
 		FocusStrategy | boolean
 	>((prev?: FocusStrategy | boolean) =>
 		inMenubar && isMenubarSelected() && optionalMenubarContext!.autoFocusMenu()
-			? "first"
+			? optionalNavigationMenuContext?.openedByHover()
+				? false
+				: "first"
 			: (prev ?? true),
 	);
 	const [currentPlacement, setCurrentPlacement] = createSignal<Placement>(
@@ -147,6 +149,17 @@ export function Menu(props: MenuProps) {
 		onOpenChange: (isOpen) => mergedProps.onOpenChange?.(isOpen),
 	});
 
+	// Identifies the current opening, so a delayed close can tell that the menu
+	// was closed and opened again in the meantime.
+	let openCount = 0;
+
+	createEffect(
+		() => disclosureState.isOpen(),
+		(isOpen) => {
+			if (isOpen) openCount++;
+		},
+	);
+
 	const { isMounted: contentPresent } = createPresence(
 		() => rootContext.forceMount() || disclosureState.isOpen() || undefined,
 		{ transitionDuration: 0, animations: true, element: contentRef },
@@ -157,7 +170,12 @@ export function Menu(props: MenuProps) {
 		dataSource: items,
 	});
 
+	// The strategy of the last `open()`, used when the keyboard takes over a menu
+	// opened by hover (which is already open, so nothing else would apply it).
+	let requestedStrategy: FocusStrategy | boolean = "first";
+
 	const open = (focusStrategy: FocusStrategy | boolean) => {
+		requestedStrategy = focusStrategy;
 		setFocusStrategy(focusStrategy);
 		disclosureState.open();
 	};
@@ -272,10 +290,39 @@ export function Menu(props: MenuProps) {
 				selected: isMenubarSelected(),
 				trigger: triggerRef(),
 				autoFocus: optionalMenubarContext!.autoFocusMenu(),
+				openedByHover: !!optionalNavigationMenuContext?.openedByHover(),
 			};
 		},
-		(state) => {
-			if (state?.selected) state.trigger?.focus();
+		(state, prev) => {
+			if (!state?.selected || state.openedByHover) return;
+			// When the menu was already selected (e.g. it closes after an item is
+			// selected), don't scroll back from where the item's link led.
+			state.trigger?.focus({ preventScroll: prev?.selected === true });
+		},
+	);
+
+	// A menu opened by hover has no focus. When the keyboard takes over, move
+	// focus to its first item, as a keyboard open would have done.
+	let wasOpenedByHover = false;
+	createEffect(
+		() =>
+			inMenubar &&
+			isMenubarSelected() &&
+			!!optionalNavigationMenuContext?.openedByHover(),
+		(openedByHover) => {
+			const handedOver = wasOpenedByHover && !openedByHover;
+			wasOpenedByHover = openedByHover;
+			if (!handedOver || !untrack(() => disclosureState.isOpen())) return;
+			untrack(() => {
+				const manager = listState.selectionManager();
+				manager.setFocused(true);
+				const collection = listState.collection();
+				manager.setFocusedKey(
+					requestedStrategy === "last"
+						? collection.getLastKey()
+						: collection.getFirstKey(),
+				);
+			});
 		},
 	);
 
@@ -294,6 +341,7 @@ export function Menu(props: MenuProps) {
 	const context: MenuContextValue = {
 		dataset,
 		isOpen: disclosureState.isOpen,
+		openCount: () => openCount,
 		contentPresent,
 		nestedMenus,
 		currentPlacement,
