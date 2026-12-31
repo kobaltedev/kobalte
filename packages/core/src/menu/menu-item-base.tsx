@@ -96,6 +96,13 @@ export type MenuItemBaseProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
 > = MenuItemBaseOptions & Partial<MenuItemBaseCommonProps<ElementOf<T>>>;
 
+// Fix #446
+// Requires a delay for NavigationMenu to work on mobile.
+const CLOSE_DELAY = 1;
+
+// Closes a NavigationMenu after a tap that isn't followed by a `click`.
+const MISSING_CLICK_CLOSE_DELAY = 500;
+
 /**
  * Base component for a menu item.
  */
@@ -158,21 +165,27 @@ export function MenuItemBase<T extends ValidComponent = "div">(
 		selectionManager().isFocusedKey(key()),
 	);
 
-	const onSelect = () => {
+	let closeTimeoutId: ReturnType<typeof setTimeout> | undefined;
+	let isClosePending = false;
+
+	const scheduleClose = (delay: number) => {
+		isClosePending = true;
+		clearTimeout(closeTimeoutId);
+		closeTimeoutId = setTimeout(() => {
+			isClosePending = false;
+			// `onSelect` may have closed this menu already, and another one can be
+			// open by now. The viewport is shared, so leave it to that menu.
+			const isOpen = menuContext.isOpen();
+			menuContext.close(true);
+			// The viewport follows `autoFocusMenu`, not the open state of the menu.
+			if (isOpen) optionalNavigationMenuContext?.setAutoFocusMenu(false);
+		}, delay);
+	};
+
+	const onSelect = (closeDelay = CLOSE_DELAY) => {
 		mergedProps.onSelect?.();
 
-		if (mergedProps.closeOnSelect) {
-			setTimeout(
-				() => {
-					menuContext.close(true);
-					// The viewport follows `autoFocusMenu`, not the open state of the menu.
-					optionalNavigationMenuContext?.setAutoFocusMenu(false);
-				},
-				// Fix #446
-				// Requires a delay for NavigationMenu to work on mobile.
-				1,
-			);
-		}
+		if (mergedProps.closeOnSelect) scheduleClose(closeDelay);
 	};
 
 	createDomCollectionItem<CollectionItemWithRef>({
@@ -276,7 +289,12 @@ export function MenuItemBase<T extends ValidComponent = "div">(
 
 		// Selection occurs on pointer up (main button).
 		if (!mergedProps.disabled && e.button === 0) {
-			onSelect();
+			// A tap sends its `click` in a later task. Closing the viewport before
+			// that would make the `click` miss the item, so `onClick` closes it.
+			const waitForClick =
+				optionalNavigationMenuContext !== undefined &&
+				e.pointerType !== "mouse";
+			onSelect(waitForClick ? MISSING_CLICK_CLOSE_DELAY : undefined);
 			markSelectedBeforeClick(0);
 		}
 	};
@@ -286,6 +304,8 @@ export function MenuItemBase<T extends ValidComponent = "div">(
 
 		const wasSelectedBeforeClick = selectedBeforeClick;
 		selectedBeforeClick = false;
+
+		if (isClosePending) scheduleClose(CLOSE_DELAY);
 
 		// A click without pointer or keyboard events before it (`detail === 0`),
 		// such as the default action of a screen reader or `element.click()`.

@@ -276,8 +276,11 @@ export function Menu(props: MenuProps) {
 				autoFocus: optionalMenubarContext!.autoFocusMenu(),
 			};
 		},
-		(state) => {
-			if (state?.selected) state.trigger?.focus();
+		(state, prev) => {
+			if (!state?.selected) return;
+			// When the menu was already selected (e.g. it closes after an item is
+			// selected), don't scroll back from where the item's link led.
+			state.trigger?.focus({ preventScroll: prev?.selected === true });
 		},
 	);
 
