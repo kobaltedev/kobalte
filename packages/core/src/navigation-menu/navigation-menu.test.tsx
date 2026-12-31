@@ -266,6 +266,30 @@ describe("NavigationMenu", () => {
 			expect(document.activeElement).toBe(getByText("Item A").closest("a"));
 		});
 
+		it("moves focus to the first item when a link trigger is hovered, left, then clicked before the hover delay", async () => {
+			const { getByText } = renderLink();
+			await wait();
+
+			const trigger = getByText("Learn");
+			hoverEvents(trigger);
+			leaveEvents(trigger);
+			await wait(20);
+			hoverEvents(trigger);
+			trigger.dispatchEvent(
+				new PointerEvent("pointerdown", {
+					pointerType: "mouse",
+					button: 0,
+					bubbles: true,
+				}),
+			);
+			trigger.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+			trigger.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+			await wait(500);
+
+			expect(trigger).toHaveAttribute("aria-expanded", "true");
+			expect(document.activeElement).toBe(getByText("Item A").closest("a"));
+		});
+
 		it("moves focus to the first item when a button trigger is clicked before the hover delay", async () => {
 			const { getByText } = renderTwo();
 			await wait();
