@@ -13,9 +13,19 @@
 
 import type { RangeValue, ValidationState } from "@kobalte/utils";
 import { createControllableSignal } from "@solid-primitives/controlled-signal";
+import { createFormResetListener } from "@solid-primitives/form";
 import { access } from "@solid-primitives/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createMemo, createUniqueId, merge, omit, untrack } from "solid-js";
+import {
+	createMemo,
+	createSignal,
+	createUniqueId,
+	flush,
+	merge,
+	omit,
+	type Ref,
+	untrack,
+} from "solid-js";
 import { type DateDuration, toLocalISOString } from "../calendar/date-math.ts";
 import type {
 	CalendarMultipleSelectionOptions,
@@ -36,7 +46,7 @@ import {
 	FormControlContext,
 } from "../form-control/index.ts";
 import { useLocale } from "../i18n/i18n-provider.tsx";
-import type { PolymorphicProps } from "../polymorphic/index.tsx";
+import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { Polymorphic } from "../polymorphic/index.tsx";
 import { Popover, type PopoverRootOptions } from "../popover/index.tsx";
 import {
@@ -115,8 +125,11 @@ export type DatePickerRootOptions = (
 		children?: JSX.Element;
 	};
 
-export interface DatePickerRootCommonProps {
+export interface DatePickerRootCommonProps<
+	T extends HTMLElement = HTMLElement,
+> {
 	id: string;
+	ref: Ref<T>;
 	children: JSX.Element;
 }
 
@@ -129,8 +142,8 @@ export interface DatePickerRootRenderProps extends DatePickerRootCommonProps {
 }
 
 export type DatePickerRootProps<
-	_T extends ValidComponent | HTMLElement = HTMLElement,
-> = DatePickerRootOptions & Partial<DatePickerRootCommonProps>;
+	T extends ValidComponent | HTMLElement = HTMLElement,
+> = DatePickerRootOptions & Partial<DatePickerRootCommonProps<ElementOf<T>>>;
 
 const DEFAULT_VISIBLE_DURATION: DateDuration = { months: 1 };
 
@@ -187,6 +200,7 @@ const NON_GROUP_PROP_NAMES = [
 	"defaultValue",
 	"onChange",
 	"id",
+	"ref",
 	"name",
 	"required",
 	"disabled",
@@ -239,6 +253,10 @@ const NON_FORM_CONTROL_PROP_NAMES = [
 export function DatePickerRoot<T extends ValidComponent = "div">(
 	props: PolymorphicProps<T, DatePickerRootProps<T>>,
 ) {
+	const [ref, setRef] = createSignal<HTMLElement | undefined>(undefined, {
+		ownedWrite: true,
+	});
+
 	const defaultId = `date-picker-${createUniqueId()}`;
 
 	const mergedProps = merge(
@@ -285,6 +303,16 @@ export function DatePickerRoot<T extends ValidComponent = "div">(
 		defaultValue: () => mergedProps.defaultValue,
 		onChange: (value) => (mergedProps.onChange as any)?.(value),
 	});
+
+	createFormResetListener(ref, ((e: Event) => {
+		// A canceled reset leaves the native inputs alone.
+		if (e.defaultPrevented) return;
+
+		setValue(mergedProps.defaultValue);
+		// Update the input now: the native reset that follows this event puts back
+		// its `defaultValue`, which is in sync with the value.
+		flush();
+	}) as () => void);
 
 	const closeOnSelect = createMemo(() => {
 		return (
@@ -421,6 +449,7 @@ export function DatePickerRoot<T extends ValidComponent = "div">(
 				<Popover id={mergedProps.id} {...popoverProps()}>
 					<Polymorphic<DatePickerRootRenderProps>
 						as="div"
+						ref={[setRef, untrack(() => mergedProps.ref)]}
 						role="group"
 						id={mergedProps.id}
 						aria-invalid={
