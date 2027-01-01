@@ -1,5 +1,5 @@
 import { access, type MaybeAccessor } from "@solid-primitives/utils";
-import { type Accessor, flush } from "solid-js";
+import { type Accessor, flush, untrack } from "solid-js";
 
 import { createSelectableItem } from "../../selection/index.ts";
 import { createDomCollectionItem } from "../create-dom-collection/index.ts";
@@ -55,8 +55,17 @@ export function createRovingCollectionItem<T extends HTMLElement>(
 	// focus to the first item. Commit the focused key before that runs, so a
 	// pointer or programmatic focus on any item keeps focus where it landed.
 	const onFocus = (e: FocusEvent) => {
+		const manager = props.listState().selectionManager();
+		const needsFlush = untrack(
+			() =>
+				!isDisabled() && e.target === ref() && manager.focusedKey() !== key(),
+		);
+
 		selectableItem.onFocus(e);
-		flush();
+
+		if (needsFlush) {
+			flush();
+		}
 	};
 
 	return { ...selectableItem, onFocus };
