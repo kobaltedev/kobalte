@@ -1,7 +1,9 @@
-import { visuallyHiddenStyles } from "@kobalte/utils";
+import { composeEventHandlers, visuallyHiddenStyles } from "@kobalte/utils";
 import type { ComponentProps } from "@solidjs/web";
+import { omit } from "solid-js";
 import { useFormControlContext } from "../form-control/index.ts";
 import { useTimeFieldContext } from "./time-field-context.tsx";
+import { isTimeComplete } from "./utils.ts";
 
 export interface TimeFieldHiddenInputProps extends ComponentProps<"input"> {}
 
@@ -9,19 +11,34 @@ export function TimeFieldHiddenInput(props: TimeFieldHiddenInputProps) {
 	const formControlContext = useFormControlContext();
 	const context = useTimeFieldContext();
 
+	const others = omit(props, "onFocus");
+
+	// `formattedValue` shows a missing unit as 0, so an incomplete time would be
+	// submitted as a time nobody entered, and would satisfy `required`.
+	const value = () =>
+		isTimeComplete(context.value(), context.resolvedGranularity())
+			? context.formattedValue()
+			: "";
+
+	// The browser focuses an invalid input when it blocks a form, so move on to the segments.
+	const onFocus = () => {
+		context.focusManager().focusFirst();
+	};
+
 	return (
 		<input
 			type="text"
 			tabindex={-1}
 			style={visuallyHiddenStyles}
 			name={formControlContext.name()}
-			value={context.formattedValue() || ""}
+			value={value()}
 			required={formControlContext.isRequired()}
 			disabled={formControlContext.isDisabled()}
 			readonly={formControlContext.isReadOnly()}
 			aria-hidden="true"
 			onChange={(e) => context.setValue(parseTime(e.currentTarget.value))}
-			{...props}
+			onFocus={composeEventHandlers([props.onFocus, onFocus])}
+			{...others}
 		/>
 	);
 }
