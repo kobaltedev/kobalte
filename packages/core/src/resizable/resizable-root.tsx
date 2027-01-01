@@ -416,14 +416,23 @@ export function ResizableRoot<T extends ValidComponent = "div">(
 
 	let initialSizes: number[] | null = null;
 	let altKeyCache = false;
+	let isDragRTL = false;
+
+	// The panels are laid out by the CSS direction, whatever the locale is: in RTL
+	// the first panel is on the right, and grows when its handle moves to the left.
+	const isRTL = () =>
+		p.orientation === "horizontal" &&
+		rootElement !== null &&
+		getComputedStyle(rootElement).direction === "rtl";
 
 	const onDrag = (handle: HTMLElement, delta: number, altKey: boolean) => {
 		if (initialSizes === null || altKeyCache !== altKey) {
 			initialSizes = panels().map((panel) => panel.size());
 			altKeyCache = altKey;
+			isDragRTL = isRTL();
 		}
 		deltaResize({
-			deltaPercentage: delta / rootSize(),
+			deltaPercentage: (isDragRTL ? -delta : delta) / rootSize(),
 			altKey,
 			handle,
 			panels: panels(),
@@ -432,6 +441,7 @@ export function ResizableRoot<T extends ValidComponent = "div">(
 				rootSize: rootSize(),
 				handleCursorStyle: p.handleCursorStyle,
 				orientation: p.orientation,
+				isRTL: isDragRTL,
 				setSizes,
 			},
 		});
@@ -465,9 +475,13 @@ export function ResizableRoot<T extends ValidComponent = "div">(
 			return;
 		}
 
+		const [startKey, endKey] = isRTL()
+			? ["ArrowRight", "ArrowLeft"]
+			: ["ArrowLeft", "ArrowRight"];
+
 		let deltaPercentage: number | null = null;
 		if (
-			(p.orientation === "horizontal" && event.key === "ArrowLeft") ||
+			(p.orientation === "horizontal" && event.key === startKey) ||
 			(p.orientation === "vertical" && event.key === "ArrowUp") ||
 			event.key === "Home"
 		) {
@@ -476,7 +490,7 @@ export function ResizableRoot<T extends ValidComponent = "div">(
 					? -1
 					: -resolveSize(p.keyboardDelta, rootSize());
 		} else if (
-			(p.orientation === "horizontal" && event.key === "ArrowRight") ||
+			(p.orientation === "horizontal" && event.key === endKey) ||
 			(p.orientation === "vertical" && event.key === "ArrowDown") ||
 			event.key === "End"
 		) {
@@ -499,6 +513,7 @@ export function ResizableRoot<T extends ValidComponent = "div">(
 				rootSize: rootSize(),
 				handleCursorStyle: false,
 				orientation: p.orientation,
+				isRTL: isRTL(),
 				setSizes,
 			},
 		});

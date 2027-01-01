@@ -543,6 +543,7 @@ export const deltaResize = (props: {
 		rootSize: number;
 		handleCursorStyle: boolean;
 		orientation: "horizontal" | "vertical";
+		isRTL: boolean;
 		setSizes: Setter<number[]>;
 	};
 }) => {
@@ -593,7 +594,7 @@ export const deltaResize = (props: {
 				orientation: props.resizableData.orientation,
 				desiredPercentage: props.deltaPercentage,
 				distributablePercentage: distributable,
-				revertConstraints: isPrecedingHandle,
+				revertConstraints: isPrecedingHandle !== props.resizableData.isRTL,
 			});
 		}
 
@@ -673,6 +674,7 @@ export const deltaResize = (props: {
 				orientation: props.resizableData.orientation,
 				desiredPercentage: props.deltaPercentage,
 				distributablePercentage: distributable,
+				revertConstraints: props.resizableData.isRTL,
 				betweenCollapse,
 			});
 		}
