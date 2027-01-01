@@ -1,0 +1,8 @@
+overrides:
+  "@solidjs/signals": "2.0.6"
+  "@solidjs/web": "2.0.6"
+  "solid-js": "2.0.6"
+  "@solidjs/compiler": "2.0.5"
+  "@solidjs/babel-plugin": "2.0.5"
+allowBuilds:
+  esbuild: false

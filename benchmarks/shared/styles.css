@@ -1,0 +1,315 @@
+/* Shared static CSS across ALL benchmark targets (zero CSS-in-JS / runtime variance). */
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	font-family:
+		system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+	font-size: 14px;
+	line-height: 1.4;
+	color: #111827;
+	background: #ffffff;
+}
+
+/* Not on body: Radix's scroll lock rewrites body padding, which would reflow the
+   whole page for that target only. */
+#root {
+	padding: 16px;
+}
+
+button {
+	font: inherit;
+	cursor: pointer;
+}
+
+/* Switch */
+.switch-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+	gap: 8px;
+}
+
+.switch-root {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.switch-control {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	width: 36px;
+	height: 20px;
+	padding: 2px;
+	border: 1px solid #9ca3af;
+	border-radius: 9999px;
+	background: #e5e7eb;
+	cursor: pointer;
+}
+
+.switch-control[data-checked],
+.switch-control[data-state="checked"],
+.switch-control[data-selected],
+.switch-control[aria-checked="true"] {
+	background: #2563eb;
+	border-color: #2563eb;
+}
+
+.switch-thumb {
+	display: block;
+	width: 14px;
+	height: 14px;
+	border-radius: 9999px;
+	background: #ffffff;
+	transform: translateX(0);
+}
+
+.switch-control[data-checked] .switch-thumb,
+.switch-control[data-state="checked"] .switch-thumb,
+.switch-control[data-selected] .switch-thumb,
+.switch-control[aria-checked="true"] .switch-thumb,
+.switch-thumb[data-checked],
+.switch-thumb[data-state="checked"] {
+	transform: translateX(16px);
+}
+
+/* Dialog */
+.siblings-grid {
+	display: grid;
+	grid-template-columns: repeat(10, minmax(0, 1fr));
+	gap: 4px;
+	margin-top: 12px;
+}
+
+.sibling-cell {
+	padding: 4px 6px;
+	border: 1px solid #e5e7eb;
+	border-radius: 4px;
+	font-size: 11px;
+	color: #4b5563;
+}
+
+.dialog-overlay {
+	position: fixed;
+	inset: 0;
+	background: rgba(0, 0, 0, 0.4);
+	z-index: 40;
+}
+
+.dialog-positioner {
+	position: fixed;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	z-index: 50;
+}
+
+.dialog-content {
+	position: fixed;
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%);
+	width: 420px;
+	max-width: calc(100vw - 32px);
+	padding: 20px;
+	border-radius: 8px;
+	background: #ffffff;
+	box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+	z-index: 50;
+}
+
+.dialog-positioner .dialog-content {
+	position: relative;
+	top: auto;
+	left: auto;
+	transform: none;
+}
+
+.dialog-title {
+	margin: 0 0 8px;
+	font-size: 16px;
+	font-weight: 600;
+}
+
+.dialog-description {
+	margin: 0 0 16px;
+	color: #4b5563;
+}
+
+/* Select / Listbox */
+.select-trigger,
+.btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	min-width: 220px;
+	padding: 8px 12px;
+	border: 1px solid #d1d5db;
+	border-radius: 6px;
+	background: #ffffff;
+	color: #111827;
+}
+
+.btn {
+	min-width: auto;
+}
+
+.select-content,
+.popover-content,
+.menu-content {
+	min-width: 220px;
+	max-height: 280px;
+	overflow-y: auto;
+	padding: 4px;
+	border: 1px solid #d1d5db;
+	border-radius: 6px;
+	background: #ffffff;
+	box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+	z-index: 60;
+}
+
+/* Headless UI sets its max-height inline from this variable. */
+.select-content {
+	--anchor-max-height: 280px;
+}
+
+/* Kobalte scrolls its Listbox, not the surrounding Content. Same 280px popup. */
+.select-content-static {
+	max-height: none;
+	overflow: visible;
+}
+
+.select-listbox-scroll {
+	max-height: 270px;
+	overflow-y: auto;
+}
+
+.popover-content {
+	padding: 12px;
+	max-height: none;
+}
+
+.select-listbox,
+.menu-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.select-item,
+.menu-item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 6px 10px;
+	border-radius: 4px;
+	cursor: pointer;
+	outline: none;
+}
+
+.select-item[data-highlighted],
+.select-item[data-focused],
+.select-item[data-focus],
+.menu-item[data-highlighted],
+.menu-item[data-focused],
+.menu-item[data-focus] {
+	background: #dbeafe;
+	color: #1e40af;
+}
+
+.select-item[aria-selected="true"],
+.select-item[data-selected],
+.select-item[data-state="checked"] {
+	font-weight: 600;
+}
+
+/* Composite App */
+.composite-shell {
+	display: grid;
+	gap: 16px;
+	max-width: 960px;
+}
+
+.composite-section {
+	padding: 14px;
+	border: 1px solid #e5e7eb;
+	border-radius: 8px;
+}
+
+.composite-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+}
+
+.tabs-list {
+	display: flex;
+	gap: 4px;
+	border-bottom: 1px solid #e5e7eb;
+	margin-bottom: 12px;
+}
+
+.tabs-trigger {
+	padding: 6px 12px;
+	border: none;
+	border-bottom: 2px solid transparent;
+	background: transparent;
+}
+
+.tabs-trigger[aria-selected="true"],
+.tabs-trigger[data-selected],
+.tabs-trigger[data-state="active"] {
+	border-bottom-color: #2563eb;
+	color: #2563eb;
+	font-weight: 600;
+}
+
+.checkbox-root,
+.radio-item {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	cursor: pointer;
+}
+
+.checkbox-box,
+.radio-circle {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+	border: 1px solid #6b7280;
+	border-radius: 3px;
+	background: #ffffff;
+}
+
+.radio-circle {
+	border-radius: 9999px;
+}
+
+.checkbox-box[data-checked],
+.checkbox-box[data-state="checked"],
+.checkbox-box[aria-checked="true"],
+.radio-circle[data-checked],
+.radio-circle[data-state="checked"] {
+	background: #2563eb;
+	border-color: #2563eb;
+	color: #ffffff;
+}
+
+.collapsible-content {
+	margin-top: 8px;
+	padding: 10px;
+	border-radius: 6px;
+	background: #f9fafb;
+}
