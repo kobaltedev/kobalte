@@ -173,6 +173,53 @@ describe("ColorArea (characterization)", () => {
 		expect((getByTestId("input-x") as HTMLInputElement).value).toBe("44");
 	});
 
+	it("mirrors the thumb and the pointer in RTL, like the background", () => {
+		const onChange = vi.fn();
+		const { getByTestId } = render(() => (
+			<I18nProvider locale="ar-AE">
+				<Area defaultValue={hsl("hsl(90, 50%, 40%)")} onChange={onChange} />
+			</I18nProvider>
+		));
+		flush();
+		const background = getByTestId("background");
+		const thumb = getByTestId("thumb");
+		mockSize(background);
+
+		const expectHue = (hue: string, left: string) => {
+			expect(inputValue(getByTestId("input-x"))).toBe(hue);
+			expect(thumb.style.left).toBe(left);
+		};
+
+		// The hue grows from right to left.
+		expect(background.style.background).toContain("to left");
+		expectHue("90", "75%");
+
+		fireEvent.pointerDown(background, {
+			pointerId: 1,
+			clientX: 20,
+			clientY: 50,
+		});
+		flush();
+		expectHue("288", "20%");
+
+		fireEvent.pointerMove(background, {
+			pointerId: 1,
+			clientX: 30,
+			clientY: 50,
+		});
+		flush();
+		expectHue("252", "30%");
+		fireEvent.pointerUp(background, { pointerId: 1, clientX: 30, clientY: 50 });
+		flush();
+
+		fireEvent.pointerDown(thumb, { pointerId: 1, clientX: 30, clientY: 50 });
+		fireEvent.pointerMove(thumb, { pointerId: 1, clientX: 50, clientY: 50 });
+		flush();
+		expectHue("180", "50%");
+		fireEvent.pointerUp(thumb, { pointerId: 1, clientX: 50, clientY: 50 });
+		flush();
+	});
+
 	it("does not fire onChangeEnd for keyboard steps", () => {
 		const onChangeEnd = vi.fn();
 		const { getByTestId } = render(() => <Area onChangeEnd={onChangeEnd} />);

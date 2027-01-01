@@ -64,10 +64,10 @@ export function ColorAreaBackground<T extends ValidComponent = "div">(
 
 		const xInput: [number, number] = [0, rect.width];
 
-		const xOutput: [number, number] = [
-			context.state.xMinValue(),
-			context.state.xMaxValue(),
-		];
+		const xOutput: [number, number] =
+			direction() === "ltr"
+				? [context.state.xMinValue(), context.state.xMaxValue()]
+				: [context.state.xMaxValue(), context.state.xMinValue()];
 
 		const yInput: [number, number] = [0, rect.height];
 

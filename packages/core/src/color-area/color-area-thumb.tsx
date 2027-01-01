@@ -5,6 +5,7 @@ import type { JSX, ValidComponent } from "@solidjs/web";
 import { createMemo, omit, untrack } from "solid-js";
 import { formatColorChannelValue } from "../colors/format-channel-value.ts";
 import { useFormControlContext } from "../form-control/index.ts";
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -38,6 +39,7 @@ export function ColorAreaThumb<T extends ValidComponent = "span">(
 ) {
 	const context = useColorAreaContext();
 	const formControlContext = useFormControlContext();
+	const { direction } = useLocale();
 
 	const others = omit(
 		props,
@@ -121,7 +123,11 @@ export function ColorAreaThumb<T extends ValidComponent = "span">(
 		}
 	};
 
-	const thumbPosition = createMemo(() => context.state.getThumbPosition());
+	// The background gradient is mirrored in RTL.
+	const thumbPosition = createMemo(() => {
+		const { x, y } = context.state.getThumbPosition();
+		return { x: direction() === "ltr" ? x : 1 - x, y };
+	});
 
 	return (
 		<Polymorphic<ColorAreaThumbRenderProps>

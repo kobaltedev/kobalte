@@ -213,7 +213,7 @@ export function ColorAreaRoot<T extends ValidComponent = "div">(
 				y: thumbPercent.y * height,
 			};
 		}
-		currentPosition.x += deltaX;
+		currentPosition.x += isLTR() ? deltaX : -deltaX;
 		currentPosition.y += -deltaY;
 		const xPercent = clamp(currentPosition.x / width, 0, 1);
 		const yPercent = clamp(currentPosition.y / height, 0, 1);
