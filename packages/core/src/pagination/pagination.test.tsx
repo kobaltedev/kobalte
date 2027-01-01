@@ -411,6 +411,39 @@ describe("Pagination", () => {
 		},
 	);
 
+	it("does not change the page or follow the link of a disabled item", () => {
+		const onPageChange = vi.fn();
+
+		const { getByText } = render(() => (
+			<Pagination.Root
+				count={3}
+				onPageChange={onPageChange}
+				itemComponent={(props) => (
+					<Pagination.Item
+						as="a"
+						href={`#${props.page}`}
+						page={props.page}
+						disabled={props.page === 2}
+					>
+						Page {props.page}
+					</Pagination.Item>
+				)}
+				ellipsisComponent={() => <></>}
+			>
+				<Pagination.Items />
+			</Pagination.Root>
+		));
+
+		// fireEvent returns false when the default action was prevented.
+		expect(fireEvent.click(getByText("Page 2"))).toBe(false);
+		flush();
+		expect(onPageChange).not.toHaveBeenCalled();
+
+		expect(fireEvent.click(getByText("Page 3"))).toBe(true);
+		flush();
+		expect(onPageChange).toHaveBeenCalledWith(3);
+	});
+
 	it("does not follow links while disabled", () => {
 		const { getByText } = render(() => (
 			<Pagination.Root

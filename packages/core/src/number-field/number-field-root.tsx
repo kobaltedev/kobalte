@@ -519,18 +519,17 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 		() => {
 			const rawValue = mergedProps.rawValue;
 			if (rawValue === undefined) return { rawValue, next: "" };
-			if (Number.isNaN(rawValue) || !mergedProps.format) {
-				return { rawValue, next: rawValue };
-			}
+			if (Number.isNaN(rawValue)) return { rawValue, next: "" };
+			if (!mergedProps.format) return { rawValue, next: rawValue };
 			return { rawValue, next: formatNumber(clampRawValue(rawValue)) };
 		},
 		({ rawValue, next }) => {
 			// The compute also re-runs when the format, bounds or locale change;
 			// only a new `rawValue` is applied, as before.
-			if (rawValue === lastRawValue) return;
+			if (Object.is(rawValue, lastRawValue)) return;
 			lastRawValue = rawValue;
-			if (rawValue === untrack(context.rawValue)) return;
-			if (Number.isNaN(rawValue)) return;
+			// An empty field is `NaN` too, and so is one where only "-" is typed.
+			if (Object.is(rawValue, untrack(context.rawValue))) return;
 			setValue(next);
 		},
 		{ defer: true },
