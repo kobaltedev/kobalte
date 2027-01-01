@@ -14,9 +14,9 @@ import {
 	type ParentProps,
 } from "solid-js";
 
-import { useLocale } from "../i18n/index.tsx";
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import { MenuRoot, type MenuRootOptions } from "../menu/index.ts";
-import { createDisclosureState } from "../primitives/index.ts";
+import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
 import {
 	ContextMenuContext,
 	type ContextMenuContextValue,
@@ -39,10 +39,14 @@ export function ContextMenuRoot(props: ContextMenuRootProps) {
 	const mergedProps = merge(
 		{
 			id: defaultId,
-			placement: direction() === "rtl" ? "left-start" : "right-start",
+			get placement() {
+				return direction() === "rtl"
+					? ("left-start" as const)
+					: ("right-start" as const);
+			},
 			gutter: 2,
 			shift: 2,
-		} as const,
+		},
 		props,
 	);
 

@@ -23,6 +23,7 @@ import {
 	untrack,
 } from "solid-js";
 
+import { getCachedDateTimeFormat } from "../i18n/create-date-formatter.ts";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -40,7 +41,17 @@ import {
 import { createCalendarState } from "./create-calendar-state.ts";
 import type { DateDuration } from "./date-math.ts";
 import type { DateAlignment, DateValue } from "./types.ts";
-import { getVisibleRangeDescription } from "./utils.ts";
+
+const LABEL_DATE_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
+	weekday: "long",
+	day: "numeric",
+	month: "long",
+	year: "numeric",
+};
+
+const CELL_DATE_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
+	day: "numeric",
+};
 
 export interface CalendarSingleSelectionOptions {
 	/** The selection mode of the calendar. */
@@ -213,19 +224,17 @@ export function CalendarRoot<T extends ValidComponent = "div">(
 
 	const state = createCalendarState(mergedProps);
 
-	const visibleRangeDescription = createMemo(() => {
-		return getVisibleRangeDescription(
-			state.locale(),
-			state.translations(),
-			state.startDate(),
-			state.endDate(),
-			true,
-		);
-	});
+	const labelDateFormatter = createMemo(() =>
+		getCachedDateTimeFormat(state.locale(), LABEL_DATE_FORMAT_OPTIONS),
+	);
+
+	const cellDateFormatter = createMemo(() =>
+		getCachedDateTimeFormat(state.locale(), CELL_DATE_FORMAT_OPTIONS),
+	);
 
 	const ariaLabel = createMemo(() => {
 		return (
-			[mergedProps["aria-label"], visibleRangeDescription()]
+			[mergedProps["aria-label"], state.visibleRangeDescription()]
 				.filter(Boolean)
 				.join(", ") || undefined
 		);
@@ -251,6 +260,8 @@ export function CalendarRoot<T extends ValidComponent = "div">(
 	const context: CalendarContextValue = {
 		dataset,
 		rootRef: ref,
+		labelDateFormatter,
+		cellDateFormatter,
 		...state,
 	};
 

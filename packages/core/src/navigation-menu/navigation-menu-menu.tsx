@@ -39,35 +39,47 @@ export function NavigationMenuMenu(props: NavigationMenuMenuProps) {
 
 	const [forceMount, setForceMount] = createSignal(false);
 
-	const animationEnd = () => {
-		if (menubarContext.value() !== value()) {
-			setForceMount(false);
-		}
-
-		context.viewportRef()?.removeEventListener("animationend", animationEnd);
-		context.viewportRef()?.removeEventListener("animationcancel", animationEnd);
-	};
-
 	createEffect(
 		() => menubarContext.value(),
 		(contextValue) => {
 			if (contextValue === untrack(value)) {
 				setForceMount(true);
-			} else {
-				const viewportRef = untrack(() => context.viewportRef());
+				return;
+			}
 
-				if (
-					!viewportRef ||
-					["", "none"].includes(
-						window.getComputedStyle(viewportRef).animationName,
-					)
-				) {
+			// Inactive menus do not need to query computed styles or wait for animationend.
+			if (!untrack(forceMount)) {
+				return;
+			}
+
+			const viewportRef = untrack(() => context.viewportRef());
+			if (!viewportRef) {
+				setForceMount(false);
+				return;
+			}
+
+			const animationName = window.getComputedStyle(viewportRef).animationName;
+			if (animationName === "" || animationName === "none") {
+				setForceMount(false);
+				return;
+			}
+
+			const animationEnd = () => {
+				if (untrack(menubarContext.value) !== untrack(value)) {
 					setForceMount(false);
-					return;
 				}
 
-				viewportRef.addEventListener("animationend", animationEnd);
-			}
+				viewportRef.removeEventListener("animationend", animationEnd);
+				viewportRef.removeEventListener("animationcancel", animationEnd);
+			};
+
+			viewportRef.addEventListener("animationend", animationEnd);
+			viewportRef.addEventListener("animationcancel", animationEnd);
+
+			return () => {
+				viewportRef.removeEventListener("animationend", animationEnd);
+				viewportRef.removeEventListener("animationcancel", animationEnd);
+			};
 		},
 	);
 

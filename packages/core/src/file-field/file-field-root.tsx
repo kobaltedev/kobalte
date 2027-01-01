@@ -1,5 +1,4 @@
 import type { ValidationState } from "@kobalte/utils";
-import type { UploadFile } from "@solid-primitives/upload";
 import type { ValidComponent } from "@solidjs/web";
 import {
 	createSignal,
@@ -7,7 +6,9 @@ import {
 	createUniqueId,
 	merge,
 	omit,
+	onCleanup,
 	snapshot,
+	untrack,
 } from "solid-js";
 import {
 	createFormControl,
@@ -27,6 +28,7 @@ import {
 import {
 	FileFieldContext,
 	type FileFieldContextValue,
+	type UploadFile,
 } from "./file-field-context.tsx";
 import type { Accept, Details, FileError, FileRejection } from "./types.ts";
 import { getFiles, parseAcceptedTypes } from "./util.ts";
@@ -161,21 +163,24 @@ export function FileField<T extends ValidComponent = "div">(
 		);
 
 		const uploadAcceptedFiles = acceptedFiles.map(toUploadFile);
+		const listedFiles = snapshot(acceptedFilesState).map((f) => f.file);
 
 		if (mergedProps.multiple) {
+			setInputFiles([...listedFiles, ...acceptedFiles]);
 			setAcceptedFilesState((prevAcceptedFiles) => [
 				...prevAcceptedFiles,
 				...uploadAcceptedFiles,
 			]);
-			setRejectedFilesState(() => rejectedFiles);
 		} else {
+			setInputFiles(acceptedFiles.length === 1 ? acceptedFiles : listedFiles);
 			if (acceptedFiles.length > 0 && acceptedFiles.length === 1) {
+				for (const prevFile of snapshot(acceptedFilesState)) {
+					URL.revokeObjectURL(prevFile.source);
+				}
 				setAcceptedFilesState(() => [uploadAcceptedFiles[0]]);
-				setRejectedFilesState(() => rejectedFiles);
-			} else if (rejectedFiles.length > 0 && rejectedFiles.length === 1) {
-				setRejectedFilesState(() => rejectedFiles);
 			}
 		}
+		setRejectedFilesState(() => rejectedFiles);
 
 		// trigger on file accept
 		mergedProps.onFileAccept?.(acceptedFiles);
@@ -189,7 +194,8 @@ export function FileField<T extends ValidComponent = "div">(
 		mergedProps.onFileChange?.({ acceptedFiles, rejectedFiles });
 	};
 
-	// A file input that still holds a deleted file submits it, and fires no change event when it is picked again.
+	// The input submits the files it holds, and fires no change event when they are picked again.
+	// Left alone it holds the last pick, so also rejected or deleted files, but no dropped ones.
 	const setInputFiles = (files: File[]) => {
 		const input = fileInputRef();
 		if (!input) {
@@ -203,7 +209,9 @@ export function FileField<T extends ValidComponent = "div">(
 			}
 			input.files = dataTransfer.files;
 		} catch {
-			input.value = "";
+			if (Array.from(input.files ?? []).some((f) => !files.includes(f))) {
+				input.value = "";
+			}
 		}
 	};
 
@@ -221,9 +229,15 @@ export function FileField<T extends ValidComponent = "div">(
 		// trigger on change
 		mergedProps.onFileChange?.({
 			acceptedFiles: remainingAcceptedFiles,
-			rejectedFiles: [...snapshot(rejectedFilesState)],
+			rejectedFiles: [],
 		});
 	};
+
+	onCleanup(() => {
+		for (const file of untrack(() => snapshot(acceptedFilesState))) {
+			URL.revokeObjectURL(file.source);
+		}
+	});
 
 	// `merge` treats an explicit `undefined` as a value, so fall back to the default when reading.
 	const id = () => mergedProps.id ?? defaultId;

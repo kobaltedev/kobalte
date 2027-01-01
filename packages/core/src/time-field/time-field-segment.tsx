@@ -6,7 +6,6 @@
  * https://github.com/adobe/react-spectrum/blob/a98da553e73ca70bb3215a106878fa98fac826f2/packages/%40react-aria/datepicker/src/useDateSegment.ts
  */
 
-import { NumberParser } from "@internationalized/number";
 import { callHandler } from "@kobalte/utils";
 import { isIOS, isMac } from "@solid-primitives/platform";
 import type { ComponentProps, JSX, ValidComponent } from "@solidjs/web";
@@ -24,9 +23,11 @@ import {
 } from "solid-js";
 
 import { useFormControlContext } from "../form-control/index.ts";
-import { createFilter, useLocale } from "../i18n/index.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
-import * as SpinButton from "../spin-button/index.tsx";
+import {
+	SpinButtonRoot,
+	type SpinButtonRootRenderProps,
+} from "../spin-button/spin-button-root.tsx";
 import { useTimeFieldContext } from "./time-field-context.tsx";
 import type { SegmentType, Time } from "./types.ts";
 
@@ -54,7 +55,7 @@ export interface TimeFieldSegmentCommonProps<
 
 export interface TimeFieldSegmentRenderProps
 	extends TimeFieldSegmentCommonProps,
-		SpinButton.SpinButtonRootRenderProps {
+		SpinButtonRootRenderProps {
 	tabindex: string | number | false | undefined;
 	contenteditable: boolean | undefined;
 	inputmode: string | false | undefined;
@@ -102,16 +103,14 @@ export function TimeFieldSegment<T extends ValidComponent = "div">(
 		"children",
 	);
 
-	const { locale } = useLocale();
-
 	const resolvedChildren = children(() => mergedProps.children);
 
 	let enteredKeys = "";
 	let composition: string | null = "";
 
 	// spin buttons cannot be focused with VoiceOver on iOS.
-	const touchPropOverrides = createMemo(() => {
-		return (
+	const touchPropOverrides = createMemo<ComponentProps<"div">>(
+		() =>
 			isIOS
 				? {
 						role: "textbox",
@@ -120,9 +119,9 @@ export function TimeFieldSegment<T extends ValidComponent = "div">(
 						"aria-valuetext": undefined,
 						"aria-valuenow": undefined,
 					}
-				: {}
-		) as ComponentProps<"div">;
-	});
+				: {},
+		{ ssrSource: "client", loadingValue: {} },
+	);
 
 	const firstSegment = createMemo(() => context.segments()[0]);
 
@@ -164,16 +163,19 @@ export function TimeFieldSegment<T extends ValidComponent = "div">(
 			: "numeric";
 	});
 
-	// Safari dayPeriod option doesn't work...
-	const filter = createFilter({ sensitivity: "base" });
-
-	const numberParser = createMemo(() => {
-		return new NumberParser(locale(), {
-			maximumFractionDigits: 0,
-		});
-	});
+	const { filter, numberParser } = context;
 
 	const maxValue = () => (mergedProps.segment === "hour" ? 23 : 59);
+
+	const is12Hour = () =>
+		mergedProps.segment === "hour" && context.hourCycle() === 12;
+
+	/** Turns an hour from 1 to 12 into the 24-hour value of the current day period. */
+	const from12Hour = (hour: number) =>
+		(hour % 12) +
+		((context.value()?.hour ?? context.placeholder()?.hour ?? 0) >= 12
+			? 12
+			: 0);
 
 	const onBackspaceKeyDown = () => {
 		if (
@@ -193,16 +195,16 @@ export function TimeFieldSegment<T extends ValidComponent = "div">(
 
 		if (formControlContext.isReadOnly()) return;
 
-		let newValue = (context.value()?.[mergedProps.segment] ?? 0)
-			.toString()
-			.slice(0, -1);
+		let newValue = (getValue() ?? 0).toString().slice(0, -1);
 		const parsed = numberParser().parse(newValue);
 		newValue = parsed === 0 ? "" : newValue;
 
 		if (newValue.length === 0 || parsed === 0) {
 			context.setValue({ [mergedProps.segment]: undefined });
 		} else {
-			context.setValue({ [mergedProps.segment]: parsed });
+			context.setValue({
+				[mergedProps.segment]: is12Hour() ? from12Hour(parsed) : parsed,
+			});
 		}
 		enteredKeys = newValue;
 	};
@@ -259,35 +261,29 @@ export function TimeFieldSegment<T extends ValidComponent = "div">(
 					return;
 				}
 
+				// Typed digits are checked against what the segment shows.
+				const maxInput = is12Hour() ? 12 : maxValue();
 				let numberValue = numberParser().parse(newValue);
-				let allowsZero = true;
 
-				if (mergedProps.segment === "hour" && context.hourCycle() === 12) {
-					allowsZero = false;
-					if (numberValue >= 12) {
-						numberValue = numberParser().parse(key);
-					}
-
-					if ((context.value()?.hour ?? 0) >= 12) {
-						numberValue += 12;
-					}
-				}
-
-				if (numberValue > maxValue()) {
+				if (numberValue > maxInput) {
 					numberValue = numberParser().parse(key);
 				}
 
 				if (Number.isNaN(numberValue)) return;
 
-				const shouldSetValue = numberValue !== 0 || allowsZero;
+				const shouldSetValue = numberValue !== 0 || !is12Hour();
 
 				if (shouldSetValue) {
-					context.setValue({ [mergedProps.segment]: numberValue });
+					context.setValue({
+						[mergedProps.segment]: is12Hour()
+							? from12Hour(numberValue)
+							: numberValue,
+					});
 				}
 
 				if (
-					Number(`${numberValue}0`) > maxValue() ||
-					newValue.length >= String(maxValue).length
+					Number(`${numberValue}0`) > maxInput ||
+					newValue.length >= String(maxInput).length
 				) {
 					enteredKeys = "";
 					if (shouldSetValue) {
@@ -455,10 +451,9 @@ export function TimeFieldSegment<T extends ValidComponent = "div">(
 			cycleDayPeriod();
 			return;
 		}
-		if (mergedProps.segment === "hour" && context.hourCycle() === 12) {
-			if ((context.value()?.hour ?? 0) >= 12) context.setValue({ hour: 12 });
-			else context.setValue({ hour: 0 });
-		} else context.setValue({ [mergedProps.segment]: 0 });
+		context.setValue({
+			[mergedProps.segment]: is12Hour() ? from12Hour(12) : 0,
+		});
 	};
 
 	const onIncrementToMax = () => {
@@ -467,10 +462,9 @@ export function TimeFieldSegment<T extends ValidComponent = "div">(
 			cycleDayPeriod();
 			return;
 		}
-		if (mergedProps.segment === "hour" && context.hourCycle() === 12) {
-			if ((context.value()?.hour ?? 0) >= 12) context.setValue({ hour: 24 });
-			else context.setValue({ hour: 12 });
-		} else context.setValue({ [mergedProps.segment]: maxValue() });
+		context.setValue({
+			[mergedProps.segment]: is12Hour() ? from12Hour(11) : maxValue(),
+		});
 	};
 
 	createEffect(
@@ -521,7 +515,7 @@ export function TimeFieldSegment<T extends ValidComponent = "div">(
 
 	return (
 		<>
-			<SpinButton.Root
+			<SpinButtonRoot
 				ref={[setRef, untrack(() => mergedProps.ref)]}
 				tabindex={formControlContext.isDisabled() ? undefined : 0}
 				value={getValue()}
@@ -570,7 +564,7 @@ export function TimeFieldSegment<T extends ValidComponent = "div">(
 				>
 					{resolvedChildren()}
 				</Show>
-			</SpinButton.Root>
+			</SpinButtonRoot>
 
 			<Show
 				when={

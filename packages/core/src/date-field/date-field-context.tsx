@@ -1,5 +1,7 @@
+import type { NumberParser } from "@internationalized/number";
 import type { FocusGroup } from "@solid-primitives/focus";
 import { type Accessor, createContext, useContext } from "solid-js";
+import type { Filter } from "../i18n/index.tsx";
 import type { DateFieldIntlTranslations } from "./date-field.intl.ts";
 import type {
 	DateFieldGranularity,
@@ -25,6 +27,13 @@ export interface DateFieldContextValue {
 	setInputRef: (el: HTMLElement) => void;
 	valueDescriptionId: Accessor<string | undefined>;
 	generateId: (part: string) => string;
+
+	numberParser: Accessor<NumberParser>;
+	filter: Filter;
+	monthDateFormatter: Accessor<Intl.DateTimeFormat>;
+	hourDateFormatter: Accessor<Intl.DateTimeFormat>;
+	am: Accessor<string>;
+	pm: Accessor<string>;
 
 	increment(type: SegmentType): void;
 	decrement(type: SegmentType): void;

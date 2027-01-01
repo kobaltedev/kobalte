@@ -1,6 +1,6 @@
 {
 	"name": "@kobalte/core",
-	"version": "2.1.1",
+	"version": "2.2.0",
 	"private": false,
 	"description": "Unstyled components and primitives for building accessible web apps and design systems with SolidJS.",
 	"keywords": [
@@ -36,14 +36,10 @@
 			"default": "./dist/*/index.js"
 		}
 	},
-	"main": "dist/index.js",
-	"module": "dist/index.js",
-	"types": "dist/index.d.ts",
 	"typesVersions": {
 		"*": {
 			"*": [
-				"./dist/*/index.d.ts",
-				"./dist/index.d.ts"
+				"./dist/*/index.d.ts"
 			]
 		}
 	},
@@ -56,7 +52,8 @@
 		"dev": "vite serve dev --host",
 		"test": "vitest run",
 		"test:ssr": "vitest run --config vite.ssr.config.ts",
-		"test:all": "pnpm run test && pnpm run test:ssr",
+		"test:hydrate": "vitest run --config vite.hydrate.config.ts",
+		"test:all": "pnpm run test && pnpm run test:ssr && pnpm run test:hydrate",
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
@@ -70,14 +67,11 @@
 		"@solid-primitives/focus": "catalog:",
 		"@solid-primitives/form": "catalog:",
 		"@solid-primitives/interaction": "catalog:",
-		"@solid-primitives/keyboard": "catalog:",
 		"@solid-primitives/platform": "catalog:",
 		"@solid-primitives/props": "catalog:",
-		"@solid-primitives/refs": "catalog:",
 		"@solid-primitives/resize-observer": "catalog:",
 		"@solid-primitives/presence": "catalog:",
 		"@solid-primitives/scroll": "catalog:",
-		"@solid-primitives/upload": "catalog:",
 		"@solid-primitives/utils": "catalog:"
 	},
 	"devDependencies": {

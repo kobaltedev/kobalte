@@ -17,6 +17,9 @@ export interface NavigationMenuContextValue {
 	skipDelayDuration: Accessor<number>;
 	autoFocusMenu: Accessor<boolean>;
 	setAutoFocusMenu: Setter<boolean>;
+	/** Whether the open menu was opened by hovering its trigger, so focus stays put. */
+	openedByHover: Accessor<boolean>;
+	setOpenedByHover: Setter<boolean>;
 	startLeaveTimer: () => void;
 	cancelLeaveTimer: () => void;
 	rootRef: Accessor<HTMLElement | undefined>;

@@ -12,7 +12,8 @@
  * https://github.com/ariakit/ariakit/blob/8a13899ff807bbf39f3d89d2d5964042ba4d5287/packages/ariakit/src/button/button.ts
  */
 
-import type { ValidComponent } from "@solidjs/web";
+import { composeEventHandlers } from "@kobalte/utils";
+import type { JSX, ValidComponent } from "@solidjs/web";
 import {
 	createMemo,
 	createSignal,
@@ -27,7 +28,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
-import { createTagName } from "../primitives/index.ts";
+import { createTagName } from "../primitives/create-tag-name/index.ts";
 import { isButton } from "./is-button.ts";
 
 export interface ButtonRootOptions {}
@@ -35,7 +36,9 @@ export interface ButtonRootOptions {}
 export interface ButtonRootCommonProps<T extends HTMLElement = HTMLElement> {
 	/** Whether the button is disabled. */
 	disabled: boolean | undefined;
-	type: string | undefined;
+	type: T extends HTMLButtonElement
+		? JSX.ButtonHTMLAttributes<T>["type"]
+		: string | undefined;
 	ref: Ref<T>;
 	tabindex: number | string | undefined;
 }
@@ -50,6 +53,13 @@ export type ButtonRootProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
 > = ButtonRootOptions & Partial<ButtonRootCommonProps<ElementOf<T>>>;
 
+/** Handled by the button, but typed by the components built on it. */
+interface ButtonRootElementProps {
+	onKeyDown: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent>;
+	onKeyUp: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent>;
+	onBlur: JSX.EventHandlerUnion<HTMLElement, FocusEvent>;
+}
+
 /**
  * Button enables users to trigger an action or event, such as submitting a form,
  * opening a dialog, canceling an action, or performing a delete operation.
@@ -62,9 +72,25 @@ export function ButtonRoot<T extends ValidComponent = "button">(
 		ownedWrite: true,
 	});
 
-	const mergedProps = merge({ type: "button" }, props as ButtonRootProps);
+	const mergedProps = merge(
+		{ type: "button" },
+		props as ButtonRootProps &
+			Partial<ButtonRootElementProps> & {
+				role?: ButtonRootRenderProps["role"];
+			},
+	);
 
-	const others = omit(mergedProps, "ref", "type", "disabled");
+	const others = omit(
+		mergedProps,
+		"ref",
+		"type",
+		"disabled",
+		"role",
+		"tabindex",
+		"onKeyDown",
+		"onKeyUp",
+		"onBlur",
+	);
 
 	const tagName = createTagName(ref, () => "button");
 
@@ -86,16 +112,69 @@ export function ButtonRoot<T extends ValidComponent = "button">(
 		return tagName() === "a" && ref()?.getAttribute("href") != null;
 	});
 
+	// Browsers only turn key presses into clicks for native buttons and links.
+	const isActivationKey = (e: KeyboardEvent) =>
+		(e.key === "Enter" || e.key === " ") &&
+		!e.isComposing &&
+		!e.altKey &&
+		!e.ctrlKey &&
+		!e.metaKey &&
+		e.target === e.currentTarget &&
+		!e.defaultPrevented &&
+		!mergedProps.disabled &&
+		!isNativeButton() &&
+		!isNativeInput() &&
+		!isNativeLink();
+
+	let isSpaceDown = false;
+
+	// Like a native button, activate on key down for Enter and on key up for Space.
+	const onKeyDown: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent> = (e) => {
+		if (!isActivationKey(e)) {
+			return;
+		}
+
+		// Keep Space from scrolling the page.
+		e.preventDefault();
+
+		if (e.key === " ") {
+			isSpaceDown = true;
+		} else if (!e.repeat) {
+			e.currentTarget.click();
+		}
+	};
+
+	const onKeyUp: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent> = (e) => {
+		if (e.key !== " " || !isSpaceDown) {
+			return;
+		}
+
+		isSpaceDown = false;
+
+		if (isActivationKey(e)) {
+			e.currentTarget.click();
+		}
+	};
+
+	const onBlur = () => {
+		isSpaceDown = false;
+	};
+
 	return (
-		<Polymorphic<ButtonRootRenderProps>
+		<Polymorphic<ButtonRootRenderProps & ButtonRootElementProps>
 			as="button"
 			ref={[setRef, untrack(() => mergedProps.ref)]}
 			type={isNativeButton() || isNativeInput() ? mergedProps.type : undefined}
-			role={!isNativeButton() && !isNativeLink() ? "button" : undefined}
+			// `??` because components built on the button pass `undefined` for the default.
+			role={
+				mergedProps.role ??
+				(!isNativeButton() && !isNativeLink() ? "button" : undefined)
+			}
 			tabindex={
-				!isNativeButton() && !isNativeLink() && !mergedProps.disabled
+				mergedProps.tabindex ??
+				(!isNativeButton() && !isNativeLink() && !mergedProps.disabled
 					? 0
-					: undefined
+					: undefined)
 			}
 			disabled={
 				isNativeButton() || isNativeInput() ? mergedProps.disabled : undefined
@@ -106,6 +185,9 @@ export function ButtonRoot<T extends ValidComponent = "button">(
 					: undefined
 			}
 			data-disabled={mergedProps.disabled ? "" : undefined}
+			onKeyDown={composeEventHandlers([mergedProps.onKeyDown, onKeyDown])}
+			onKeyUp={composeEventHandlers([mergedProps.onKeyUp, onKeyUp])}
+			onBlur={composeEventHandlers([mergedProps.onBlur, onBlur])}
 			{...others}
 		/>
 	);

@@ -1,6 +1,6 @@
 import { captureReactivityDiagnostics } from "@kobalte/tests";
 import { render } from "@solidjs/testing-library";
-import { createSignal, flush } from "solid-js";
+import { createSignal, flush, untrack } from "solid-js";
 
 import {
 	type ColorModeContextType,
@@ -104,6 +104,30 @@ describe("ColorModeProvider", () => {
 			expect(diagnostics.messages()).toEqual([]);
 		} finally {
 			diagnostics.stop();
+		}
+	});
+
+	it("returns stored localStorage colorMode immediately on first read in client-only renders", () => {
+		localStorage.setItem("kb-color-mode", "dark");
+		try {
+			let firstReadMode: string | undefined;
+
+			const Probe = () => {
+				const { colorMode } = useColorMode();
+				firstReadMode = untrack(colorMode);
+				return <span data-testid="mode">{colorMode()}</span>;
+			};
+
+			const { getByTestId } = render(() => (
+				<ColorModeProvider initialColorMode="light">
+					<Probe />
+				</ColorModeProvider>
+			));
+
+			expect(firstReadMode).toBe("dark");
+			expect(getByTestId("mode")).toHaveTextContent("dark");
+		} finally {
+			localStorage.removeItem("kb-color-mode");
 		}
 	});
 });

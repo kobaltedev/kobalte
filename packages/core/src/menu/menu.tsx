@@ -6,7 +6,6 @@
  * https://github.com/radix-ui/primitives/blob/81b25f4b40c54f72aeb106ca0e64e1e09655153e/packages/react/menu/src/Menu.tsx
  */
 
-import { createInertOthers } from "@solid-primitives/interaction";
 import { createPresence } from "@solid-primitives/presence";
 import {
 	type Accessor,
@@ -25,15 +24,15 @@ import { useOptionalMenubarContext } from "../menubar/menubar-context.tsx";
 import { useOptionalNavigationMenuContext } from "../navigation-menu/navigation-menu-context.tsx";
 import { Popper, type PopperRootOptions } from "../popper/index.tsx";
 import type { Placement } from "../popper/utils.ts";
+import type { CollectionItemWithRef } from "../primitives/create-collection/index.ts";
+import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
 import {
 	createDomCollection,
 	useOptionalDomCollectionContext,
 } from "../primitives/create-dom-collection/index.ts";
-import {
-	type CollectionItemWithRef,
-	createDisclosureState,
-	createRegisterId,
-} from "../primitives/index.ts";
+import { createInertOutside } from "../primitives/create-inert-outside/index.ts";
+import { createRegisterId } from "../primitives/create-register-id/index.ts";
+import { hasFocusMovedOutside } from "../primitives/has-focus-moved-outside/index.ts";
 import type { FocusStrategy } from "../selection/index.ts";
 import {
 	MenuContext,
@@ -124,7 +123,9 @@ export function Menu(props: MenuProps) {
 		FocusStrategy | boolean
 	>((prev?: FocusStrategy | boolean) =>
 		inMenubar && isMenubarSelected() && optionalMenubarContext!.autoFocusMenu()
-			? "first"
+			? optionalNavigationMenuContext?.openedByHover()
+				? false
+				: "first"
 			: (prev ?? true),
 	);
 	const [currentPlacement, setCurrentPlacement] = createSignal<Placement>(
@@ -149,6 +150,17 @@ export function Menu(props: MenuProps) {
 		onOpenChange: (isOpen) => mergedProps.onOpenChange?.(isOpen),
 	});
 
+	// Identifies the current opening, so a delayed close can tell that the menu
+	// was closed and opened again in the meantime.
+	let openCount = 0;
+
+	createEffect(
+		() => disclosureState.isOpen(),
+		(isOpen) => {
+			if (isOpen) openCount++;
+		},
+	);
+
 	const { isMounted: contentPresent } = createPresence(
 		() => rootContext.forceMount() || disclosureState.isOpen() || undefined,
 		{ transitionDuration: 0, animations: true, element: contentRef },
@@ -159,7 +171,12 @@ export function Menu(props: MenuProps) {
 		dataSource: items,
 	});
 
+	// The strategy of the last `open()`, used when the keyboard takes over a menu
+	// opened by hover (which is already open, so nothing else would apply it).
+	let requestedStrategy: FocusStrategy | boolean = "first";
+
 	const open = (focusStrategy: FocusStrategy | boolean) => {
+		requestedStrategy = focusStrategy;
 		setFocusStrategy(focusStrategy);
 		disclosureState.open();
 	};
@@ -177,20 +194,28 @@ export function Menu(props: MenuProps) {
 		disclosureState.toggle();
 	};
 
-	const _focusContent = () => {
+	const _focusContent = (onlyIfFocusedInside = false) => {
 		const content = contentRef();
-
-		if (content) {
-			content.focus({ preventScroll: true });
-			listState.selectionManager().setFocused(true);
-			listState.selectionManager().setFocusedKey(undefined);
+		if (!content) {
+			return;
 		}
+
+		if (
+			onlyIfFocusedInside &&
+			untrack(() => hasFocusMovedOutside(content, nestedMenus()))
+		) {
+			return;
+		}
+
+		content.focus({ preventScroll: true });
+		listState.selectionManager().setFocused(true);
+		listState.selectionManager().setFocusedKey(undefined);
 	};
 
-	const focusContent = () => {
+	const focusContent = (onlyIfFocusedInside = false) => {
 		if (optionalNavigationMenuContext != null)
-			setTimeout(() => _focusContent());
-		else _focusContent();
+			setTimeout(() => _focusContent(onlyIfFocusedInside));
+		else _focusContent(onlyIfFocusedInside);
 	};
 
 	const registerNestedMenu = (element: HTMLElement) => {
@@ -220,7 +245,10 @@ export function Menu(props: MenuProps) {
 			return;
 		}
 
-		focusContent();
+		// The pointer can leave an item (or move over a disabled one) after focus
+		// moved elsewhere, e.g. to a dialog the item opened or while a hover-opened
+		// NavigationMenu left focus on its trigger or an outside element.
+		focusContent(true);
 	};
 
 	const onTriggerLeave = (e: PointerEvent) => {
@@ -230,7 +258,8 @@ export function Menu(props: MenuProps) {
 	};
 
 	// aria-hide everything except the content (better supported equivalent to setting aria-modal)
-	createInertOthers(
+	createInertOutside(
+		contentRef,
 		() => {
 			const el = contentRef();
 			return el
@@ -241,7 +270,6 @@ export function Menu(props: MenuProps) {
 			parentMenuContext == null &&
 			disclosureState.isOpen() &&
 			rootContext.isModal(),
-		{ ignoreSelector: "[data-kb-top-layer], [data-live-announcer]" },
 	);
 
 	createEffect(
@@ -257,7 +285,11 @@ export function Menu(props: MenuProps) {
 		() => [rootContext.value(), contentRef(), nestedMenus()] as const,
 		([rootValue, contentEl, menus]) => {
 			if (parentMenuContext !== undefined) return;
-			optionalMenubarContext?.registerMenu(rootValue!, [contentEl!, ...menus]);
+			optionalMenubarContext?.registerMenu(
+				rootValue!,
+				[contentEl!, ...menus],
+				triggerRef,
+			);
 		},
 	);
 
@@ -270,10 +302,39 @@ export function Menu(props: MenuProps) {
 				selected: isMenubarSelected(),
 				trigger: triggerRef(),
 				autoFocus: optionalMenubarContext!.autoFocusMenu(),
+				openedByHover: !!optionalNavigationMenuContext?.openedByHover(),
 			};
 		},
-		(state) => {
-			if (state?.selected) state.trigger?.focus();
+		(state, prev) => {
+			if (!state?.selected || state.openedByHover) return;
+			// When the menu was already selected (e.g. it closes after an item is
+			// selected), don't scroll back from where the item's link led.
+			state.trigger?.focus({ preventScroll: prev?.selected === true });
+		},
+	);
+
+	// A menu opened by hover has no focus. When the keyboard takes over, move
+	// focus to its first item, as a keyboard open would have done.
+	let wasOpenedByHover = false;
+	createEffect(
+		() =>
+			inMenubar &&
+			isMenubarSelected() &&
+			!!optionalNavigationMenuContext?.openedByHover(),
+		(openedByHover) => {
+			const handedOver = wasOpenedByHover && !openedByHover;
+			wasOpenedByHover = openedByHover;
+			if (!handedOver || !untrack(() => disclosureState.isOpen())) return;
+			untrack(() => {
+				const manager = listState.selectionManager();
+				manager.setFocused(true);
+				const collection = listState.collection();
+				manager.setFocusedKey(
+					requestedStrategy === "last"
+						? collection.getLastKey()
+						: collection.getFirstKey(),
+				);
+			});
 		},
 	);
 
@@ -281,7 +342,7 @@ export function Menu(props: MenuProps) {
 	// REACTIVE_WRITE_IN_OWNED_SCOPE for a signal write inside `onCleanup`.
 	onSettled(() => () => {
 		if (parentMenuContext !== undefined) return;
-		optionalMenubarContext?.unregisterMenu(rootContext.value()!);
+		optionalMenubarContext?.unregisterMenu(rootContext.value()!, triggerRef);
 	});
 
 	const dataset: Accessor<MenuDataSet> = createMemo(() => ({
@@ -292,6 +353,7 @@ export function Menu(props: MenuProps) {
 	const context: MenuContextValue = {
 		dataset,
 		isOpen: disclosureState.isOpen,
+		openCount: () => openCount,
 		contentPresent,
 		nestedMenus,
 		currentPlacement,
@@ -308,7 +370,7 @@ export function Menu(props: MenuProps) {
 		open,
 		close,
 		toggle,
-		focusContent,
+		focusContent: () => focusContent(),
 		onItemEnter,
 		onItemLeave,
 		onTriggerLeave,

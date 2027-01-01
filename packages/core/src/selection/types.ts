@@ -140,6 +140,12 @@ export interface MultipleSelectionManager extends FocusState {
 	/** The last selected key in the collection. */
 	lastSelectedKey: Accessor<string | undefined>;
 
+	/**
+	 * Returns whether the given key is the focused key. Unlike comparing with
+	 * `focusedKey()`, this only notifies when the result for that key changes.
+	 */
+	isFocusedKey: (key: string) => boolean;
+
 	/** Returns whether a key is selected. */
 	isSelected: (key: string) => boolean;
 

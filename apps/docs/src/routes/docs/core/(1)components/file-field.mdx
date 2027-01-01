@@ -192,6 +192,8 @@ function HTMLFormExample() {
 
 ### FileField.Dropzone
 
+Clicking the dropzone opens the file dialog. To only accept dropped files, call `event.preventDefault()` in its `onClick` handler. A `FileField.Trigger` inside it still opens the dialog.
+
 | Data attribute | Description                                             |
 | :------------- | :------------------------------------------------------ |
 | data-dragging  | Present when files are being dragged over the dropzone. |
@@ -237,8 +239,8 @@ function HTMLFormExample() {
 
 ### Keyboard Interactions
 
-| Key              | Description                                                                                                       |
-| :--------------- | :---------------------------------------------------------------------------------------------------------------- |
+| Key              | Description                                                                                                          |
+| :--------------- | :------------------------------------------------------------------------------------------------------------------- |
 | <kbd>Space</kbd> | When focus is on trigger, opens the file dialog.<br /> When focus is on an opted-in dropzone, opens the file dialog. |
 | <kbd>Enter</kbd> | When focus is on trigger, opens the file dialog.<br /> When focus is on an opted-in dropzone, opens the file dialog. |
 

@@ -9,6 +9,7 @@ import {
 	createSignal,
 	merge,
 	omit,
+	onCleanup,
 	type Ref,
 	type Setter,
 	untrack,
@@ -155,11 +156,24 @@ export function NavigationMenuRoot<T extends ValidComponent = "ul">(
 
 	let timeoutId: number | undefined;
 
+	onCleanup(() => {
+		if (timeoutId !== undefined) {
+			clearTimeout(timeoutId);
+			timeoutId = undefined;
+		}
+	});
+
 	const [previousMenu, setPreviousMenu] = createSignal<string>();
 
 	const expanded = createMemo(
 		() => !!(value() && !value()!.includes("link-trigger-") && autoFocusMenu()),
 	);
+
+	const [openedByHover, setOpenedByHover] = createSignal(false);
+
+	createEffect(value, (current) => {
+		if (current == null) setOpenedByHover(false);
+	});
 
 	const dataset: Accessor<NavigationMenuDataSet> = createMemo(() => ({
 		"data-expanded": expanded() ? "" : undefined,
@@ -184,14 +198,21 @@ export function NavigationMenuRoot<T extends ValidComponent = "ul">(
 		skipDelayDuration: () => mergedProps.skipDelayDuration!,
 		autoFocusMenu: autoFocusMenu as Accessor<boolean>,
 		setAutoFocusMenu: setAutoFocusMenu as Setter<boolean>,
+		openedByHover,
+		setOpenedByHover: setOpenedByHover as Setter<boolean>,
 		startLeaveTimer: () => {
+			if (timeoutId !== undefined) clearTimeout(timeoutId);
 			timeoutId = window.setTimeout(() => {
+				timeoutId = undefined;
 				context.setAutoFocusMenu(false);
 				setValue(undefined);
 			}, context.skipDelayDuration());
 		},
 		cancelLeaveTimer: () => {
-			if (timeoutId) clearTimeout(timeoutId);
+			if (timeoutId !== undefined) {
+				clearTimeout(timeoutId);
+				timeoutId = undefined;
+			}
 		},
 		rootRef,
 		setRootRef: setRootRef as Setter<HTMLElement>,

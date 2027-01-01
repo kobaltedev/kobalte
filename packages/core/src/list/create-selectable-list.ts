@@ -10,8 +10,11 @@ import type { Orientation } from "@kobalte/utils";
 import { access, type MaybeAccessor } from "@solid-primitives/utils";
 import { type Accessor, createMemo, untrack } from "solid-js";
 
-import { createCollator } from "../i18n/index.tsx";
-import type { Collection, CollectionNode } from "../primitives/index.ts";
+import { createCollator } from "../i18n/create-collator.ts";
+import type {
+	Collection,
+	CollectionNode,
+} from "../primitives/create-collection/index.ts";
 import {
 	createSelectableCollection,
 	type FocusStrategy,

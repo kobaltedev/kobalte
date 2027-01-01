@@ -1,4 +1,5 @@
 import type { ValidationState } from "@kobalte/utils";
+import { createControllableArraySignal } from "@solid-primitives/controlled-signal";
 import { createFormResetListener } from "@solid-primitives/form";
 import { access } from "@solid-primitives/utils";
 import type { ValidComponent } from "@solidjs/web";
@@ -6,6 +7,7 @@ import {
 	createMemo,
 	createSignal,
 	createUniqueId,
+	flush,
 	merge,
 	omit,
 	type Ref,
@@ -22,7 +24,6 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
-import { createControllableArraySignal } from "../primitives/index.ts";
 import {
 	CheckboxGroupContext,
 	type CheckboxGroupContextValue,
@@ -147,7 +148,12 @@ export function CheckboxGroupRoot<T extends ValidComponent = "div">(
 
 	const { formControlContext } = createFormControl(formControlProps);
 
-	createFormResetListener(ref, () => setValue(mergedProps.defaultValue ?? []));
+	createFormResetListener(ref, () => {
+		setValue(mergedProps.defaultValue ?? []);
+		// Update the inputs now: the native reset that follows this event puts back
+		// their `defaultChecked`, which is in sync with the state.
+		flush();
+	});
 
 	const ariaLabelledBy = () => {
 		return formControlContext.getAriaLabelledBy(

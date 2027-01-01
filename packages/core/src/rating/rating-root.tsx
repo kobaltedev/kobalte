@@ -1,4 +1,5 @@
 import type { Orientation, ValidationState } from "@kobalte/utils";
+import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import { createFormResetListener } from "@solid-primitives/form";
 import { access } from "@solid-primitives/utils";
 import type { ValidComponent } from "@solidjs/web";
@@ -21,11 +22,8 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import type { CollectionItemWithRef } from "../primitives/create-collection/index.ts";
 import { createDomCollection } from "../primitives/create-dom-collection/index.ts";
-import {
-	type CollectionItemWithRef,
-	createControllableSignal,
-} from "../primitives/index.ts";
 import { RatingContext, type RatingContextValue } from "./rating-context.tsx";
 
 export interface RatingRootOptions {
@@ -153,7 +151,7 @@ export function RatingRoot<T extends ValidComponent = "div">(
 
 	const { formControlContext } = createFormControl(formControlProps);
 
-	createFormResetListener(ref, () => setValue(mergedProps.defaultValue!));
+	createFormResetListener(ref, () => setValue(mergedProps.defaultValue ?? 0));
 
 	const ariaLabelledBy = () => {
 		return formControlContext.getAriaLabelledBy(

@@ -40,6 +40,7 @@ export interface NumberFieldInputCommonProps<
 	onChange: JSX.EventHandlerUnion<T, Event>;
 	onWheel: JSX.EventHandlerUnion<T, WheelEvent>;
 	onKeyDown?: JSX.EventHandlerUnion<T, KeyboardEvent>;
+	onKeyUp?: JSX.EventHandlerUnion<T, KeyboardEvent>;
 	onFocus?: JSX.EventHandlerUnion<T, FocusEvent>;
 	onBlur?: JSX.EventHandlerUnion<T, FocusEvent>;
 	"aria-label": string | undefined;
@@ -74,6 +75,8 @@ export type NumberFieldInputProps<
 > = NumberFieldInputOptions &
 	Partial<NumberFieldInputCommonProps<ElementOf<T>>>;
 
+const TOUCH_ACTION_NONE_STYLE: JSX.CSSProperties = { "touch-action": "none" };
+
 export function NumberFieldInput<T extends ValidComponent = "input">(
 	props: PolymorphicProps<T, NumberFieldInputProps<T>>,
 ) {
@@ -99,6 +102,7 @@ export function NumberFieldInput<T extends ValidComponent = "input">(
 		"onChange",
 		"onWheel",
 		"onKeyDown",
+		"onKeyUp",
 		"onFocus",
 		"onBlur",
 		"as",
@@ -116,6 +120,7 @@ export function NumberFieldInput<T extends ValidComponent = "input">(
 		"onChange",
 		"onWheel",
 		"onKeyDown",
+		"onKeyUp",
 		"onFocus",
 		"onBlur",
 		"as",
@@ -188,6 +193,14 @@ export function NumberFieldInput<T extends ValidComponent = "input">(
 		}
 	};
 
+	// On key up, `change` has already been fired if the browser does so on Enter.
+	const onKeyUp: JSX.EventHandlerUnion<HTMLInputElement, KeyboardEvent> = (
+		e,
+	) => {
+		callHandler(e, mergedProps.onKeyUp);
+		if (e.key === "Enter") context.commitTypedText();
+	};
+
 	const onFocus: JSX.EventHandlerUnion<HTMLInputElement, FocusEvent> = (e) => {
 		callHandler(e, mergedProps.onFocus);
 		isFocused = true;
@@ -196,6 +209,7 @@ export function NumberFieldInput<T extends ValidComponent = "input">(
 	const onBlur: JSX.EventHandlerUnion<HTMLInputElement, FocusEvent> = (e) => {
 		callHandler(e, mergedProps.onBlur);
 		isFocused = false;
+		context.commitTypedText();
 	};
 
 	createEffect(
@@ -242,10 +256,11 @@ export function NumberFieldInput<T extends ValidComponent = "input">(
 			aria-labelledby={fieldProps.ariaLabelledBy()}
 			aria-describedby={fieldProps.ariaDescribedBy()}
 			style={combineStyle(
-				{ "touch-action": "none" },
+				TOUCH_ACTION_NONE_STYLE,
 				(mergedProps as any).style || undefined,
 			)}
 			onKeyDown={onKeyDown}
+			onKeyUp={onKeyUp}
 			onFocus={onFocus}
 			onBlur={onBlur}
 			onChange={(e) => {
@@ -256,6 +271,8 @@ export function NumberFieldInput<T extends ValidComponent = "input">(
 				callHandler(e, mergedProps.onWheel);
 				if (
 					!context.changeOnWheel() ||
+					formControlContext.isDisabled() ||
+					formControlContext.isReadOnly() ||
 					document.activeElement !== context.inputRef()
 				)
 					return;

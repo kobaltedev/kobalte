@@ -19,6 +19,7 @@ import type {
 } from "@solid-primitives/interaction";
 
 import { combineStyle } from "@solid-primitives/props";
+import { afterPaint } from "@solid-primitives/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
 	type Component,
@@ -27,7 +28,7 @@ import {
 	createUniqueId,
 	merge,
 	omit,
-	onCleanup,
+	onSettled,
 	type Ref,
 	Show,
 	untrack,
@@ -46,6 +47,7 @@ import {
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
 import { Popper } from "../popper/index.tsx";
+import { setFocusReturnTarget } from "../primitives/focus-return-target/index.ts";
 import { type MenuDataSet, useMenuContext } from "./menu-context.tsx";
 import { useMenuRootContext } from "./menu-root-context.tsx";
 import { MENUBAR_KEYS } from "./menu-trigger.tsx";
@@ -180,10 +182,13 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 		ref,
 	);
 
+	let didFireOpenAutoFocus = false;
+
 	createFocusTrap({
 		element: ref,
 		enabled: () => isRootModalContent() && context.isOpen(),
 		onInitialFocus: (event) => {
+			didFireOpenAutoFocus = true;
 			if (optionalMenubarContext === undefined)
 				mergedProps.onOpenAutoFocus?.(event);
 
@@ -197,6 +202,53 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 		onFinalFocus: (event) => mergedProps.onCloseAutoFocus?.(event),
 	});
 
+	// Starting with @solid-primitives/focus 1.1.6, createFocusTrap skips
+	// onInitialFocus when focus is already inside the trap (e.g. after keyboard
+	// open auto-focuses the first/last menu item). Still notify onOpenAutoFocus
+	// once after paint if the trap didn't invoke it.
+	createEffect(
+		() => [ref(), isRootModalContent() && context.isOpen()] as const,
+		([container, enabled]) => {
+			if (!container || !enabled) {
+				return;
+			}
+
+			didFireOpenAutoFocus = false;
+			let active = true;
+
+			afterPaint(() => {
+				if (
+					!active ||
+					didFireOpenAutoFocus ||
+					optionalMenubarContext !== undefined
+				) {
+					return;
+				}
+
+				const onOpenAutoFocus = mergedProps.onOpenAutoFocus;
+				if (!onOpenAutoFocus) {
+					return;
+				}
+
+				didFireOpenAutoFocus = true;
+				const event = new CustomEvent("focusTrap.initialFocus", {
+					bubbles: false,
+					cancelable: true,
+				});
+				container.addEventListener("focusTrap.initialFocus", onOpenAutoFocus);
+				container.dispatchEvent(event);
+				container.removeEventListener(
+					"focusTrap.initialFocus",
+					onOpenAutoFocus,
+				);
+			});
+
+			return () => {
+				active = false;
+			};
+		},
+	);
+
 	const onKeyDown: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent> = (e) => {
 		// Submenu key events bubble through portals. We only care about keys in this menu.
 		if (!e.currentTarget.contains(e.target)) {
@@ -208,13 +260,21 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 			e.preventDefault();
 		}
 
+		// `onEscapeKeyDown` closes the menu, so nothing else should handle the key.
+		if (e.key === "Escape" && context.isOpen()) {
+			e.preventDefault();
+		}
+
 		if (optionalMenubarContext !== undefined) {
 			if (e.currentTarget.getAttribute("aria-haspopup") !== "true")
 				switch (e.key) {
 					case MENUBAR_KEYS.next(direction(), rootContext.orientation()):
 						e.stopPropagation();
 						e.preventDefault();
+						// Stay open when there is no other menu, or focus would be lost.
+						if (!optionalMenubarContext.hasNextMenu()) break;
 						context.close(true);
+						optionalNavigationMenuContext?.setOpenedByHover(false);
 						optionalMenubarContext.setAutoFocusMenu(true);
 						optionalMenubarContext.nextMenu();
 
@@ -233,7 +293,9 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 
 						e.stopPropagation();
 						e.preventDefault();
+						if (!optionalMenubarContext.hasPreviousMenu()) break;
 						context.close(true);
+						optionalNavigationMenuContext?.setOpenedByHover(false);
 						optionalMenubarContext.setAutoFocusMenu(true);
 						optionalMenubarContext.previousMenu();
 						break;
@@ -246,9 +308,8 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 
 		optionalMenubarContext?.setAutoFocusMenu(false);
 
-		// `createSelectableList` prevent escape key down,
-		// which prevent our `onDismiss` in `DismissableLayer` to run,
-		// so we force "close on escape" here.
+		// `onKeyDown` prevents the escape key down, which keeps `onDismiss` in
+		// `DismissableLayer` from running, so we force "close on escape" here.
 		context.close(true);
 	};
 
@@ -309,7 +370,21 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 		(id) => context.registerContentId(id),
 	);
 
-	onCleanup(() => context.setContentRef(undefined));
+	// The trigger of the outermost menu: sub triggers unmount with their menu.
+	const getRootTrigger = () =>
+		untrack(() => {
+			let menu = context;
+			for (
+				let parent = menu.parentMenuContext();
+				parent;
+				parent = menu.parentMenuContext()
+			) {
+				menu = parent;
+			}
+			return menu.triggerRef();
+		});
+
+	onSettled(() => () => context.setContentRef(undefined));
 
 	const commonAttributes: Omit<MenuContentBaseRenderProps, keyof MenuDataSet> =
 		{
@@ -317,6 +392,7 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 				(el) => {
 					context.setContentRef(el);
 					setRef(el);
+					setFocusReturnTarget(el, getRootTrigger);
 				},
 				untrack(() => mergedProps.ref),
 			],
@@ -370,7 +446,9 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 					/>
 				}
 			>
-				<Popper.Positioner>
+				<Popper.Positioner
+					style={{ "pointer-events": context.isOpen() ? undefined : "none" }}
+				>
 					<DismissableLayer<
 						Component<
 							Omit<

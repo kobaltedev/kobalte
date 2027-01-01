@@ -6,10 +6,8 @@ import {
 	type ParentProps,
 	untrack,
 } from "solid-js";
-import {
-	createDisclosureState,
-	createRegisterId,
-} from "../primitives/index.ts";
+import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
+import { createRegisterId } from "../primitives/create-register-id/index.ts";
 import {
 	DIALOG_INTL_TRANSLATIONS,
 	type DialogIntlTranslations,
@@ -59,7 +57,13 @@ export interface DialogRootOptions {
 	forceMount?: boolean;
 }
 
-export interface DialogRootProps extends ParentProps<DialogRootOptions> {}
+export interface DialogRootProps extends ParentProps<DialogRootOptions> {
+	/**
+	 * Keeps the closed dialog mounted while an exit transition the dialog can't
+	 * detect is running (e.g. `Drawer` sliding out). Internal use only.
+	 */
+	_isTransitioningOut?: boolean;
+}
 
 /**
  * A dialog is a window overlaid on either the primary window or another dialog window.
@@ -107,7 +111,10 @@ export function DialogRoot(props: DialogRootProps) {
 		onOpenChange: (isOpen) => mergedProps.onOpenChange?.(isOpen),
 	});
 
-	const shouldMount = () => mergedProps.forceMount || disclosureState.isOpen();
+	const shouldMount = () =>
+		mergedProps.forceMount ||
+		mergedProps._isTransitioningOut ||
+		disclosureState.isOpen();
 
 	const { isMounted: overlayPresent } = createPresence(
 		() => shouldMount() || undefined,
@@ -134,6 +141,8 @@ export function DialogRoot(props: DialogRootProps) {
 		setContentRef,
 		overlayPresent,
 		contentPresent,
+		isExiting: () =>
+			contentPresent() && !disclosureState.isOpen() && !mergedProps.forceMount,
 		close: disclosureState.close,
 		toggle: disclosureState.toggle,
 		setTriggerRef,

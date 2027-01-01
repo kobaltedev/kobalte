@@ -2,7 +2,7 @@ import { type Accessor, createContext, useContext } from "solid-js";
 
 import type { ListState } from "../list/index.ts";
 import type { Placement } from "../popper/utils.ts";
-import type { CollectionItemWithRef } from "../primitives/index.ts";
+import type { CollectionItemWithRef } from "../primitives/create-collection/index.ts";
 import type { FocusStrategy } from "../selection/index.ts";
 import type { GraceIntent, Side } from "./utils.ts";
 
@@ -14,6 +14,8 @@ export interface MenuDataSet {
 export interface MenuContextValue {
 	dataset: Accessor<MenuDataSet>;
 	isOpen: Accessor<boolean>;
+	/** How many times the menu has opened. Not reactive. */
+	openCount: () => number;
 	contentPresent: Accessor<boolean>;
 	currentPlacement: Accessor<Placement>;
 	pointerGraceTimeoutId: Accessor<number>;

@@ -1,7 +1,7 @@
 import { captureReactivityDiagnostics } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
-import { createSignal, flush } from "solid-js";
+import { createSignal, flush, useContext } from "solid-js";
 
 import * as FileField from ".";
 
@@ -188,6 +188,69 @@ describe("FileField", () => {
 		}
 	});
 
+	it("does not report earlier rejections to onFileChange after a delete", () => {
+		const createObjectURL = URL.createObjectURL;
+		const revokeObjectURL = URL.revokeObjectURL;
+		let nextUrl = 0;
+		URL.createObjectURL = () => `blob:file-${nextUrl++}`;
+		URL.revokeObjectURL = () => {};
+
+		try {
+			const onFileChange = vi.fn();
+			const { container, getByText } = render(() => (
+				<FileField.Root
+					multiple
+					maxFiles={5}
+					accept="text/plain"
+					onFileChange={onFileChange}
+				>
+					<FileField.HiddenInput />
+					<FileField.ItemList>
+						{() => (
+							<FileField.Item>
+								<FileField.ItemName />
+								<FileField.ItemDeleteTrigger>
+									Delete
+								</FileField.ItemDeleteTrigger>
+							</FileField.Item>
+						)}
+					</FileField.ItemList>
+				</FileField.Root>
+			));
+
+			const a = new File(["a"], "a.txt", { type: "text/plain" });
+			const b = new File(["b"], "b.png", { type: "image/png" });
+			const input = container.querySelector(
+				'input[type="file"]',
+			) as HTMLInputElement;
+
+			Object.defineProperty(input, "files", {
+				value: [a, b],
+				configurable: true,
+			});
+			fireEvent.change(input);
+			flush();
+
+			expect(onFileChange).toHaveBeenCalledTimes(1);
+			expect(onFileChange.mock.calls[0][0].acceptedFiles).toEqual([a]);
+			expect(onFileChange.mock.calls[0][0].rejectedFiles).toEqual([
+				{ file: b, errors: ["FILE_INVALID_TYPE"] },
+			]);
+
+			fireEvent.click(getByText("Delete"));
+			flush();
+
+			expect(onFileChange).toHaveBeenCalledTimes(2);
+			expect(onFileChange.mock.calls[1][0]).toEqual({
+				acceptedFiles: [],
+				rejectedFiles: [],
+			});
+		} finally {
+			URL.createObjectURL = createObjectURL;
+			URL.revokeObjectURL = revokeObjectURL;
+		}
+	});
+
 	it("counts files already in the field toward maxFiles", () => {
 		const createObjectURL = URL.createObjectURL;
 		const revokeObjectURL = URL.revokeObjectURL;
@@ -258,14 +321,210 @@ describe("FileField", () => {
 		}
 	});
 
+	it("keeps all the rejected files of a single file field in the context", () => {
+		const a = new File(["a"], "a.txt", { type: "text/plain" });
+		const b = new File(["b"], "b.txt", { type: "text/plain" });
+		const image = new File(["c"], "c.png", { type: "image/png" });
+
+		const RejectedFiles = () => {
+			const context = useContext(FileField.Context);
+			return (
+				<output data-testid="rejected">
+					{context?.rejectedFiles
+						.map(({ file, errors }) => `${file.name} ${errors.join(" ")}`)
+						.join(", ")}
+				</output>
+			);
+		};
+
+		const { getByTestId } = render(() => (
+			<FileField.Root accept="text/plain">
+				<FileField.Dropzone data-testid="dropzone" />
+				<FileField.HiddenInput />
+				<RejectedFiles />
+			</FileField.Root>
+		));
+
+		const drop = (files: File[]) => {
+			fireEvent.drop(getByTestId("dropzone"), {
+				dataTransfer: { types: ["Files"], files },
+			});
+			flush();
+		};
+		const rejected = () => getByTestId("rejected").textContent;
+
+		drop([image]);
+		expect(rejected()).toBe("c.png FILE_INVALID_TYPE");
+
+		drop([a, b]);
+		expect(rejected()).toBe("a.txt TOO_MANY_FILES, b.txt TOO_MANY_FILES");
+
+		drop([a]);
+		expect(rejected()).toBe("");
+	});
+
+	describe("files held by the hidden input", () => {
+		const a = new File(["a"], "a.txt", { type: "text/plain" });
+		const b = new File(["b"], "b.txt", { type: "text/plain" });
+		const c = new File(["c"], "c.txt", { type: "text/plain" });
+		const image = new File(["d"], "d.png", { type: "image/png" });
+
+		// jsdom has no `DataTransfer`.
+		beforeEach(() => {
+			vi.stubGlobal(
+				"DataTransfer",
+				class {
+					files: File[] = [];
+					items = { add: (file: File) => this.files.push(file) };
+				},
+			);
+		});
+
+		afterEach(() => {
+			vi.unstubAllGlobals();
+		});
+
+		function setup(props: { multiple?: boolean; maxFiles?: number } = {}) {
+			const { container, getByTestId } = render(() => (
+				<FileField.Root accept="text/plain" {...props}>
+					<FileField.Dropzone data-testid="dropzone" />
+					<FileField.HiddenInput />
+				</FileField.Root>
+			));
+			const input = container.querySelector(
+				'input[type="file"]',
+			) as HTMLInputElement;
+
+			return {
+				input,
+				heldFiles: () => Array.from(input.files ?? [], (file) => file.name),
+				pick: (files: File[]) => {
+					Object.defineProperty(input, "files", {
+						value: files,
+						configurable: true,
+						writable: true,
+					});
+					fireEvent.change(input);
+					flush();
+				},
+				drop: (files: File[]) => {
+					fireEvent.drop(getByTestId("dropzone"), {
+						dataTransfer: { types: ["Files"], files },
+					});
+					flush();
+				},
+			};
+		}
+
+		it("are all the accepted files of a multiple field", () => {
+			const { heldFiles, pick, drop } = setup({ multiple: true, maxFiles: 3 });
+
+			pick([a]);
+			expect(heldFiles()).toEqual(["a.txt"]);
+
+			drop([b]);
+			expect(heldFiles()).toEqual(["a.txt", "b.txt"]);
+
+			pick([c, image]);
+			expect(heldFiles()).toEqual(["a.txt", "b.txt", "c.txt"]);
+
+			// Over `maxFiles`.
+			pick([a]);
+			expect(heldFiles()).toEqual(["a.txt", "b.txt", "c.txt"]);
+		});
+
+		it("are the accepted file of a single file field", () => {
+			const { heldFiles, pick, drop } = setup();
+
+			pick([image]);
+			expect(heldFiles()).toEqual([]);
+
+			drop([a]);
+			expect(heldFiles()).toEqual(["a.txt"]);
+
+			pick([image]);
+			expect(heldFiles()).toEqual(["a.txt"]);
+
+			drop([b, c]);
+			expect(heldFiles()).toEqual(["a.txt"]);
+
+			pick([b]);
+			expect(heldFiles()).toEqual(["b.txt"]);
+		});
+
+		it("are only cleared for a rejected file when 'DataTransfer' is not available", async () => {
+			vi.unstubAllGlobals();
+			const { input, heldFiles } = setup();
+			const user = userEvent.setup({ applyAccept: false });
+
+			await user.upload(input, a);
+			flush();
+			expect(heldFiles()).toEqual(["a.txt"]);
+
+			await user.upload(input, image);
+			flush();
+			expect(heldFiles()).toEqual([]);
+		});
+	});
+
+	it("revokes object URLs when replacing a file in single-file mode and on unmount", () => {
+		const createObjectURL = URL.createObjectURL;
+		const revokeObjectURL = URL.revokeObjectURL;
+		let nextUrl = 0;
+		const revoked: string[] = [];
+		URL.createObjectURL = () => `blob:file-${nextUrl++}`;
+		URL.revokeObjectURL = (url: string) => {
+			revoked.push(url);
+		};
+
+		try {
+			const { container, unmount } = render(() => (
+				<FileField.Root>
+					<FileField.HiddenInput />
+				</FileField.Root>
+			));
+
+			const input = container.querySelector(
+				'input[type="file"]',
+			) as HTMLInputElement;
+			const a = new File(["a"], "a.txt", { type: "text/plain" });
+			const b = new File(["b"], "b.txt", { type: "text/plain" });
+
+			Object.defineProperty(input, "files", {
+				value: [a],
+				configurable: true,
+			});
+			fireEvent.change(input);
+			flush();
+			expect(revoked).toEqual([]);
+
+			// Replacing the file in single-file mode revokes the previous Blob URL.
+			Object.defineProperty(input, "files", {
+				value: [b],
+				configurable: true,
+			});
+			fireEvent.change(input);
+			flush();
+			expect(revoked).toEqual(["blob:file-0"]);
+
+			// Unmounting revokes any remaining Blob URLs.
+			unmount();
+			expect(revoked).toEqual(["blob:file-0", "blob:file-1"]);
+		} finally {
+			URL.createObjectURL = createObjectURL;
+			URL.revokeObjectURL = revokeObjectURL;
+		}
+	});
+
 	describe("Dropzone", () => {
 		function renderAnatomy(
 			props: { allowDragAndDrop?: boolean; onFileChange?: () => void } = {},
+			onDropzoneClick?: (event: MouseEvent) => void,
 		) {
 			const result = render(() => (
 				<FileField.Root multiple {...props}>
 					<FileField.Label>Documents</FileField.Label>
-					<FileField.Dropzone data-testid="dropzone">
+					<FileField.Dropzone data-testid="dropzone" onClick={onDropzoneClick}>
 						Drop files here
 						<FileField.Trigger>Choose files</FileField.Trigger>
 					</FileField.Dropzone>
@@ -321,6 +580,27 @@ describe("FileField", () => {
 
 			fireEvent.click(dropzone);
 			expect(inputClick).toHaveBeenCalledTimes(2);
+		});
+
+		it("does not open the file dialog when 'onClick' prevents the event", () => {
+			const onFileChange = vi.fn();
+			const { trigger, dropzone, inputClick } = renderAnatomy(
+				{ onFileChange },
+				(event) => event.preventDefault(),
+			);
+
+			fireEvent.click(dropzone);
+			expect(inputClick).not.toHaveBeenCalled();
+
+			fireEvent.click(trigger);
+			expect(inputClick).toHaveBeenCalledTimes(1);
+
+			fireEvent.drop(dropzone, {
+				dataTransfer: filesDataTransfer([
+					new File(["a"], "a.txt", { type: "text/plain" }),
+				]),
+			});
+			expect(onFileChange).toHaveBeenCalledTimes(1);
 		});
 
 		it("still opens on Enter and Space when the consumer opts in to button semantics", () => {

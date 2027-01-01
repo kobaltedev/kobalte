@@ -1,11 +1,9 @@
 import { createFocusTrap } from "@solid-primitives/focus";
-import {
-	createInertOthers,
-	type FocusOutsideEvent,
-	type InteractOutsideEvent,
-	type PointerDownOutsideEvent,
+import type {
+	FocusOutsideEvent,
+	InteractOutsideEvent,
+	PointerDownOutsideEvent,
 } from "@solid-primitives/interaction";
-
 import { combineStyle } from "@solid-primitives/props";
 import { createPreventScroll } from "@solid-primitives/scroll";
 import type { JSX, ValidComponent } from "@solidjs/web";
@@ -24,6 +22,8 @@ import {
 } from "../dismissable-layer/index.ts";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { Popper } from "../popper/index.tsx";
+import { createInertOutside } from "../primitives/create-inert-outside/index.ts";
+import { hasFocusMovedOutside } from "../primitives/has-focus-moved-outside/index.ts";
 import { type SelectDataSet, useSelectContext } from "./select-context.tsx";
 
 export interface SelectContentOptions {
@@ -67,22 +67,6 @@ export type SelectContentProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
 > = SelectContentOptions & Partial<SelectContentCommonProps<ElementOf<T>>>;
 
-function hasFocusMovedOutside(content: HTMLElement | undefined) {
-	const doc = content?.ownerDocument ?? document;
-	const root = content?.getRootNode();
-	const activeElement =
-		root instanceof ShadowRoot && root.activeElement != null
-			? root.activeElement
-			: doc.activeElement;
-
-	return (
-		activeElement != null &&
-		activeElement !== doc.body &&
-		activeElement !== doc.documentElement &&
-		!content?.contains(activeElement)
-	);
-}
-
 /**
  * The component that pops out when the select is open.
  */
@@ -108,9 +92,8 @@ export function SelectContent<T extends ValidComponent = "div">(
 	);
 
 	const onEscapeKeyDown = (_e: KeyboardEvent) => {
-		// `createSelectableList` prevent escape key down,
-		// which prevent our `onDismiss` in `DismissableLayer` to run,
-		// so we force "close on escape" here.
+		// `SelectListbox` prevents the escape key down, which keeps `onDismiss` in
+		// `DismissableLayer` from running, so we force "close on escape" here.
 		context.close();
 	};
 
@@ -126,18 +109,19 @@ export function SelectContent<T extends ValidComponent = "div">(
 
 	// Inert everything except the content (better supported equivalent to setting aria-modal).
 	// Also include nested portalled layers. See: #766
-	createInertOthers(
+	createInertOutside(
+		ref,
 		() => {
 			const el = ref();
 			return el ? [el, ...(nestedLayers() as HTMLElement[])] : [];
 		},
 		() => context.isOpen() && context.isModal(),
-		{ ignoreSelector: "[data-kb-top-layer], [data-live-announcer]" },
 	);
 
 	createPreventScroll({
 		element: ref,
 		enabled: () => context.contentPresent() && context.preventScroll(),
+		allowPinchZoom: true,
 	});
 
 	const onFinalFocus = (e: Event) => {
@@ -204,7 +188,9 @@ export function SelectContent<T extends ValidComponent = "div">(
 
 	return (
 		<Show when={context.contentPresent()}>
-			<Popper.Positioner>
+			<Popper.Positioner
+				style={{ "pointer-events": context.isOpen() ? undefined : "none" }}
+			>
 				<DismissableLayer<
 					Component<
 						Omit<SelectContentRenderProps, keyof DismissableLayerRenderProps>

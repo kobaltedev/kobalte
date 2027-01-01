@@ -6,6 +6,7 @@ export interface ImageContextValue {
 	fallbackDelay: Accessor<number | undefined>;
 	imageLoadingStatus: Accessor<ImageLoadingStatus>;
 	onImageLoadingStatusChange: (status: ImageLoadingStatus) => void;
+	onImageUnmount: () => void;
 }
 
 export const ImageContext = createContext<ImageContextValue>();

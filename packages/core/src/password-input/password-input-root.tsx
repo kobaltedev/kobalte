@@ -1,8 +1,7 @@
+import { createControllableBooleanSignal } from "@solid-primitives/controlled-signal";
 import type { ValidComponent } from "@solidjs/web";
 import { omit } from "solid-js";
-
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
-import { createControllableBooleanSignal } from "../primitives/index.ts";
 import {
 	TextFieldRoot,
 	type TextFieldRootCommonProps,

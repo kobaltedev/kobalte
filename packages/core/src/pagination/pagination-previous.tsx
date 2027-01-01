@@ -1,12 +1,18 @@
 import { composeEventHandlers } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Component, omit } from "solid-js";
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { usePaginationContext } from "./pagination-context.tsx";
 
-export interface PaginationPreviousOptions {}
+export interface PaginationPreviousOptions {
+	/** Whether the control is disabled. By default, it is on the first page. */
+	disabled?: boolean;
+}
 
 export interface PaginationPreviousCommonProps<
 	T extends HTMLElement = HTMLElement,
@@ -16,7 +22,7 @@ export interface PaginationPreviousCommonProps<
 
 export interface PaginationPreviousRenderProps
 	extends PaginationPreviousCommonProps,
-		Button.ButtonRootRenderProps {}
+		ButtonRootRenderProps {}
 
 export type PaginationPreviousProps<
 	T extends ValidComponent | HTMLElement = HTMLElement,
@@ -28,29 +34,35 @@ export function PaginationPrevious<T extends ValidComponent = "button">(
 ) {
 	const context = usePaginationContext();
 
-	const others = omit(props as PaginationPreviousProps, "onClick");
+	const others = omit(props as PaginationPreviousProps, "onClick", "disabled");
 
-	const onClick: JSX.EventHandlerUnion<HTMLElement, MouseEvent> = () => {
+	const onClick: JSX.EventHandlerUnion<HTMLElement, MouseEvent> = (event) => {
+		if (isDisabled()) {
+			// A link would still navigate.
+			event.preventDefault();
+			return;
+		}
+
 		context.setPage(context.page() - 1);
 	};
 
-	const isDisabled = () => context.page() === 1;
+	const isDisabled = () =>
+		context.isDisabled() || (props.disabled ?? context.page() === 1);
+	const disabledAttributes = () =>
+		isDisabled()
+			? { tabindex: -1, "aria-disabled": "true" as const, "data-disabled": "" }
+			: {};
 
 	return (
 		<li>
-			<Button.Root<
+			<ButtonRoot<
 				Component<
-					Omit<
-						PaginationPreviousRenderProps,
-						keyof Button.ButtonRootRenderProps
-					>
+					Omit<PaginationPreviousRenderProps, keyof ButtonRootRenderProps>
 				>
 			>
-				tabindex={isDisabled() || context.page() === 1 ? -1 : undefined}
 				disabled={isDisabled()}
-				aria-disabled={isDisabled() ? "true" : undefined}
-				data-disabled={isDisabled() ? "" : undefined}
 				onClick={composeEventHandlers([props.onClick, onClick])}
+				{...disabledAttributes}
 				{...others}
 			/>
 		</li>

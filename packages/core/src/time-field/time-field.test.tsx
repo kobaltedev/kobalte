@@ -175,6 +175,64 @@ describe("TimeField", () => {
 		expect(dayPeriod).toHaveTextContent("AM");
 	});
 
+	it.each([
+		["AM", 9, "1030", { hour: 10, minute: 30 }],
+		["AM", 9, "1230", { hour: 0, minute: 30 }],
+		["AM", 9, "230", { hour: 2, minute: 30 }],
+		["PM", 15, "1030", { hour: 22, minute: 30 }],
+		["PM", 15, "1130", { hour: 23, minute: 30 }],
+		["PM", 15, "1230", { hour: 12, minute: 30 }],
+		["PM", 15, "0130", { hour: 13, minute: 30 }],
+	])(
+		"types a 12-hour time in the %s with the hour %i: %s",
+		(_, hour, text, expected) => {
+			const onChangeSpy = vi.fn();
+
+			const { getAllByRole } = render(() => (
+				<TimeFieldExample
+					hourCycle={12}
+					defaultValue={{ hour, minute: 0 }}
+					onChange={onChangeSpy}
+				/>
+			));
+
+			getAllByRole("spinbutton")[0]!.focus();
+			typeText(text);
+
+			expect(onChangeSpy).toHaveBeenLastCalledWith(expected);
+		},
+	);
+
+	it.each([
+		["Home", 9, 0],
+		["End", 9, 11],
+		["Home", 15, 12],
+		["End", 15, 23],
+		// 10 PM is shown as "10", so "1" is left.
+		["Backspace", 22, 13],
+		["Backspace", 15, undefined],
+	])(
+		"stays in the day period on %s in a 12-hour field with the hour %i",
+		(key, hour, expected) => {
+			const onChangeSpy = vi.fn();
+
+			const { getAllByRole } = render(() => (
+				<TimeFieldExample
+					hourCycle={12}
+					defaultValue={{ hour, minute: 0 }}
+					onChange={onChangeSpy}
+				/>
+			));
+
+			pressKey(getAllByRole("spinbutton")[0]!, key);
+
+			expect(onChangeSpy).toHaveBeenLastCalledWith({
+				hour: expected,
+				minute: 0,
+			});
+		},
+	);
+
 	it("is invalid when the value is outside min/max", () => {
 		const { getByRole } = render(() => (
 			<TimeFieldExample
@@ -200,6 +258,96 @@ describe("TimeField", () => {
 		expect(getByRole("group")).not.toHaveAttribute("aria-invalid");
 	});
 
+	it("is not invalid when empty or cleared even with min/max set", () => {
+		const { getByRole, getAllByRole, container } = render(() => (
+			<form>
+				<TimeFieldExample
+					min={{ hour: 9, minute: 0 }}
+					max={{ hour: 17, minute: 0 }}
+				/>
+			</form>
+		));
+
+		const group = getByRole("group");
+		const [hour, minute] = getAllByRole("spinbutton");
+
+		// Empty field with min/max starts valid.
+		expect(group).not.toHaveAttribute("aria-invalid");
+		expect(group).not.toHaveAttribute("data-invalid");
+
+		// Explicit midnight (00:00) is below min and becomes invalid.
+		hour!.focus();
+		typeText("0000");
+		expect(group).toHaveAttribute("aria-invalid");
+		expect(group).toHaveAttribute("data-invalid");
+
+		// Clearing all segments via Backspace leaves { hour: undefined, minute: undefined } -> valid.
+		pressKey(minute!, "Backspace");
+		pressKey(hour!, "Backspace");
+		expect(group).not.toHaveAttribute("aria-invalid");
+		expect(group).not.toHaveAttribute("data-invalid");
+
+		// Typing an out-of-range value then resetting the form returns to valid.
+		hour!.focus();
+		typeText("0800");
+		expect(group).toHaveAttribute("aria-invalid");
+
+		container.querySelector("form")!.reset();
+		flush();
+		expect(group).not.toHaveAttribute("aria-invalid");
+		expect(group).not.toHaveAttribute("data-invalid");
+	});
+
+	it("still respects explicit validationState on an empty field and empty object value", () => {
+		const [value, setValue] = createSignal<Time | undefined>({});
+		const { getByRole } = render(() => (
+			<TimeFieldExample value={value()} min={{ hour: 9, minute: 0 }} />
+		));
+		expect(getByRole("group")).not.toHaveAttribute("aria-invalid");
+
+		setValue({ hour: 0, minute: 0 });
+		flush();
+		expect(getByRole("group")).toHaveAttribute("aria-invalid");
+
+		const { getByRole: getExplicitGroup } = render(() => (
+			<TimeFieldExample
+				min={{ hour: 9, minute: 0 }}
+				validationState="invalid"
+			/>
+		));
+		expect(getExplicitGroup("group")).toHaveAttribute("aria-invalid");
+	});
+
+	it.each<[string, Time, TimeField.TimeFieldRootOptions, boolean]>([
+		["only a minute", { minute: 30 }, { min: { hour: 9 } }, false],
+		[
+			"an hour min can still allow",
+			{ hour: 10 },
+			{ min: { hour: 10, minute: 30 } },
+			false,
+		],
+		["an hour before min", { hour: 8 }, { min: { hour: 9 } }, true],
+		["an hour after max", { hour: 18 }, { max: { hour: 17, minute: 0 } }, true],
+		[
+			"a missing second that can't reach min",
+			{ hour: 8, minute: 59 },
+			{ min: { hour: 9 }, granularity: "second" },
+			true,
+		],
+		[
+			"a hidden minute, which counts as 0",
+			{ hour: 9 },
+			{ min: { hour: 9, minute: 30 }, granularity: "hour" },
+			true,
+		],
+	])("validates a partial time with %s", (_, value, props, isInvalid) => {
+		const { getByRole } = render(() => (
+			<TimeFieldExample value={value} {...props} />
+		));
+
+		expect(getByRole("group").hasAttribute("aria-invalid")).toBe(isInvalid);
+	});
+
 	it("serializes the display string into the hidden input", () => {
 		const { container } = render(() => (
 			<TimeFieldExample
@@ -214,6 +362,82 @@ describe("TimeField", () => {
 
 		expect(input.value).toBe("9:05");
 	});
+
+	it.each<[string, Time | undefined, string, TimeField.TimeFieldRootOptions]>([
+		["an empty field", undefined, "", {}],
+		["an empty 12-hour field", undefined, "", { hourCycle: 12 }],
+		["a field without minutes", { hour: 9 }, "", {}],
+		["a field with only hours", { hour: 9 }, "9", { granularity: "hour" }],
+		["midnight", { hour: 0, minute: 0 }, "0:00", {}],
+	])("submits %s (%o) as '%s'", (_, defaultValue, expected, props) => {
+		const { container } = render(() => (
+			<form>
+				<TimeFieldExample
+					name="time"
+					hiddenInput
+					defaultValue={defaultValue}
+					{...props}
+				/>
+			</form>
+		));
+
+		const form = container.querySelector("form")!;
+		expect(new FormData(form).get("time")).toBe(expected);
+	});
+
+	it("keeps its form invalid while it is required and incomplete", () => {
+		const { container, getAllByRole } = render(() => (
+			<form>
+				<TimeFieldExample name="time" hiddenInput required />
+			</form>
+		));
+
+		const form = container.querySelector("form")!;
+		const [hour, minute] = getAllByRole("spinbutton");
+		expect(form.checkValidity()).toBe(false);
+
+		// Browsers focus the invalid input.
+		container.querySelector<HTMLInputElement>('input[name="time"]')!.focus();
+		expect(hour).toHaveFocus();
+
+		typeText("9");
+		expect(form.checkValidity()).toBe(false);
+
+		typeText("5");
+		expect(form.checkValidity()).toBe(true);
+
+		pressKey(minute!, "Backspace");
+		expect(form.checkValidity()).toBe(false);
+	});
+
+	it.each([
+		["3", 15],
+		["Home", 12],
+		["End", 23],
+	])(
+		"uses the day period of the placeholder on %s in an empty 12-hour field",
+		(key, expected) => {
+			const onChangeSpy = vi.fn();
+
+			const { getAllByRole } = render(() => (
+				<TimeFieldExample
+					hourCycle={12}
+					placeholder={{ hour: 15, minute: 0 }}
+					onChange={onChangeSpy}
+				/>
+			));
+
+			const hour = getAllByRole("spinbutton")[0]!;
+			hour.focus();
+			if (key.length === 1) typeText(key);
+			else {
+				fireEvent.keyDown(hour, { key });
+				flush();
+			}
+
+			expect(onChangeSpy).toHaveBeenLastCalledWith({ hour: expected });
+		},
+	);
 
 	it("serializes midnight and noon with a 12-hour cycle", () => {
 		const [value, setValue] = createSignal<Time | undefined>({
@@ -374,5 +598,20 @@ describe("TimeField", () => {
 		} finally {
 			diagnostics.stop();
 		}
+	});
+
+	it("auto-advances to the next segment after typing two digits in a two-digit segment", () => {
+		const onChangeSpy = vi.fn();
+		const { getAllByRole } = render(() => (
+			<TimeFieldExample onChange={onChangeSpy} />
+		));
+
+		const [hour, minute] = getAllByRole("spinbutton");
+
+		hour!.focus();
+		typeText("05");
+
+		expect(onChangeSpy).toHaveBeenLastCalledWith({ hour: 5 });
+		expect(document.activeElement).toBe(minute);
 	});
 });

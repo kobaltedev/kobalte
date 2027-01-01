@@ -29,8 +29,8 @@ import {
 	type Ref,
 	untrack,
 } from "solid-js";
-
-import { type Direction, useLocale } from "../i18n/index.tsx";
+import { useLocale } from "../i18n/i18n-provider.tsx";
+import type { Direction } from "../i18n/utils.ts";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -171,8 +171,8 @@ export function MenuSubTrigger<T extends ValidComponent = "div">(
 	const collection = () => context.listState().collection();
 
 	// Memoized so a focus move only notifies the triggers whose highlight changed.
-	const isHighlighted = createMemo(
-		() => parentSelectionManager().focusedKey() === key(),
+	const isHighlighted = createMemo(() =>
+		parentSelectionManager().isFocusedKey(key()),
 	);
 
 	const selectableItem = createSelectableItem(

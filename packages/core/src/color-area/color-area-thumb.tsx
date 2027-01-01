@@ -2,7 +2,8 @@ import { callHandler } from "@kobalte/utils";
 import { combineStyle } from "@solid-primitives/props";
 import { COLOR_INTL_TRANSLATIONS } from "@solid-primitives/utils/colors";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { omit, untrack } from "solid-js";
+import { createMemo, omit, untrack } from "solid-js";
+import { formatColorChannelValue } from "../colors/format-channel-value.ts";
 import { useFormControlContext } from "../form-control/index.ts";
 import {
 	type ElementOf,
@@ -49,13 +50,12 @@ export function ColorAreaThumb<T extends ValidComponent = "span">(
 	);
 
 	const ariaLabel = () => {
+		const value = context.state.value();
 		const xChannel = context.state.channels().xChannel;
 		const yChannel = context.state.channels().yChannel;
-		const xChannelName = `${context.state.value().getChannelName(xChannel, COLOR_INTL_TRANSLATIONS)} ${context.state.value().formatChannelValue(xChannel)}`;
-		const yChannelName = `${context.state.value().getChannelName(yChannel, COLOR_INTL_TRANSLATIONS)} ${context.state.value().formatChannelValue(yChannel)}`;
-		const colorName = context.state
-			.value()
-			.getColorName(COLOR_INTL_TRANSLATIONS);
+		const xChannelName = `${value.getChannelName(xChannel, COLOR_INTL_TRANSLATIONS)} ${formatColorChannelValue(value, xChannel)}`;
+		const yChannelName = `${value.getChannelName(yChannel, COLOR_INTL_TRANSLATIONS)} ${formatColorChannelValue(value, yChannel)}`;
+		const colorName = value.getColorName(COLOR_INTL_TRANSLATIONS);
 		return (
 			props["aria-label"] ?? [xChannelName, yChannelName, colorName].join(", ")
 		);
@@ -121,6 +121,8 @@ export function ColorAreaThumb<T extends ValidComponent = "span">(
 		}
 	};
 
+	const thumbPosition = createMemo(() => context.state.getThumbPosition());
+
 	return (
 		<Polymorphic<ColorAreaThumbRenderProps>
 			as="span"
@@ -130,8 +132,8 @@ export function ColorAreaThumb<T extends ValidComponent = "span">(
 			style={combineStyle(
 				{
 					position: "absolute",
-					left: `${context.state.getThumbPosition().x * 100}%`,
-					top: `${context.state.getThumbPosition().y * 100}%`,
+					left: `${thumbPosition().x * 100}%`,
+					top: `${thumbPosition().y * 100}%`,
 					transform: "translate(-50%, -50%)",
 					"forced-color-adjust": "none",
 					"touch-action": "none",

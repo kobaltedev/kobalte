@@ -12,17 +12,16 @@ import {
 } from "solid-js";
 
 import { useFormControlContext } from "../form-control/index.ts";
-import { useLocale } from "../i18n/index.tsx";
+import { getElementDirection } from "../i18n/get-element-direction.ts";
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import type { CollectionItemWithRef } from "../primitives/create-collection/index.ts";
 import { createDomCollectionItem } from "../primitives/create-dom-collection/index.ts";
-import {
-	type CollectionItemWithRef,
-	createRegisterId,
-} from "../primitives/index.ts";
+import { createRegisterId } from "../primitives/create-register-id/index.ts";
 import { useRatingContext } from "./rating-context.tsx";
 import {
 	RatingItemContext,
@@ -124,7 +123,10 @@ export function RatingItem<T extends ValidComponent = "div">(
 		);
 	};
 
-	const { direction } = useLocale();
+	const { direction: localeDirection } = useLocale();
+	// Half values and arrow keys follow the visual layout, so a `dir` attribute
+	// on the item or an ancestor wins over the locale's direction.
+	const direction = () => getElementDirection(ref(), localeDirection());
 	const isLTR = () => direction() === "ltr";
 
 	const [labelId, setLabelId] = createSignal<string | undefined>(undefined, {
@@ -146,7 +148,7 @@ export function RatingItem<T extends ValidComponent = "div">(
 		if (!ref()) return undefined;
 		const i = items.findIndex((v) => v.ref() === ref());
 		if (i === -1) return undefined;
-		return direction() === "ltr" ? i + 1 : items.length - i;
+		return i + 1;
 	});
 	const newValue = () =>
 		RatingContext.isHovering()
@@ -157,12 +159,14 @@ export function RatingItem<T extends ValidComponent = "div">(
 		const v = value();
 		return v !== undefined && (v <= newValue()! || equal());
 	};
+	// Without a value no item is checked, so item 1 takes the tab stop.
+	const isTabStop = () => equal() || (!(newValue()! > 0) && value() === 1);
 	const half = () => equal() && Math.abs(newValue()! - value()!) === 0.5;
 
 	const tabIndex = () => {
 		if (formControlContext.isDisabled()) return undefined;
 		if (formControlContext.isReadOnly()) equal() ? 0 : undefined;
-		return equal() ? 0 : -1;
+		return isTabStop() ? 0 : -1;
 	};
 
 	const focusItem = (index: number) =>
@@ -202,15 +206,18 @@ export function RatingItem<T extends ValidComponent = "div">(
 			return;
 		callHandler(e, mergedProps.onPointerMove);
 
-		const point = getEventPoint(e);
-		const relativePoint = getRelativePoint(point, e.currentTarget);
-		const percentX = relativePoint.getPercentValue({
-			orientation: RatingContext.orientation(),
-			dir: direction(),
-		});
-		const isMidway = percentX < 0.5;
-		const half = RatingContext.allowHalf() && isMidway;
-		const factor = half ? 0.5 : 0;
+		let factor = 0;
+		if (RatingContext.allowHalf()) {
+			const point = getEventPoint(e);
+			const relativePoint = getRelativePoint(point, e.currentTarget);
+			const percentX = relativePoint.getPercentValue({
+				orientation: RatingContext.orientation(),
+				dir: direction(),
+			});
+			if (percentX < 0.5) {
+				factor = 0.5;
+			}
+		}
 		RatingContext.setHoveredValue(value()! - factor);
 	};
 
@@ -218,8 +225,15 @@ export function RatingItem<T extends ValidComponent = "div">(
 		callHandler(e, mergedProps.onKeyDown);
 
 		switch (e.key) {
-			case "ArrowLeft":
 			case "ArrowUp":
+				e.preventDefault();
+				setPrevValue();
+				break;
+			case "ArrowDown":
+				e.preventDefault();
+				setNextValue();
+				break;
+			case "ArrowLeft":
 				e.preventDefault();
 				if (isLTR()) {
 					setPrevValue();
@@ -228,7 +242,6 @@ export function RatingItem<T extends ValidComponent = "div">(
 				}
 				break;
 			case "ArrowRight":
-			case "ArrowDown":
 				e.preventDefault();
 				if (isLTR()) {
 					setNextValue();
@@ -238,7 +251,8 @@ export function RatingItem<T extends ValidComponent = "div">(
 				break;
 			case " ":
 				e.preventDefault();
-				RatingContext.setValue(newValue()!);
+				// Home and End change the value without moving focus, so keep a value that is set.
+				if (!(RatingContext.value()! > 0)) RatingContext.setValue(value()!);
 				break;
 			case "Home":
 				e.preventDefault();

@@ -21,7 +21,6 @@ import {
 	untrack,
 } from "solid-js";
 
-import { createDateFormatter } from "../i18n/index.tsx";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -149,19 +148,9 @@ export function CalendarGridBodyCellTrigger<T extends ValidComponent = "div">(
 		return undefined;
 	});
 
-	const labelDateFormatter = createDateFormatter(() => ({
-		weekday: "long",
-		day: "numeric",
-		month: "long",
-		year: "numeric",
-	}));
-
-	const cellDateFormatter = createDateFormatter(() => ({
-		day: "numeric",
-	}));
-
 	const formattedDate = createMemo(() => {
-		return cellDateFormatter()
+		return rootContext
+			.cellDateFormatter()
 			.formatToParts(context.date())
 			.find((part) => part.type === "day")?.value;
 	});
@@ -187,7 +176,7 @@ export function CalendarGridBodyCellTrigger<T extends ValidComponent = "div">(
 			}
 		}
 
-		label += labelDateFormatter().format(context.date());
+		label += rootContext.labelDateFormatter().format(context.date());
 		if (context.isDateToday()) {
 			// If date is today, set appropriate string depending on selected state:
 			label = rootContext.translations().todayDate(label, context.isSelected());
@@ -228,7 +217,7 @@ export function CalendarGridBodyCellTrigger<T extends ValidComponent = "div">(
 	const onKeyDown: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent> = (e) => {
 		callHandler(e, p.onKeyDown);
 
-		if (!["Enter", " "].includes(e.key)) {
+		if (e.key !== "Enter" && e.key !== " ") {
 			return;
 		}
 

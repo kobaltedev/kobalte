@@ -18,7 +18,11 @@ import {
 	untrack,
 } from "solid-js";
 
-import * as Button from "../button/index.tsx";
+import {
+	ButtonRoot,
+	type ButtonRootCommonProps,
+	type ButtonRootRenderProps,
+} from "../button/button-root.tsx";
 import {
 	createFormControlField,
 	type FormControlDataSet,
@@ -31,7 +35,7 @@ import { type SelectDataSet, useSelectContext } from "./select-context.tsx";
 export interface SelectTriggerOptions {}
 
 export interface SelectTriggerCommonProps<T extends HTMLElement = HTMLElement>
-	extends Button.ButtonRootCommonProps<T> {
+	extends ButtonRootCommonProps<T> {
 	id: string;
 	ref: Ref<T>;
 	onPointerDown: JSX.EventHandlerUnion<T, PointerEvent>;
@@ -48,7 +52,7 @@ export interface SelectTriggerRenderProps
 	extends SelectTriggerCommonProps,
 		SelectDataSet,
 		FormControlDataSet,
-		Button.ButtonRootRenderProps {
+		ButtonRootRenderProps {
 	"aria-haspopup": "listbox";
 	"aria-expanded": "true" | "false";
 	"aria-controls": string | undefined;
@@ -118,10 +122,16 @@ export function SelectTrigger<T extends ValidComponent = "button">(
 
 	const { fieldProps } = createFormControlField(mergedProps);
 
+	// Typeahead on the closed trigger, matching native <select> and React Aria:
+	// a match replaces the selection (never toggles it off), and a search starts
+	// from the selected option so a repeated letter cycles. Multi-select has no
+	// closed-trigger typeahead.
 	const { typeSelectHandlers } = createTypeSelect({
+		isDisabled: () => context.disallowTypeAhead() || context.isMultiple(),
 		keyboardDelegate: keyboardDelegate,
 		selectionManager: selectionManager,
-		onTypeSelect: (key) => selectionManager().select(key),
+		searchFromKey: () => selectionManager().firstSelectedKey(),
+		onTypeSelect: (key) => selectionManager().replaceSelection(key),
 	});
 
 	const ariaLabelledBy = () => {
@@ -181,8 +191,17 @@ export function SelectTrigger<T extends ValidComponent = "button">(
 		callHandler(e, typeSelectHandlers.onKeyDown);
 
 		switch (e.key) {
-			case "Enter":
 			case " ":
+				// A Space typed during an active search is part of it: typeahead has
+				// already handled it and prevented its default.
+				if (e.defaultPrevented) {
+					break;
+				}
+				e.stopPropagation();
+				e.preventDefault();
+				context.toggle("first");
+				break;
+			case "Enter":
 			case "ArrowDown":
 				e.stopPropagation();
 				e.preventDefault();
@@ -278,10 +297,8 @@ export function SelectTrigger<T extends ValidComponent = "button">(
 	);
 
 	return (
-		<Button.Root<
-			Component<
-				Omit<SelectTriggerRenderProps, keyof Button.ButtonRootRenderProps>
-			>
+		<ButtonRoot<
+			Component<Omit<SelectTriggerRenderProps, keyof ButtonRootRenderProps>>
 		>
 			ref={[context.setTriggerRef, untrack(() => mergedProps.ref)]}
 			id={fieldProps.id()}

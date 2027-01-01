@@ -37,10 +37,7 @@ export function FileFieldHiddenInput(props: FileFieldHiddenInputProps) {
 				if (typeof props.ref === "function")
 					(props.ref as (el: HTMLInputElement) => void)(el);
 			}}
-			style={combineStyle(
-				{ ...visuallyHiddenStyles },
-				props.style || undefined,
-			)}
+			style={combineStyle(visuallyHiddenStyles, props.style || undefined)}
 			onChange={composeEventHandlers([props.onChange, onChange])}
 			required={formControlContext.isRequired()}
 			disabled={formControlContext.isDisabled()}

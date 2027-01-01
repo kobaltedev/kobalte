@@ -1,4 +1,5 @@
 import { clamp, type Orientation } from "@kobalte/utils";
+import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import { access } from "@solid-primitives/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -10,7 +11,6 @@ import {
 	untrack,
 } from "solid-js";
 import type { ElementOf, PolymorphicProps } from "../polymorphic";
-import { createControllableSignal } from "../primitives";
 import { Tabs, type TabsRootRenderProps } from "../tabs";
 import {
 	type StepState,

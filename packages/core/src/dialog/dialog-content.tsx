@@ -7,13 +7,11 @@
  */
 
 import { createFocusTrap } from "@solid-primitives/focus";
-import {
-	createInertOthers,
-	type FocusOutsideEvent,
-	type InteractOutsideEvent,
-	type PointerDownOutsideEvent,
+import type {
+	FocusOutsideEvent,
+	InteractOutsideEvent,
+	PointerDownOutsideEvent,
 } from "@solid-primitives/interaction";
-
 import { createPreventScroll } from "@solid-primitives/scroll";
 import type { ValidComponent } from "@solidjs/web";
 import {
@@ -31,6 +29,11 @@ import {
 	type DismissableLayerRenderProps,
 } from "../dismissable-layer/index.ts";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
+import { createInertOutside } from "../primitives/create-inert-outside/index.ts";
+import {
+	getDeepActiveElement,
+	getFocusReturnTarget,
+} from "../primitives/focus-return-target/index.ts";
 import { useDialogContext } from "./dialog-context.tsx";
 
 export interface DialogContentOptions {
@@ -118,6 +121,8 @@ export function DialogContent<T extends ValidComponent = "div">(
 
 	let hasInteractedOutside = false;
 	let hasPointerDownOutside = false;
+	let openerElement: Element | null = null;
+	let openerMenuTrigger: HTMLElement | undefined;
 
 	// Plain signal updated by DismissableLayer whenever a child layer registers/unregisters.
 	// Included in createInertOthers targets so portalled child overlays are not inerted. (#766)
@@ -180,13 +185,20 @@ export function DialogContent<T extends ValidComponent = "div">(
 		mergedProps.onCloseAutoFocus?.(e);
 
 		if (context.modal()) {
-			// Only take over focus-restore when a trigger exists. When there is no
-			// Dialog.Trigger, leave the event un-prevented so createFocusTrap falls
-			// back to the element that was focused before the dialog opened. (#768)
-			const trigger = context.triggerRef();
-			if (trigger) {
-				e.preventDefault();
-				trigger.focus({ preventScroll: true });
+			if (!e.defaultPrevented) {
+				// Only take over focus-restore when a trigger exists. When there is no
+				// Dialog.Trigger, leave the event un-prevented so createFocusTrap falls
+				// back to the element that was focused before the dialog opened. (#768)
+				const trigger = context.triggerRef();
+				// A dialog opened from a menu item outlives that item, so return focus
+				// to the menu's trigger instead.
+				const target = (trigger ?? openerElement)?.isConnected
+					? trigger
+					: (openerMenuTrigger ?? trigger);
+				if (target) {
+					e.preventDefault();
+					target.focus({ preventScroll: true });
+				}
 			}
 		} else {
 			if (!e.defaultPrevented) {
@@ -201,24 +213,39 @@ export function DialogContent<T extends ValidComponent = "div">(
 			hasInteractedOutside = false;
 			hasPointerDownOutside = false;
 		}
+
+		if (!untrack(context.isOpen)) {
+			openerElement = null;
+			openerMenuTrigger = undefined;
+		}
 	};
 
 	// Inert everything outside the content (better supported equivalent to setting aria-modal).
 	// Also include nested portalled layers (e.g. Select.Content inside this dialog)
 	// so they are not incorrectly inerted by createInertOthers. See: #766
-	createInertOthers(
+	createInertOutside(
+		context.contentRef,
 		() => {
 			const el = context.contentRef();
 			return el ? [el, ...(nestedLayers() as HTMLElement[])] : [];
 		},
 		() => context.isOpen() && context.modal(),
-		{ ignoreSelector: "[data-kb-top-layer], [data-live-announcer]" },
 	);
 
 	createPreventScroll({
 		element: ref,
 		enabled: () => context.contentPresent() && context.preventScroll(),
+		allowPinchZoom: true,
 	});
+
+	createEffect(
+		() => (context.isOpen() && context.modal() ? ref() : undefined),
+		(el) => {
+			if (!el) return;
+			openerElement = getDeepActiveElement(el.ownerDocument ?? document);
+			openerMenuTrigger = getFocusReturnTarget(openerElement);
+		},
+	);
 
 	createFocusTrap({
 		element: ref,
@@ -245,6 +272,7 @@ export function DialogContent<T extends ValidComponent = "div">(
 				disableOutsidePointerEvents={context.modal() && context.isOpen()}
 				excludedElements={[context.triggerRef]}
 				_nestedLayersSetter={setNestedLayers}
+				_isExiting={context.isExiting()}
 				aria-labelledby={context.titleId()}
 				aria-describedby={context.descriptionId()}
 				data-expanded={context.isOpen() ? "" : undefined}

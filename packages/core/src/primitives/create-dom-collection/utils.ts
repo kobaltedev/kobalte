@@ -6,6 +6,7 @@
  * https://github.com/ariakit/ariakit/blob/da142672eddefa99365773ced72171facc06fdcb/packages/ariakit/src/collection/collection-state.ts
  */
 
+import { isServer } from "@solidjs/web";
 import { type Accessor, createEffect, untrack } from "solid-js";
 
 import type { DomCollectionItem } from "./types.ts";
@@ -130,12 +131,17 @@ function createTimeoutObserver<T extends DomCollectionItem = DomCollectionItem>(
 			});
 			return () => clearTimeout(timeout);
 		},
+		{ transparent: true },
 	);
 }
 
 export function createSortBasedOnDOMPosition<
 	T extends DomCollectionItem = DomCollectionItem,
 >(items: Accessor<T[]>, setItems: (items: T[]) => any) {
+	if (isServer) {
+		return;
+	}
+
 	// JSDOM doesn't support IntersectionObserver. See https://github.com/jsdom/jsdom/issues/2032
 	if (typeof IntersectionObserver !== "function") {
 		createTimeoutObserver(items, setItems);
@@ -175,5 +181,6 @@ export function createSortBasedOnDOMPosition<
 
 			return () => observer.disconnect();
 		},
+		{ transparent: true },
 	);
 }

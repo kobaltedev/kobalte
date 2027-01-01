@@ -11,6 +11,41 @@ import { type Accessor, createMemo } from "solid-js";
 
 import { useLocale } from "./i18n-provider.tsx";
 
+const dateTimeFormatCache = new Map<string, Intl.DateTimeFormat>();
+
+function getDateTimeFormatCacheKey(
+	locale: string,
+	options?: Intl.DateTimeFormatOptions,
+): string {
+	if (!options) {
+		return locale;
+	}
+	const entries = Object.entries(options)
+		.filter(([, value]) => value !== undefined)
+		.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+	if (entries.length === 0) {
+		return locale;
+	}
+	let key = locale;
+	for (let i = 0; i < entries.length; i++) {
+		key += `|${entries[i][0]}=${String(entries[i][1])}`;
+	}
+	return key;
+}
+
+export function getCachedDateTimeFormat(
+	locale: string,
+	options?: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
+	const key = getDateTimeFormatCacheKey(locale, options);
+	let formatter = dateTimeFormatCache.get(key);
+	if (!formatter) {
+		formatter = new Intl.DateTimeFormat(locale, options);
+		dateTimeFormatCache.set(key, formatter);
+	}
+	return formatter;
+}
+
 /**
  * Provides localized date formatting for the current locale. Automatically updates when the locale changes,
  * and handles caching of the date formatter for performance.
@@ -21,5 +56,5 @@ export function createDateFormatter(
 ): Accessor<Intl.DateTimeFormat> {
 	const { locale } = useLocale();
 
-	return createMemo(() => new Intl.DateTimeFormat(locale(), access(options)));
+	return createMemo(() => getCachedDateTimeFormat(locale(), access(options)));
 }
