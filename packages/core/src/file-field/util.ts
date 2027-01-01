@@ -15,6 +15,10 @@ const isFileAccepted = (file: File | null, accept: string | undefined) => {
 				return fileName.toLowerCase().endsWith(validType);
 			}
 
+			if (validType === "*/*") {
+				return true;
+			}
+
 			if (validType.endsWith("/*")) {
 				return baseMimeType === validType.replace(/\/.*$/, "");
 			}
