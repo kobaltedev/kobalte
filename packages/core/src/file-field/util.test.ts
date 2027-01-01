@@ -147,6 +147,19 @@ describe("getFiles", () => {
 		);
 	});
 
+	it("accepts every file, also without a type, for `*/*`", () => {
+		fc.assert(
+			fc.property(fileSpec, (spec) => {
+				const file = toFile(spec);
+				for (const accept of ["*/*", "image/png, */*"]) {
+					expect(
+						getFiles([file], accept, true, 10, 0, 0).acceptedFiles,
+					).toEqual([file]);
+				}
+			}),
+		);
+	});
+
 	it("rejects every file as TOO_MANY_FILES once the accepted ones pass the limit", () => {
 		fc.assert(
 			fc.property(
