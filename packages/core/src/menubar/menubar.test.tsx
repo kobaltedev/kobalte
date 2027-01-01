@@ -398,6 +398,61 @@ describe("Menubar", () => {
 		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "true");
 	});
 
+	it("does not open another menu on hover after an item is selected", async () => {
+		const { getByText } = render(commonUI);
+
+		await hoverAndClick(getByText("Test 1"));
+		await pointerClick(within(document.body).getByText("Item 1"));
+
+		fireEvent.mouseOver(getByText("Test 2"));
+		await flush();
+		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "false");
+	});
+
+	it("returns focus to the trigger after an item is selected with the keyboard", async () => {
+		const { getByText } = render(commonUI);
+
+		getByText("Test 1").focus();
+		fireEvent.keyDown(getByText("Test 1"), { key: "Enter" });
+		await flush();
+		expect(document.activeElement).toHaveTextContent("Item 1");
+
+		fireEvent.keyDown(document.activeElement as Element, { key: "Enter" });
+		await flush();
+		expect(getByText("Test 1")).toHaveAttribute("aria-expanded", "false");
+		expect(getByText("Test 1")).toHaveFocus();
+
+		fireEvent.keyDown(getByText("Test 1"), { key: "ArrowRight" });
+		await flush();
+		expect(getByText("Test 2")).toHaveFocus();
+		expect(getByText("Test 2")).toHaveAttribute("aria-expanded", "false");
+	});
+
+	it("leaves focus where onSelect moved it", async () => {
+		const { getByText, getByTestId } = render(() => (
+			<>
+				<Menubar.Root>
+					<Menubar.Menu>
+						<Menubar.Trigger>File</Menubar.Trigger>
+						<Menubar.Portal>
+							<Menubar.Content>
+								<Menubar.Item onSelect={() => getByTestId("input").focus()}>
+									Rename
+								</Menubar.Item>
+							</Menubar.Content>
+						</Menubar.Portal>
+					</Menubar.Menu>
+				</Menubar.Root>
+				<input data-testid="input" />
+			</>
+		));
+
+		await hoverAndClick(getByText("File"));
+		await pointerClick(within(document.body).getByText("Rename"));
+		expect(getByText("File")).toHaveAttribute("aria-expanded", "false");
+		expect(getByTestId("input")).toHaveFocus();
+	});
+
 	it("closes a menu opened by click or keyboard on the next click", async () => {
 		const { getByText } = render(commonUI);
 

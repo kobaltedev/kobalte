@@ -1,4 +1,8 @@
-import { composeEventHandlers, type Orientation } from "@kobalte/utils";
+import {
+	callHandler,
+	composeEventHandlers,
+	type Orientation,
+} from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
 	createSignal,
@@ -145,6 +149,14 @@ export function ToggleGroupBase<T extends ValidComponent = "div">(
 		ref,
 	);
 
+	const onKeyDown: JSX.EventHandlerUnion<HTMLElement, KeyboardEvent> = (e) => {
+		// `createSelectableCollection` prevents `Escape` and clears the selection,
+		// but a toggle group should leave the key to its parent layer (e.g. a `Dialog`).
+		if (e.key !== "Escape") {
+			callHandler(e, selectableList.onKeyDown);
+		}
+	};
+
 	const context: ToggleGroupContextValue = {
 		listState: () => listState,
 		isDisabled: () => mergedProps.disabled ?? false,
@@ -164,10 +176,7 @@ export function ToggleGroupBase<T extends ValidComponent = "div">(
 						!mergedProps.disabled ? selectableList.tabIndex() : undefined
 					}
 					data-orientation={orientation()}
-					onKeyDown={composeEventHandlers([
-						mergedProps.onKeyDown,
-						selectableList.onKeyDown,
-					])}
+					onKeyDown={composeEventHandlers([mergedProps.onKeyDown, onKeyDown])}
 					onMouseDown={composeEventHandlers([
 						mergedProps.onMouseDown,
 						selectableList.onMouseDown,

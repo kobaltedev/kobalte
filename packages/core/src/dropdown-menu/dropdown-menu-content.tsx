@@ -1,6 +1,6 @@
 import type { InteractOutsideEvent } from "@solid-primitives/interaction";
 import type { ValidComponent } from "@solidjs/web";
-import { type Component, omit } from "solid-js";
+import { type Component, omit, untrack } from "solid-js";
 import {
 	MenuContent,
 	type MenuContentCommonProps,
@@ -10,6 +10,7 @@ import {
 import { useMenuContext } from "../menu/menu-context.tsx";
 import { useMenuRootContext } from "../menu/menu-root-context.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
+import { hasFocusMovedOutside } from "../primitives/has-focus-moved-outside/index.ts";
 
 export interface DropdownMenuContentOptions extends MenuContentOptions {}
 
@@ -42,7 +43,14 @@ export function DropdownMenuContent<T extends ValidComponent = "div">(
 	const onCloseAutoFocus = (e: Event) => {
 		props.onCloseAutoFocus?.(e);
 
-		if (!hasInteractedOutside) {
+		// Selecting an item can move focus, e.g. to a dialog it opens. Leave it there.
+		if (
+			!e.defaultPrevented &&
+			!hasInteractedOutside &&
+			!untrack(() =>
+				hasFocusMovedOutside(context.contentRef(), context.nestedMenus()),
+			)
+		) {
 			context.triggerRef()?.focus({ preventScroll: true });
 		}
 

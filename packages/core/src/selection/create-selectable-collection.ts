@@ -350,11 +350,16 @@ export function createSelectableCollection<
 				}
 				break;
 			case "Escape":
-				if (!e.defaultPrevented) {
+				// Only claim the key when it clears something. Otherwise leave it to a
+				// parent layer (e.g. a `Dialog`), which ignores prevented events.
+				if (
+					!e.defaultPrevented &&
+					!access(mergedProps.disallowEmptySelection) &&
+					!manager.disallowEmptySelection() &&
+					!manager.isEmpty()
+				) {
 					e.preventDefault();
-					if (!access(mergedProps.disallowEmptySelection)) {
-						manager.clearSelection();
-					}
+					manager.clearSelection();
 				}
 				break;
 			case "Tab": {
