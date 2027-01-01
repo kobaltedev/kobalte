@@ -349,7 +349,7 @@ Returns the `StepsContextValue` object. Must be called inside a `Steps`. Used to
 | count           | `Accessor<number>`                                           | The total number of steps.                                                                   |
 | percent         | `Accessor<number>`                                           | The completion percentage, between 0 and 100.                                                |
 | hasNextStep     | `Accessor<boolean>`                                          | Whether there is a step after the current one.                                               |
-| hasPrevStep     | `Accessor<boolean>`                                          | Whether there is a step before the current one.                                              |
+| hasPrevStep     | `Accessor<boolean>`                                          | Whether there is a (non-skipped) step before the current one.                                |
 | isCompleted     | `Accessor<boolean>`                                          | Whether every step has been completed.                                                       |
 | isStepValid     | `(index: number) => boolean`                                 | Returns whether the step at `index` is valid.                                                |
 | isStepSkippable | `(index: number) => boolean`                                 | Returns whether the step at `index` should be skipped over by next/prev navigation.          |

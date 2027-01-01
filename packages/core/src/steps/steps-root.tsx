@@ -206,12 +206,19 @@ export function StepsRoot<T extends ValidComponent = "div">(
 		setStep(next);
 	};
 
-	const goToPrevStep = () => {
+	// `-1` when every step before the current one is skippable.
+	const prevStep = () => {
 		let prev = (value() ?? 0) - 1;
 
-		while (prev > 0 && isStepSkippable(prev)) {
+		while (prev >= 0 && isStepSkippable(prev)) {
 			prev--;
 		}
+
+		return prev;
+	};
+
+	const goToPrevStep = () => {
+		const prev = prevStep();
 
 		if (prev < 0) {
 			return;
@@ -223,7 +230,7 @@ export function StepsRoot<T extends ValidComponent = "div">(
 	const resetStep = () => setStep(mergedProps.defaultValue ?? 0);
 
 	const hasNextStep = () => (value() ?? 0) < count();
-	const hasPrevStep = () => (value() ?? 0) > 0;
+	const hasPrevStep = () => prevStep() >= 0;
 	const isCompleted = () => (value() ?? 0) >= count();
 
 	const percent = () => {
