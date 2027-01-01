@@ -405,4 +405,96 @@ describe("Resizable signal-driven props", () => {
 			offsetWidth.mockRestore();
 		}
 	});
+
+	describe.each([
+		["ltr", 1],
+		["rtl", -1],
+	] as const)("in %s", (dir, sign) => {
+		const pointerCapture = HTMLElement.prototype.setPointerCapture;
+
+		beforeEach(() => {
+			vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(
+				1000,
+			);
+			HTMLElement.prototype.setPointerCapture = () => {};
+		});
+
+		afterEach(() => {
+			vi.restoreAllMocks();
+			HTMLElement.prototype.setPointerCapture = pointerCapture;
+		});
+
+		function renderExample(
+			orientation: "horizontal" | "vertical" = "horizontal",
+		) {
+			const { getByTestId } = render(() => (
+				<div dir={dir}>
+					<Resizable.Root orientation={orientation}>
+						<Resizable.Panel data-testid="panel-1" initialSize={0.5} />
+						<Resizable.Handle data-testid="handle" />
+						<Resizable.Panel initialSize={0.5} minSize={0.2} />
+					</Resizable.Root>
+				</div>
+			));
+			flush();
+
+			return {
+				handle: getByTestId("handle"),
+				firstSize: () => getByTestId("panel-1").style.flexBasis,
+			};
+		}
+
+		it("moves the handle with the pointer", () => {
+			const { handle, firstSize } = renderExample();
+
+			fireEvent.mouseEnter(handle);
+			flush();
+			fireEvent.pointerDown(handle, { clientX: 500, clientY: 0 });
+			flush();
+			fireEvent.pointerMove(window, { clientX: 500, clientY: 0 });
+			fireEvent.pointerMove(window, { clientX: 500 + sign * 100, clientY: 0 });
+			flush();
+			expect(firstSize()).toBe("60%");
+
+			// Past the minimum size of the other panel, the cursor points back.
+			fireEvent.pointerMove(window, { clientX: 500 + sign * 400, clientY: 0 });
+			flush();
+			expect(firstSize()).toBe("80%");
+			expect(document.head.textContent).toContain(
+				dir === "ltr" ? "cursor: w-resize" : "cursor: e-resize",
+			);
+
+			fireEvent.pointerUp(window);
+			fireEvent.mouseLeave(handle);
+			flush();
+		});
+
+		it("moves the handle with the arrow keys", () => {
+			const { handle, firstSize } = renderExample();
+			const press = (key: string, shiftKey = false) => {
+				fireEvent.keyDown(handle, { key, shiftKey });
+				flush();
+				return firstSize();
+			};
+			const [toStart, toEnd] =
+				dir === "ltr"
+					? ["ArrowLeft", "ArrowRight"]
+					: ["ArrowRight", "ArrowLeft"];
+
+			expect(press(toEnd)).toBe("60%");
+			expect(press(toStart)).toBe("50%");
+			expect(press(toEnd, true)).toBe("80%");
+			expect(press("Home")).toBe("0%");
+			expect(press("End")).toBe("80%");
+		});
+
+		it("keeps the vertical arrow keys", () => {
+			const { handle, firstSize } = renderExample("vertical");
+
+			fireEvent.keyDown(handle, { key: "ArrowDown" });
+			flush();
+
+			expect(firstSize()).toBe("60%");
+		});
+	});
 });
