@@ -275,7 +275,7 @@ export function SliderRoot<T extends ValidComponent = "div">(
 
 		let delta = isVertical() ? deltaY : deltaX;
 		if (
-			(!isVertical() && mergedProps.inverted!) ||
+			(!isVertical() && !isSlidingFromLeft()) ||
 			(isVertical() && isSlidingFromBottom())
 		) {
 			delta = -delta;
@@ -338,8 +338,6 @@ export function SliderRoot<T extends ValidComponent = "div">(
 			switch (event.key) {
 				case "Left":
 				case "ArrowLeft":
-				case "Down":
-				case "ArrowDown":
 					stopEventDefaultAndPropagation(event);
 					if (!isLTR()) {
 						state.incrementThumb(
@@ -353,10 +351,16 @@ export function SliderRoot<T extends ValidComponent = "div">(
 						);
 					}
 					break;
+				case "Down":
+				case "ArrowDown":
+					stopEventDefaultAndPropagation(event);
+					state.decrementThumb(
+						index,
+						event.shiftKey ? state.pageSize() : state.step(),
+					);
+					break;
 				case "Right":
 				case "ArrowRight":
-				case "Up":
-				case "ArrowUp":
 					stopEventDefaultAndPropagation(event);
 					if (!isLTR()) {
 						state.decrementThumb(
@@ -369,6 +373,14 @@ export function SliderRoot<T extends ValidComponent = "div">(
 							event.shiftKey ? state.pageSize() : state.step(),
 						);
 					}
+					break;
+				case "Up":
+				case "ArrowUp":
+					stopEventDefaultAndPropagation(event);
+					state.incrementThumb(
+						index,
+						event.shiftKey ? state.pageSize() : state.step(),
+					);
 					break;
 				case "Home":
 					onHomeKeyDown(event);

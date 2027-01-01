@@ -152,7 +152,7 @@ export function SliderThumb<T extends ValidComponent = "span">(
 			return context.inverted() ? "translateY(-50%)" : "translateY(50%)";
 		}
 
-		return context.inverted() ? "translateX(50%)" : "translateX(-50%)";
+		return context.isSlidingFromLeft() ? "translateX(-50%)" : "translateX(50%)";
 	};
 
 	let startPosition = 0;

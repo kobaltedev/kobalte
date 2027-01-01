@@ -324,6 +324,85 @@ describe("Slider dragging", () => {
 	});
 });
 
+describe("Slider in RTL", () => {
+	stubPointerCapture();
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	function renderSlider(
+		props: Slider.SliderRootProps,
+		locale: "ar-AE" | "en-US" = "ar-AE",
+	) {
+		const { getByTestId } = render(() => (
+			<I18nProvider locale={locale}>
+				<TestSlider defaultValue={[50]} {...props} />
+			</I18nProvider>
+		));
+		flush();
+		mockTrackSize(getByTestId("track"));
+
+		return { thumb: getByTestId("thumb"), track: getByTestId("track") };
+	}
+
+	it.each([
+		["en-US", false, "left", "translateX(-50%)"],
+		["en-US", true, "right", "translateX(50%)"],
+		["ar-AE", false, "right", "translateX(50%)"],
+		["ar-AE", true, "left", "translateX(-50%)"],
+	] as const)(
+		"centers the thumb on its value (%s, inverted: %s)",
+		(locale, inverted, edge, transform) => {
+			const { thumb } = renderSlider({ inverted }, locale);
+
+			expect(thumb.style[edge]).toBe("calc(50%)");
+			expect(thumb.style.transform).toBe(transform);
+		},
+	);
+
+	it.each([
+		["en-US", false, 70],
+		["en-US", true, 30],
+		["ar-AE", false, 30],
+		["ar-AE", true, 70],
+	] as const)(
+		"follows the pointer when dragged to the right (%s, inverted: %s)",
+		(locale, inverted, expected) => {
+			const { thumb } = renderSlider({ inverted }, locale);
+
+			drag(thumb, 2, 10, 50);
+
+			expect(thumb).toHaveAttribute("aria-valuenow", String(expected));
+		},
+	);
+
+	it("keeps following the pointer after a press on the track", () => {
+		const { thumb, track } = renderSlider({});
+
+		// 20px from the left is 80% from the right, where the slider starts.
+		drag(track, 1, 10, 20);
+
+		expect(thumb).toHaveAttribute("aria-valuenow", "70");
+	});
+
+	it.each([
+		["horizontal", "ArrowUp", 51],
+		["horizontal", "ArrowDown", 49],
+		["horizontal", "ArrowRight", 49],
+		["horizontal", "ArrowLeft", 51],
+		["vertical", "ArrowUp", 51],
+		["vertical", "ArrowDown", 49],
+	] as const)("%s: %s sets 50 to %i", (orientation, key, expected) => {
+		const { thumb } = renderSlider({ orientation });
+
+		fireEvent.keyDown(thumb, { key });
+		flush();
+
+		expect(thumb).toHaveAttribute("aria-valuenow", String(expected));
+	});
+});
+
 describe("Slider readOnly", () => {
 	stubPointerCapture();
 
