@@ -7,7 +7,7 @@
  */
 
 import type { ValidComponent } from "@solidjs/web";
-import { createEffect, createSignal, Show, untrack } from "solid-js";
+import { createEffect, createSignal, onSettled, Show, untrack } from "solid-js";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -89,6 +89,9 @@ export function ImageImg<T extends ValidComponent = "img">(
 			}
 		},
 	);
+
+	// Without an image, the fallback has to show again.
+	onSettled(() => () => context.onImageUnmount());
 
 	return (
 		<Show when={loadingStatus() === "loaded"}>
