@@ -363,6 +363,53 @@ describe("TimeField", () => {
 		expect(input.value).toBe("9:05");
 	});
 
+	it.each<[string, Time | undefined, string, TimeField.TimeFieldRootOptions]>([
+		["an empty field", undefined, "", {}],
+		["an empty 12-hour field", undefined, "", { hourCycle: 12 }],
+		["a field without minutes", { hour: 9 }, "", {}],
+		["a field with only hours", { hour: 9 }, "9", { granularity: "hour" }],
+		["midnight", { hour: 0, minute: 0 }, "0:00", {}],
+	])("submits %s (%o) as '%s'", (_, defaultValue, expected, props) => {
+		const { container } = render(() => (
+			<form>
+				<TimeFieldExample
+					name="time"
+					hiddenInput
+					defaultValue={defaultValue}
+					{...props}
+				/>
+			</form>
+		));
+
+		const form = container.querySelector("form")!;
+		expect(new FormData(form).get("time")).toBe(expected);
+	});
+
+	it("keeps its form invalid while it is required and incomplete", () => {
+		const { container, getAllByRole } = render(() => (
+			<form>
+				<TimeFieldExample name="time" hiddenInput required />
+			</form>
+		));
+
+		const form = container.querySelector("form")!;
+		const [hour, minute] = getAllByRole("spinbutton");
+		expect(form.checkValidity()).toBe(false);
+
+		// Browsers focus the invalid input.
+		container.querySelector<HTMLInputElement>('input[name="time"]')!.focus();
+		expect(hour).toHaveFocus();
+
+		typeText("9");
+		expect(form.checkValidity()).toBe(false);
+
+		typeText("5");
+		expect(form.checkValidity()).toBe(true);
+
+		pressKey(minute!, "Backspace");
+		expect(form.checkValidity()).toBe(false);
+	});
+
 	it.each([
 		["3", 15],
 		["Home", 12],

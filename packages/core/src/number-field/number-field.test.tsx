@@ -1441,6 +1441,63 @@ describe("NumberField controlled rawValue", () => {
 		}
 	});
 
+	it.each([true, false])(
+		"clears the field when rawValue becomes NaN (format: %s)",
+		(format) => {
+			const [raw, setRaw] = createSignal(5);
+
+			const { getByRole, getByTestId } = render(() => (
+				<NumberField.Root
+					rawValue={raw()}
+					onRawValueChange={setRaw}
+					format={format}
+				>
+					<NumberField.Label>Favorite Number</NumberField.Label>
+					<NumberField.Input />
+					<NumberField.HiddenInput data-testid="hidden-input" />
+				</NumberField.Root>
+			));
+			flush();
+
+			const input = getByRole("spinbutton") as HTMLInputElement;
+			const hiddenInput = getByTestId("hidden-input") as HTMLInputElement;
+
+			setRaw(Number.NaN);
+			flush();
+
+			expect(input.value).toBe("");
+			expect(hiddenInput.value).toBe("");
+
+			setRaw(7);
+			flush();
+
+			expect(input.value).toBe("7");
+			expect(hiddenInput.value).toBe("7");
+		},
+	);
+
+	it("keeps a typed minus when the parent stores the NaN it reports", async () => {
+		const [raw, setRaw] = createSignal(5);
+
+		const { getByRole } = render(() => (
+			<NumberField.Root rawValue={raw()} onRawValueChange={setRaw}>
+				<NumberField.Label>Favorite Number</NumberField.Label>
+				<NumberField.Input />
+			</NumberField.Root>
+		));
+
+		const input = getByRole("spinbutton") as HTMLInputElement;
+
+		await userEvent.clear(input);
+		await userEvent.type(input, "-");
+		expect(raw()).toBeNaN();
+		expect(input.value).toBe("-");
+
+		await userEvent.type(input, "3");
+		expect(raw()).toBe(-3);
+		expect(input.value).toBe("-3");
+	});
+
 	it("clamps every out-of-range controlled rawValue", () => {
 		const diagnostics = captureReactivityDiagnostics();
 
