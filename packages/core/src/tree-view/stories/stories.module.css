@@ -1,0 +1,143 @@
+.wrapper {
+	width: 320px;
+	font-family: system-ui, sans-serif;
+	font-size: 14px;
+}
+
+.label {
+	display: block;
+	margin-bottom: 8px;
+	font-weight: 600;
+}
+
+.tree {
+	display: flex;
+	flex-direction: column;
+	padding: 4px;
+	border: 1px solid hsl(240 6% 90%);
+	border-radius: 6px;
+	outline: none;
+}
+
+.tree:focus-visible {
+	outline: 2px solid hsl(200 98% 39%);
+}
+
+.item,
+.control {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 8px;
+	padding-inline-start: calc((var(--kb-tree-view-depth) - 1) * 16px + 8px);
+	border-radius: 4px;
+	cursor: default;
+	user-select: none;
+}
+
+.item {
+	padding-inline-start: calc((var(--kb-tree-view-depth) - 1) * 16px + 26px);
+}
+
+.branch,
+.item {
+	outline: none;
+}
+
+.item[data-highlighted],
+.branch[data-highlighted] > .control {
+	background-color: hsl(240 5% 96%);
+}
+
+.item:focus-visible,
+.branch:focus-visible > .control {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: -2px;
+}
+
+.item[data-selected],
+.branch[data-selected] > .control {
+	background-color: hsl(200 98% 39%);
+	color: white;
+}
+
+.item[data-disabled],
+.branch[data-disabled] > .control {
+	opacity: 0.5;
+}
+
+.indicator {
+	display: inline-flex;
+	width: 12px;
+	justify-content: center;
+	transition: transform 150ms;
+}
+
+.indicator[data-expanded] {
+	transform: rotate(90deg);
+}
+
+[dir="rtl"] .indicator[data-closed] {
+	transform: rotate(180deg);
+}
+
+.indicator[data-loading] {
+	animation: spin 1s linear infinite;
+}
+
+.checkbox {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 14px;
+	height: 14px;
+	border: 1px solid currentColor;
+	border-radius: 3px;
+	font-size: 10px;
+}
+
+.content {
+	position: relative;
+	overflow: hidden;
+}
+
+.animated[data-expanded] {
+	animation: slideDown 200ms ease-out;
+}
+
+.animated[data-closed] {
+	animation: slideUp 200ms ease-out;
+}
+
+.guide {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	inset-inline-start: calc((var(--kb-tree-view-depth) - 1) * 16px + 14px);
+	width: 1px;
+	background-color: hsl(240 6% 85%);
+}
+
+@keyframes slideDown {
+	from {
+		height: 0;
+	}
+	to {
+		height: var(--kb-tree-view-content-height);
+	}
+}
+
+@keyframes slideUp {
+	from {
+		height: var(--kb-tree-view-content-height);
+	}
+	to {
+		height: 0;
+	}
+}
+
+@keyframes spin {
+	to {
+		transform: rotate(360deg);
+	}
+}

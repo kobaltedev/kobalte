@@ -1,0 +1,142 @@
+.tree-view {
+	width: 280px;
+	font-size: 14px;
+}
+
+.tree-view__label {
+	display: block;
+	margin-bottom: 8px;
+	font-weight: 600;
+}
+
+.tree-view__tree {
+	display: flex;
+	flex-direction: column;
+	padding: 4px;
+	border: 1px solid hsl(240 6% 90%);
+	border-radius: 6px;
+	outline: none;
+}
+
+.tree-view__tree:focus-visible {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: 2px;
+}
+
+.tree-view__branch,
+.tree-view__item {
+	outline: none;
+}
+
+.tree-view__control,
+.tree-view__item {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	height: 28px;
+	padding-inline-end: 8px;
+	border-radius: 4px;
+	cursor: default;
+	user-select: none;
+}
+
+.tree-view__control {
+	padding-inline-start: calc((var(--kb-tree-view-depth) - 1) * 16px + 8px);
+}
+
+.tree-view__item {
+	padding-inline-start: calc((var(--kb-tree-view-depth) - 1) * 16px + 26px);
+}
+
+.tree-view__item[data-highlighted],
+.tree-view__branch[data-highlighted] > .tree-view__control {
+	background-color: hsl(240 5% 96%);
+}
+
+.tree-view__item:focus-visible,
+.tree-view__branch:focus-visible > .tree-view__control {
+	outline: 2px solid hsl(200 98% 39%);
+	outline-offset: -2px;
+}
+
+.tree-view__item[data-selected],
+.tree-view__branch[data-selected] > .tree-view__control {
+	background-color: hsl(200 98% 39%);
+	color: white;
+}
+
+.tree-view__item[data-disabled],
+.tree-view__branch[data-disabled] > .tree-view__control {
+	opacity: 0.5;
+}
+
+.tree-view__indicator {
+	display: inline-flex;
+	width: 12px;
+	justify-content: center;
+	transition: transform 150ms;
+}
+
+.tree-view__indicator[data-expanded] {
+	transform: rotate(90deg);
+}
+
+[dir="rtl"] .tree-view__indicator[data-closed] {
+	transform: rotate(180deg);
+}
+
+.tree-view__indicator[data-loading] {
+	animation: tree-view-spin 1s linear infinite;
+}
+
+.tree-view__checkbox {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 14px;
+	height: 14px;
+	border: 1px solid currentColor;
+	border-radius: 3px;
+	font-size: 10px;
+}
+
+.tree-view__content {
+	overflow: hidden;
+}
+
+.tree-view__content[data-expanded] {
+	animation: tree-view-slide-down 200ms ease-out;
+}
+
+.tree-view__content[data-closed] {
+	animation: tree-view-slide-up 200ms ease-out;
+}
+
+@keyframes tree-view-slide-down {
+	from {
+		height: 0;
+	}
+	to {
+		height: var(--kb-tree-view-content-height);
+	}
+}
+
+@keyframes tree-view-slide-up {
+	from {
+		height: var(--kb-tree-view-content-height);
+	}
+	to {
+		height: 0;
+	}
+}
+
+@keyframes tree-view-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+.tree-view__output {
+	margin-top: 16px;
+	font-size: 14px;
+}
