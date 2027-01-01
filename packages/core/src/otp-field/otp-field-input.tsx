@@ -216,6 +216,15 @@ export function OTPFieldInput<T extends ValidComponent = "input">(
 			stripRegex
 		) {
 			finalValue = finalValue.replace(stripRegex, "");
+			// The regex above only covers patterns like `^\d*$`. For the others, keep
+			// the characters that could have been typed one after the other.
+			if (regex && !regex.test(finalValue)) {
+				let allowedValue = "";
+				for (const char of finalValue) {
+					if (regex.test(allowedValue + char)) allowedValue += char;
+				}
+				finalValue = allowedValue;
+			}
 		}
 		finalValue = finalValue.slice(0, context.maxLength());
 
