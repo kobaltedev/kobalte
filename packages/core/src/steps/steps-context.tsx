@@ -18,7 +18,7 @@ export interface StepsContextValue {
 	/** Whether there is a step after the current one. */
 	hasNextStep: Accessor<boolean>;
 
-	/** Whether there is a step before the current one. */
+	/** Whether there is a (non-skipped) step before the current one. */
 	hasPrevStep: Accessor<boolean>;
 
 	/** Whether every step has been completed. */

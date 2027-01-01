@@ -205,6 +205,33 @@ describe("Steps", () => {
 		expect(getAllByTestId("item")[0]).toHaveAttribute("data-current");
 	});
 
+	it("PrevTrigger does not go back to a skippable first step", () => {
+		const { getByTestId, getAllByTestId } = render(() => (
+			<StepsExample count={4} isStepSkippable={(index) => index === 0} />
+		));
+
+		// The skippable step is the first one, so it is current until the user leaves it.
+		expect(getAllByTestId("item")[0]).toHaveAttribute("data-current");
+
+		fireEvent.click(getByTestId("next"));
+		flush();
+		expect(getAllByTestId("item")[1]).toHaveAttribute("data-current");
+		expect(getByTestId("prev")).toBeDisabled();
+
+		fireEvent.click(getByTestId("next"));
+		flush();
+		expect(getByTestId("prev")).toBeEnabled();
+
+		fireEvent.click(getByTestId("prev"));
+		flush();
+		expect(getAllByTestId("item")[1]).toHaveAttribute("data-current");
+
+		// It is still reachable with its own trigger.
+		fireEvent.click(getAllByTestId("trigger")[0]);
+		flush();
+		expect(getAllByTestId("item")[0]).toHaveAttribute("data-current");
+	});
+
 	it("supports controlled value/onChange", () => {
 		const onChange = vi.fn();
 
