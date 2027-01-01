@@ -1,0 +1,140 @@
+import {
+	FormControlDescription as Description,
+	type FormControlDescriptionCommonProps as EditableDescriptionCommonProps,
+	type FormControlDescriptionOptions as EditableDescriptionOptions,
+	type FormControlDescriptionProps as EditableDescriptionProps,
+	type FormControlDescriptionRenderProps as EditableDescriptionRenderProps,
+	type FormControlErrorMessageCommonProps as EditableErrorMessageCommonProps,
+	type FormControlErrorMessageOptions as EditableErrorMessageOptions,
+	type FormControlErrorMessageProps as EditableErrorMessageProps,
+	type FormControlErrorMessageRenderProps as EditableErrorMessageRenderProps,
+	type FormControlLabelCommonProps as EditableLabelCommonProps,
+	type FormControlLabelOptions as EditableLabelOptions,
+	type FormControlLabelProps as EditableLabelProps,
+	type FormControlLabelRenderProps as EditableLabelRenderProps,
+	FormControlErrorMessage as ErrorMessage,
+	FormControlLabel as Label,
+} from "../form-control/index.ts";
+import {
+	EditableArea as Area,
+	type EditableAreaCommonProps,
+	type EditableAreaOptions,
+	type EditableAreaProps,
+	type EditableAreaRenderProps,
+} from "./editable-area.tsx";
+import {
+	EditableCancelTrigger as CancelTrigger,
+	type EditableCancelTriggerCommonProps,
+	type EditableCancelTriggerOptions,
+	type EditableCancelTriggerProps,
+	type EditableCancelTriggerRenderProps,
+} from "./editable-cancel-trigger.tsx";
+import {
+	type EditableEditTriggerCommonProps,
+	type EditableEditTriggerOptions,
+	type EditableEditTriggerProps,
+	type EditableEditTriggerRenderProps,
+	EditableEditTrigger as EditTrigger,
+} from "./editable-edit-trigger.tsx";
+import {
+	type EditableInputCommonProps,
+	type EditableInputOptions,
+	type EditableInputProps,
+	type EditableInputRenderProps,
+	EditableInput as Input,
+} from "./editable-input.tsx";
+import {
+	type EditablePreviewCommonProps,
+	type EditablePreviewOptions,
+	type EditablePreviewProps,
+	type EditablePreviewRenderProps,
+	EditablePreview as Preview,
+} from "./editable-preview.tsx";
+import {
+	type EditableRootCommonProps,
+	type EditableRootOptions,
+	type EditableRootProps,
+	type EditableRootRenderProps,
+	EditableRoot as Root,
+} from "./editable-root.tsx";
+import {
+	type EditableSubmitTriggerCommonProps,
+	type EditableSubmitTriggerOptions,
+	type EditableSubmitTriggerProps,
+	type EditableSubmitTriggerRenderProps,
+	EditableSubmitTrigger as SubmitTrigger,
+} from "./editable-submit-trigger.tsx";
+
+export type {
+	EditableAreaCommonProps,
+	EditableAreaOptions,
+	EditableAreaProps,
+	EditableAreaRenderProps,
+	EditableCancelTriggerCommonProps,
+	EditableCancelTriggerOptions,
+	EditableCancelTriggerProps,
+	EditableCancelTriggerRenderProps,
+	EditableDescriptionCommonProps,
+	EditableDescriptionOptions,
+	EditableDescriptionProps,
+	EditableDescriptionRenderProps,
+	EditableEditTriggerCommonProps,
+	EditableEditTriggerOptions,
+	EditableEditTriggerProps,
+	EditableEditTriggerRenderProps,
+	EditableErrorMessageCommonProps,
+	EditableErrorMessageOptions,
+	EditableErrorMessageProps,
+	EditableErrorMessageRenderProps,
+	EditableInputCommonProps,
+	EditableInputOptions,
+	EditableInputProps,
+	EditableInputRenderProps,
+	EditableLabelCommonProps,
+	EditableLabelOptions,
+	EditableLabelProps,
+	EditableLabelRenderProps,
+	EditablePreviewCommonProps,
+	EditablePreviewOptions,
+	EditablePreviewProps,
+	EditablePreviewRenderProps,
+	EditableRootCommonProps,
+	EditableRootOptions,
+	EditableRootProps,
+	EditableRootRenderProps,
+	EditableSubmitTriggerCommonProps,
+	EditableSubmitTriggerOptions,
+	EditableSubmitTriggerProps,
+	EditableSubmitTriggerRenderProps,
+};
+export {
+	Area,
+	CancelTrigger,
+	Description,
+	EditTrigger,
+	ErrorMessage,
+	Input,
+	Label,
+	Preview,
+	Root,
+	SubmitTrigger,
+};
+
+export const Editable = Object.assign(Root, {
+	Area,
+	CancelTrigger,
+	Description,
+	EditTrigger,
+	ErrorMessage,
+	Input,
+	Label,
+	Preview,
+	SubmitTrigger,
+});
+
+export {
+	type EditableActivationMode,
+	type EditableContextValue,
+	type EditableSubmitMode,
+	useEditableContext,
+} from "./editable-context.tsx";
