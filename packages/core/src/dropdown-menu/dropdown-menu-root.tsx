@@ -1,6 +1,7 @@
-import { createUniqueId, merge, type ParentProps } from "solid-js";
+import { createUniqueId, type ParentProps } from "solid-js";
 
 import { MenuRoot, type MenuRootOptions } from "../menu/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 
 export interface DropdownMenuRootOptions extends MenuRootOptions {}
 
@@ -13,7 +14,7 @@ export interface DropdownMenuRootProps
 export function DropdownMenuRoot(props: DropdownMenuRootProps) {
 	const defaultId = `dropdownmenu-${createUniqueId()}`;
 
-	const mergedProps = merge({ id: defaultId }, props);
+	const mergedProps = mergeDefaults({ id: defaultId }, props);
 
 	return <MenuRoot {...mergedProps} />;
 }

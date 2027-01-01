@@ -15,7 +15,6 @@ import {
 	createRoot,
 	createSignal,
 	getOwner,
-	merge,
 	omit,
 	type Ref,
 	runWithOwner,
@@ -23,6 +22,7 @@ import {
 	untrack,
 } from "solid-js";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	ResizableContext,
 	type ResizableContextValue,
@@ -125,7 +125,7 @@ type ResolvedRootProps = ResizableRootOptions &
 export function ResizableRoot<T extends ValidComponent = "div">(
 	props: PolymorphicProps<T, ResizableRootProps<T>>,
 ) {
-	const p = merge(
+	const p = mergeDefaults(
 		{
 			orientation: "horizontal" as "horizontal" | "vertical",
 			initialSizes: [] as ResizableSize[],

@@ -8,7 +8,7 @@
 
 import type { Orientation } from "@kobalte/utils";
 import type { ValidComponent } from "@solidjs/web";
-import { createSignal, merge, omit, type Ref, untrack } from "solid-js";
+import { createSignal, omit, type Ref, untrack } from "solid-js";
 
 import {
 	type ElementOf,
@@ -16,6 +16,7 @@ import {
 	type PolymorphicProps,
 } from "../polymorphic";
 import { createTagName } from "../primitives/create-tag-name/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 
 export interface DividerRootOptions {
 	/** The orientation of the divider. */
@@ -55,7 +56,7 @@ export function DividerRoot<T extends ValidComponent = "div">(
 		ownedWrite: true,
 	});
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			orientation: "horizontal",
 		} as const,

@@ -2,12 +2,12 @@ import { createPresence } from "@solid-primitives/presence";
 import {
 	createSignal,
 	createUniqueId,
-	merge,
 	type ParentProps,
 	untrack,
 } from "solid-js";
 import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
 import { createRegisterId } from "../primitives/create-register-id/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	DIALOG_INTL_TRANSLATIONS,
 	type DialogIntlTranslations,
@@ -71,7 +71,7 @@ export interface DialogRootProps extends ParentProps<DialogRootOptions> {
 export function DialogRoot(props: DialogRootProps) {
 	const defaultId = `dialog-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			modal: true,

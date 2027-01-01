@@ -8,7 +8,7 @@
 
 import { callHandler } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createMemo, merge, omit } from "solid-js";
+import { createMemo, omit } from "solid-js";
 
 import { createDateFormatter } from "../i18n/create-date-formatter.ts";
 import {
@@ -16,6 +16,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import { useCalendarContext } from "./calendar-context.tsx";
 import {
 	CalendarGridContext,
@@ -72,7 +73,7 @@ export function CalendarGrid<T extends ValidComponent = "table">(
 ) {
 	const rootContext = useCalendarContext();
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{ weekDayFormat: "short" } as const,
 		props as CalendarGridProps,
 	);

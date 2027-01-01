@@ -12,7 +12,6 @@ import {
 	createEffect,
 	createMemo,
 	createSignal,
-	merge,
 	omit,
 	onSettled,
 	type ParentProps,
@@ -33,6 +32,7 @@ import {
 import { createInertOutside } from "../primitives/create-inert-outside/index.ts";
 import { createRegisterId } from "../primitives/create-register-id/index.ts";
 import { hasFocusMovedOutside } from "../primitives/has-focus-moved-outside/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import type { FocusStrategy } from "../selection/index.ts";
 import {
 	MenuContext,
@@ -73,7 +73,7 @@ export function Menu(props: MenuProps) {
 	const optionalMenubarContext = useOptionalMenubarContext();
 	const optionalNavigationMenuContext = useOptionalNavigationMenuContext();
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			placement: untrack(() =>
 				rootContext.orientation() === "horizontal"

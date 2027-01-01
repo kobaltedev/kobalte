@@ -23,6 +23,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	createTimeFieldContextValue,
 	createTimeFieldState,
@@ -141,7 +142,7 @@ export function TimeFieldRoot<T extends ValidComponent = "div">(
 
 	const defaultId = `time-field-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			granularity: "minute",

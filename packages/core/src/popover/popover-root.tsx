@@ -12,7 +12,6 @@ import {
 	createMemo,
 	createSignal,
 	createUniqueId,
-	merge,
 	omit,
 	type ParentProps,
 	untrack,
@@ -20,6 +19,7 @@ import {
 import { Popper, type PopperRootOptions } from "../popper/index.tsx";
 import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
 import { createRegisterId } from "../primitives/create-register-id/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	POPOVER_INTL_TRANSLATIONS,
 	type PopoverIntlTranslations,
@@ -88,7 +88,7 @@ export interface PopoverRootProps extends ParentProps<PopoverRootOptions> {}
 export function PopoverRoot(props: PopoverRootProps) {
 	const defaultId = `popover-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			modal: false,

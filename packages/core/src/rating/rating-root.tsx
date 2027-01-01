@@ -6,7 +6,6 @@ import type { ValidComponent } from "@solidjs/web";
 import {
 	createSignal,
 	createUniqueId,
-	merge,
 	omit,
 	type Ref,
 	untrack,
@@ -24,6 +23,7 @@ import {
 } from "../polymorphic/index.tsx";
 import type { CollectionItemWithRef } from "../primitives/create-collection/index.ts";
 import { createDomCollection } from "../primitives/create-dom-collection/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import { RatingContext, type RatingContextValue } from "./rating-context.tsx";
 
 export interface RatingRootOptions {
@@ -103,7 +103,7 @@ export function RatingRoot<T extends ValidComponent = "div">(
 
 	const defaultId = `Rating-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			orientation: "horizontal",

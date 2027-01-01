@@ -16,7 +16,6 @@ import {
 	createMemo,
 	createSignal,
 	createUniqueId,
-	merge,
 	omit,
 	type Ref,
 	type Setter,
@@ -28,6 +27,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	MenubarContext,
 	type MenubarContextValue,
@@ -112,7 +112,7 @@ export function MenubarRoot<T extends ValidComponent = "div">(
 	});
 	const defaultId = `menubar-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{ id: defaultId, loop: true, orientation: "horizontal" } as const,
 		props as MenubarRootProps,
 	);

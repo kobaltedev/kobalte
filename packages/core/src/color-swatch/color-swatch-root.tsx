@@ -5,13 +5,7 @@ import {
 	parseColor,
 } from "@solid-primitives/utils/colors";
 import { isDev, type JSX, type ValidComponent } from "@solidjs/web";
-import {
-	createEffect,
-	createUniqueId,
-	merge,
-	omit,
-	useContext,
-} from "solid-js";
+import { createEffect, createUniqueId, omit, useContext } from "solid-js";
 import { ColorPickerContext } from "../color-picker/color-picker-context.tsx";
 import { ColorSwatchPickerItemContext } from "../color-swatch-picker/color-swatch-picker-item-context.tsx";
 import {
@@ -19,6 +13,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	COLOR_SWATCH_INTL_TRANSLATIONS,
 	type ColorSwatchIntlTranslations,
@@ -69,7 +64,7 @@ export function ColorSwatchRoot<T extends ValidComponent = "div">(
 ) {
 	const defaultId = `colorswatch-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{ id: defaultId, translations: COLOR_SWATCH_INTL_TRANSLATIONS },
 		props as ColorSwatchRootProps,
 	);

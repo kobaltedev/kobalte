@@ -26,7 +26,6 @@ import {
 	createEffect,
 	createSignal,
 	createUniqueId,
-	merge,
 	omit,
 	onSettled,
 	type Ref,
@@ -48,6 +47,7 @@ import {
 } from "../polymorphic/index.tsx";
 import { Popper } from "../popper/index.tsx";
 import { setFocusReturnTarget } from "../primitives/focus-return-target/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import { type MenuDataSet, useMenuContext } from "./menu-context.tsx";
 import { useMenuRootContext } from "./menu-root-context.tsx";
 import { MENUBAR_KEYS } from "./menu-trigger.tsx";
@@ -132,7 +132,7 @@ export function MenuContentBase<T extends ValidComponent = "div">(
 
 	const { direction } = useLocale();
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: rootContext.generateId(`content-${createUniqueId()}`),
 		},

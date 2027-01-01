@@ -15,7 +15,6 @@ import {
 	createEffect,
 	createSignal,
 	createUniqueId,
-	merge,
 	omit,
 	onSettled,
 	type Ref,
@@ -32,6 +31,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	OTPFieldContext,
 	type OTPFieldContextValue,
@@ -109,7 +109,7 @@ export function OTPFieldRoot<T extends ValidComponent = "div">(
 
 	const defaultId = `otpfield-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{ id: defaultId, shiftPWManagers: true },
 		props as OTPFieldRootProps,
 	);

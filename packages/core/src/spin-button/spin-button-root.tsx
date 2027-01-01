@@ -9,13 +9,14 @@
 import { callHandler, type ValidationState } from "@kobalte/utils";
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createEffect, createMemo, merge, omit } from "solid-js";
+import { createEffect, createMemo, omit } from "solid-js";
 import { announce, clearAnnouncer } from "../live-announcer/index.ts";
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	SPIN_BUTTON_INTL_TRANSLATIONS,
 	type SpinButtonIntlTranslations,
@@ -96,7 +97,7 @@ export type SpinButtonRootProps<
 export function SpinButtonRoot<T extends ValidComponent = "div">(
 	props: PolymorphicProps<T, SpinButtonRootProps<T>>,
 ) {
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			translations: SPIN_BUTTON_INTL_TRANSLATIONS,
 		},

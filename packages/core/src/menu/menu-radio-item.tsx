@@ -1,7 +1,7 @@
 import type { ValidComponent } from "@solidjs/web";
-import { type Component, merge, omit } from "solid-js";
+import { type Component, omit } from "solid-js";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
-
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	MenuItemBase,
 	type MenuItemBaseCommonProps,
@@ -40,7 +40,7 @@ export function MenuRadioItem<
 >(props: PolymorphicProps<T, MenuRadioItemProps<T, TValue>>) {
 	const context = useMenuRadioGroupContext<TValue>();
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{ closeOnSelect: false },
 		props as MenuRadioItemProps<T, TValue>,
 	);

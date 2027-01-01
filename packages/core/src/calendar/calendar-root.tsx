@@ -17,7 +17,6 @@ import {
 	type Accessor,
 	createMemo,
 	createSignal,
-	merge,
 	omit,
 	type Ref,
 	untrack,
@@ -29,6 +28,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	CALENDAR_INTL_MESSAGES,
 	type CalendarIntlTranslations,
@@ -188,7 +188,7 @@ export function CalendarRoot<T extends ValidComponent = "div">(
 ) {
 	const [ref, setRef] = createSignal<HTMLElement>();
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			visibleDuration: { months: 1 },
 			selectionMode: "single",

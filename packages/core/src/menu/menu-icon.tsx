@@ -1,11 +1,12 @@
 import type { ValidComponent } from "@solidjs/web";
-import { type Element, merge } from "solid-js";
+import type { Element } from "solid-js";
 
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import { type MenuDataSet, useMenuContext } from "./menu-context.tsx";
 
 export interface MenuIconOptions {}
@@ -31,7 +32,7 @@ export function MenuIcon<T extends ValidComponent = "span">(
 ) {
 	const context = useMenuContext();
 
-	const mergedProps = merge({ children: "▼" }, props as MenuIconProps);
+	const mergedProps = mergeDefaults({ children: "▼" }, props as MenuIconProps);
 
 	return (
 		<Polymorphic<MenuIconRenderProps>

@@ -11,7 +11,6 @@ import {
 	type Component,
 	createMemo,
 	createUniqueId,
-	merge,
 	omit,
 	untrack,
 } from "solid-js";
@@ -22,6 +21,7 @@ import {
 	type NumberFieldRootRenderProps,
 } from "../number-field/number-field-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 
 export interface ColorChannelFieldRootOptions
 	extends Omit<
@@ -72,7 +72,7 @@ export function ColorChannelFieldRoot<T extends ValidComponent = "div">(
 ) {
 	const defaultId = `colorchannelfield-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 		},

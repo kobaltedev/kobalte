@@ -1,17 +1,12 @@
 import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import {
-	type Component,
-	createUniqueId,
-	merge,
-	omit,
-	type Setter,
-} from "solid-js";
+import { type Component, createUniqueId, omit, type Setter } from "solid-js";
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	PaginationContext,
 	type PaginationContextValue,
@@ -81,7 +76,7 @@ export function PaginationRoot<T extends ValidComponent = "nav">(
 ) {
 	const defaultId = `pagination-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 		},

@@ -15,7 +15,6 @@ import {
 	createMemo,
 	createSignal,
 	createUniqueId,
-	merge,
 	omit,
 	onCleanup,
 	type ParentProps,
@@ -25,6 +24,7 @@ import { Popper, type PopperRootOptions } from "../popper/index.tsx";
 import { getSafeAreaPolygon } from "../popper/safe-area-polygon.ts";
 import type { Placement } from "../popper/utils.ts";
 import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	HoverCardContext,
 	type HoverCardContextValue,
@@ -79,7 +79,7 @@ export interface HoverCardRootProps extends ParentProps<HoverCardRootOptions> {}
 export function HoverCardRoot(props: HoverCardRootProps) {
 	const defaultId = `hovercard-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			openDelay: 700,

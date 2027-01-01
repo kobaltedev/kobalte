@@ -28,6 +28,7 @@ import {
 } from "../polymorphic/index.tsx";
 import type { CollectionItemWithRef } from "../primitives/create-collection/index.ts";
 import { createDomCollection } from "../primitives/create-dom-collection/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import { createSelectableCollection } from "../selection/index.ts";
 import {
 	ColorSwatchPickerContext,
@@ -117,7 +118,7 @@ export function ColorSwatchPickerRoot<T extends ValidComponent = "div">(
 
 	const defaultId = `colorswatchpicker-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{ id: defaultId },
 		props as ColorSwatchPickerRootProps,
 	);

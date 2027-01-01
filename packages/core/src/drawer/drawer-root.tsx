@@ -11,7 +11,6 @@ import {
 	createEffect,
 	createMemo,
 	createSignal,
-	merge,
 	omit,
 	type ParentProps,
 	type Setter,
@@ -19,6 +18,7 @@ import {
 } from "solid-js";
 import { DialogRoot, type DialogRootOptions } from "../dialog/dialog-root.tsx";
 import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	DrawerContext,
 	type DrawerContextValue,
@@ -109,7 +109,7 @@ export interface DrawerRootProps extends ParentProps<DrawerRootOptions> {}
  * by Jasmin Noetzli (MIT).
  */
 export function DrawerRoot(props: DrawerRootProps) {
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			side: "bottom" as DrawerSide,
 			snapPoints: [0, 1] as DrawerSize[],

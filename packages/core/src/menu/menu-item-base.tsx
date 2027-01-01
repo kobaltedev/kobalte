@@ -13,7 +13,6 @@ import {
 	createMemo,
 	createSignal,
 	createUniqueId,
-	merge,
 	omit,
 	type Ref,
 	untrack,
@@ -29,6 +28,7 @@ import {
 import type { CollectionItemWithRef } from "../primitives/create-collection/index.ts";
 import { createDomCollectionItem } from "../primitives/create-dom-collection/index.ts";
 import { createRegisterId } from "../primitives/create-register-id/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import { createSelectableItem } from "../selection/index.ts";
 import { useMenuContext } from "./menu-context.tsx";
 import {
@@ -117,7 +117,7 @@ export function MenuItemBase<T extends ValidComponent = "div">(
 	const optionalMenubarContext = useOptionalMenubarContext();
 	const optionalNavigationMenuContext = useOptionalNavigationMenuContext();
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: rootContext.generateId(`item-${createUniqueId()}`),
 		},

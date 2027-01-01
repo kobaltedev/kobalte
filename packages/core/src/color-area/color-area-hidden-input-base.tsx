@@ -2,13 +2,14 @@ import { callHandler, visuallyHiddenStyles } from "@kobalte/utils";
 import { combineStyle } from "@solid-primitives/props";
 import { COLOR_INTL_TRANSLATIONS } from "@solid-primitives/utils/colors";
 import type { ComponentProps, JSX } from "@solidjs/web";
-import { createMemo, merge, omit } from "solid-js";
+import { createMemo, omit } from "solid-js";
 import { formatColorChannelValue } from "../colors/format-channel-value.ts";
 import {
 	createFormControlField,
 	FORM_CONTROL_FIELD_PROP_NAMES,
 	useFormControlContext,
 } from "../form-control/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import { useColorAreaContext } from "./color-area-context.tsx";
 
 export interface ColorAreaHiddenInputBaseProps extends ComponentProps<"input"> {
@@ -25,7 +26,7 @@ export function ColorAreaHiddenInputBase(props: ColorAreaHiddenInputBaseProps) {
 	const formControlContext = useFormControlContext();
 	const context = useColorAreaContext();
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: context.generateId("input"),
 			orientation: "horizontal",

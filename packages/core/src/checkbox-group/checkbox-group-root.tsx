@@ -8,7 +8,6 @@ import {
 	createSignal,
 	createUniqueId,
 	flush,
-	merge,
 	omit,
 	type Ref,
 	untrack,
@@ -24,6 +23,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	CheckboxGroupContext,
 	type CheckboxGroupContextValue,
@@ -111,7 +111,7 @@ export function CheckboxGroupRoot<T extends ValidComponent = "div">(
 
 	const defaultId = `checkboxgroup-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 		},

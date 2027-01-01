@@ -1,7 +1,8 @@
 import { createToggleState } from "@solid-primitives/controlled-signal";
 import type { ValidComponent } from "@solidjs/web";
-import { type Component, merge, omit } from "solid-js";
+import { type Component, omit } from "solid-js";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	MenuItemBase,
 	type MenuItemBaseCommonProps,
@@ -45,7 +46,7 @@ export type MenuCheckboxItemProps<
 export function MenuCheckboxItem<T extends ValidComponent = "div">(
 	props: PolymorphicProps<T, MenuCheckboxItemProps<T>>,
 ) {
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			closeOnSelect: false,
 		},

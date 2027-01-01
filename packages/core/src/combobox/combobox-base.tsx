@@ -21,7 +21,6 @@ import {
 	createMemo,
 	createSignal,
 	createUniqueId,
-	merge,
 	omit,
 	untrack,
 } from "solid-js";
@@ -46,6 +45,7 @@ import {
 } from "../primitives/create-collection/index.ts";
 import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
 import { createRegisterId } from "../primitives/create-register-id/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	createSelectableCollection,
 	type FocusStrategy,
@@ -275,7 +275,7 @@ export function ComboboxBase<
 
 	const filter = createFilter({ sensitivity: "base" });
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			selectionMode: "single",

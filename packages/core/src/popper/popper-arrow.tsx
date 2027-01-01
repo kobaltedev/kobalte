@@ -9,20 +9,14 @@
 
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import {
-	createEffect,
-	createSignal,
-	merge,
-	omit,
-	type Ref,
-	untrack,
-} from "solid-js";
+import { createEffect, createSignal, omit, type Ref, untrack } from "solid-js";
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
 import { createInsertionSignal } from "../primitives/create-insertion-signal/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import { usePopperContext } from "./popper-context.tsx";
 import type { BasePlacement } from "./utils.ts";
 
@@ -67,7 +61,7 @@ export function PopperArrow<T extends ValidComponent = "div">(
 ) {
 	const context = usePopperContext();
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			size: DEFAULT_SIZE,
 		},

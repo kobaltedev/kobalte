@@ -15,7 +15,6 @@ import {
 	createMemo,
 	createSignal,
 	createUniqueId,
-	merge,
 	omit,
 	type Ref,
 	untrack,
@@ -34,6 +33,7 @@ import {
 } from "../polymorphic/index.tsx";
 import type { CollectionItemWithRef } from "../primitives/create-collection/index.ts";
 import { createDomCollection } from "../primitives/create-dom-collection/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import { createSliderState } from "./create-slider-state.ts";
 import {
 	SliderContext,
@@ -157,7 +157,7 @@ export function SliderRoot<T extends ValidComponent = "div">(
 
 	const defaultId = `slider-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			minValue: 0,

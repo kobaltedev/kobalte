@@ -12,7 +12,6 @@ import {
 	createMemo,
 	createSignal,
 	createUniqueId,
-	merge,
 	omit,
 	untrack,
 } from "solid-js";
@@ -24,6 +23,7 @@ import {
 } from "../polymorphic/index.tsx";
 import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
 import { createRegisterId } from "../primitives/create-register-id/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	CollapsibleContext,
 	type CollapsibleContextValue,
@@ -75,7 +75,10 @@ export function CollapsibleRoot<T extends ValidComponent = "div">(
 ) {
 	const defaultId = `collapsible-${createUniqueId()}`;
 
-	const mergedProps = merge({ id: defaultId }, props as CollapsibleRootProps);
+	const mergedProps = mergeDefaults(
+		{ id: defaultId },
+		props as CollapsibleRootProps,
+	);
 
 	const others = omit(
 		mergedProps,

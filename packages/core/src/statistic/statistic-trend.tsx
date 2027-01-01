@@ -1,6 +1,6 @@
 import { visuallyHiddenStyles } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { merge, omit, type ParentProps } from "solid-js";
+import { omit, type ParentProps } from "solid-js";
 
 import { createNumberFormatter } from "../i18n/create-number-formatter.ts";
 import {
@@ -8,6 +8,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	STATISTIC_INTL_TRANSLATIONS,
 	type StatisticIntlTranslations,
@@ -59,7 +60,7 @@ export type StatisticTrendProps<
 export function StatisticTrend<T extends ValidComponent = "div">(
 	props: PolymorphicProps<T, StatisticTrendProps<T>>,
 ) {
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			translations: STATISTIC_INTL_TRANSLATIONS,
 		},

@@ -35,6 +35,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	CheckboxContext,
 	type CheckboxContextValue,
@@ -140,7 +141,7 @@ export function CheckboxRoot<T extends ValidComponent = "div">(
 	// Inside a `CheckboxGroup`, the group owns the checked state.
 	const group = useContext(CheckboxGroupContext);
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			value: "on",
 			id: defaultId,

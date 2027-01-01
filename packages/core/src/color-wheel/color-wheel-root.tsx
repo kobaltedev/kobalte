@@ -13,7 +13,6 @@ import {
 	createMemo,
 	createSignal,
 	createUniqueId,
-	merge,
 	omit,
 	type Ref,
 	untrack,
@@ -32,6 +31,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	ColorWheelContext,
 	type ColorWheelContextValue,
@@ -112,7 +112,7 @@ export function ColorWheelRoot<T extends ValidComponent = "div">(
 
 	const defaultId = `colorwheel-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			getValueLabel: (param: Color) => formatColorChannelValue(param, "hue"),

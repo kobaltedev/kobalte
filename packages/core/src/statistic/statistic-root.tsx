@@ -1,6 +1,6 @@
 import { access } from "@solid-primitives/utils";
 import type { ValidComponent } from "@solidjs/web";
-import { createSignal, createUniqueId, merge, omit, untrack } from "solid-js";
+import { createSignal, createUniqueId, omit, untrack } from "solid-js";
 
 import {
 	type ElementOf,
@@ -8,6 +8,7 @@ import {
 	type PolymorphicProps,
 } from "../polymorphic";
 import { createRegisterId } from "../primitives/create-register-id/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	StatisticContext,
 	type StatisticContextValue,
@@ -45,7 +46,7 @@ export function StatisticRoot<T extends ValidComponent = "div">(
 ) {
 	const defaultId = `statistic-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 		},

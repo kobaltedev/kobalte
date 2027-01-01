@@ -1,11 +1,11 @@
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { merge } from "solid-js";
 
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	type ComboboxDataSet,
 	useComboboxContext,
@@ -36,7 +36,10 @@ export function ComboboxIcon<T extends ValidComponent = "span">(
 ) {
 	const context = useComboboxContext();
 
-	const mergedProps = merge({ children: "▼" }, props as ComboboxIconProps);
+	const mergedProps = mergeDefaults(
+		{ children: "▼" },
+		props as ComboboxIconProps,
+	);
 
 	return (
 		<Polymorphic

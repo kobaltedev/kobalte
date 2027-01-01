@@ -1,14 +1,7 @@
 import { callHandler, composeEventHandlers } from "@kobalte/utils";
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import {
-	createEffect,
-	createMemo,
-	merge,
-	omit,
-	type Ref,
-	untrack,
-} from "solid-js";
+import { createEffect, createMemo, omit, type Ref, untrack } from "solid-js";
 import {
 	createFormControlField,
 	useFormControlContext,
@@ -19,6 +12,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	SPIN_BUTTON_INTL_TRANSLATIONS,
 	type SpinButtonIntlTranslations,
@@ -83,7 +77,7 @@ export function NumberFieldInput<T extends ValidComponent = "input">(
 	const formControlContext = useFormControlContext();
 	const context = useNumberFieldContext();
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: context.generateId("input"),
 			inputMode: "decimal",

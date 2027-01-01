@@ -12,7 +12,6 @@ import {
 	type Accessor,
 	createSignal,
 	createUniqueId,
-	merge,
 	omit,
 	untrack,
 } from "solid-js";
@@ -24,6 +23,7 @@ import {
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
 import { createRegisterId } from "../primitives/create-register-id/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	MeterContext,
 	type MeterContextValue,
@@ -89,7 +89,7 @@ export function MeterRoot<T extends ValidComponent = "div">(
 ) {
 	const defaultId = `meter-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			value: 0,
