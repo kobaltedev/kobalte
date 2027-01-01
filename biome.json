@@ -49,6 +49,16 @@
 	},
 	"overrides": [
 		{
+			"includes": ["benchmarks/targets/**"],
+			"linter": {
+				"rules": {
+					"a11y": {
+						"noLabelWithoutControl": "off"
+					}
+				}
+			}
+		},
+		{
 			"includes": ["**/*.stories.tsx"],
 			"linter": {
 				"rules": {

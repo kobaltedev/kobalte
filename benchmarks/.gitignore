@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.generated/
+results/*.json
+results/*.md
+.DS_Store
+# The run published in BENCHMARK.md.
+!results/baseline.json
+!results/baseline.md
