@@ -9,6 +9,7 @@
 import type { ValidationState } from "@kobalte/utils";
 import { createControllableSignal } from "@solid-primitives/controlled-signal";
 import { createFormResetListener } from "@solid-primitives/form";
+import { combineStyle } from "@solid-primitives/props";
 import { access } from "@solid-primitives/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -179,12 +180,6 @@ export function OTPFieldRoot<T extends ValidComponent = "div">(
 		"pointer-events": "none",
 	};
 
-	const resolvedStyle = (): JSX.CSSProperties => {
-		const userStyle = mergedProps.style;
-		if (!userStyle || typeof userStyle === "string") return baseStyle;
-		return { ...baseStyle, ...userStyle };
-	};
-
 	const context: OTPFieldContextValue = {
 		value: () => value() ?? "",
 		isFocused,
@@ -209,7 +204,7 @@ export function OTPFieldRoot<T extends ValidComponent = "div">(
 				<Polymorphic<OTPFieldRootRenderProps>
 					as="div"
 					ref={[setRef, untrack(() => mergedProps.ref)] as any}
-					style={resolvedStyle()}
+					style={combineStyle(baseStyle, mergedProps.style)}
 					role="group"
 					id={access(mergedProps.id)}
 					data-kb-otp-field-root=""

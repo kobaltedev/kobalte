@@ -1,3 +1,4 @@
+import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { omit } from "solid-js";
 import {
@@ -38,19 +39,6 @@ export function StepsProgress<T extends ValidComponent = "div">(
 
 	const others = omit(props as StepsProgressProps, "style");
 
-	const resolvedStyle = (): JSX.CSSProperties => {
-		const percentStyle = {
-			width: `${context.percent()}%`,
-		} as JSX.CSSProperties;
-		const userStyle = (props as StepsProgressProps).style;
-
-		if (!userStyle || typeof userStyle === "string") {
-			return percentStyle;
-		}
-
-		return { ...percentStyle, ...userStyle };
-	};
-
 	return (
 		<Polymorphic<StepsProgressRenderProps>
 			as="div"
@@ -59,7 +47,10 @@ export function StepsProgress<T extends ValidComponent = "div">(
 			aria-valuemin={0}
 			aria-valuemax={context.count()}
 			data-complete={context.isCompleted() ? "" : undefined}
-			style={resolvedStyle()}
+			style={combineStyle(
+				{ width: `${context.percent()}%` },
+				(props as StepsProgressProps).style,
+			)}
 			{...others}
 		/>
 	);

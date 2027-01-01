@@ -7,6 +7,7 @@
  */
 
 import { callHandler } from "@kobalte/utils";
+import { combineStyle } from "@solid-primitives/props";
 import { isServer, type JSX, type ValidComponent } from "@solidjs/web";
 import {
 	createEffect,
@@ -487,12 +488,6 @@ export function OTPFieldInput<T extends ValidComponent = "input">(
 		"pointer-events": "all",
 	});
 
-	const resolvedStyle = (): JSX.CSSProperties => {
-		const userStyle = mergedProps.style;
-		if (!userStyle || typeof userStyle === "string") return inputStyle();
-		return { ...inputStyle(), ...userStyle };
-	};
-
 	return (
 		<>
 			<Show when={mergedProps.noScriptCSSFallback !== null}>
@@ -523,7 +518,7 @@ export function OTPFieldInput<T extends ValidComponent = "input">(
 				inputmode="numeric"
 				autocomplete="one-time-code"
 				spellcheck={false}
-				style={resolvedStyle()}
+				style={combineStyle(inputStyle(), mergedProps.style)}
 				pattern={patternRegex()?.source}
 				data-kb-otp-field-input=""
 				id={fieldProps.id()}

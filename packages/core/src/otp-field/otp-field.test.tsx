@@ -71,6 +71,22 @@ describe("OTPField", () => {
 		expect(input.getAttribute("aria-labelledby")).toBe(label.id);
 	});
 
+	it("keeps a string style on Root and Input", () => {
+		render(() => (
+			<OTPField.Root maxLength={6} data-testid="root" style="color: red">
+				<OTPField.Input style="font-size: 20px" />
+			</OTPField.Root>
+		));
+
+		const root = screen.getByTestId("root");
+		expect(root.style.color).toBe("red");
+		expect(root.style.position).toBe("relative");
+
+		const input = screen.getByRole("textbox");
+		expect(input.style.fontSize).toBe("20px");
+		expect(input.style.position).toBe("absolute");
+	});
+
 	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		const extra = () => ({ "data-extra": "" });

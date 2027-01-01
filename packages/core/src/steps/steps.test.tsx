@@ -244,6 +244,28 @@ describe("Steps", () => {
 		expect(progress.style.width).toBe("25%");
 	});
 
+	it("keeps a string style on Root and Progress", () => {
+		const { getByTestId } = render(() => (
+			<Steps.Root
+				data-testid="root"
+				count={4}
+				defaultValue={1}
+				style="color: red; --gap: 4px"
+			>
+				<Steps.Progress data-testid="progress" style="height: 4px" />
+			</Steps.Root>
+		));
+
+		const root = getByTestId("root");
+		expect(root.style.color).toBe("red");
+		expect(root.style.getPropertyValue("--gap")).toBe("4px");
+		expect(root.style.getPropertyValue("--percent")).toBe("25%");
+
+		const progress = getByTestId("progress");
+		expect(progress.style.height).toBe("4px");
+		expect(progress.style.width).toBe("25%");
+	});
+
 	it("Root sets data-orientation and the --percent CSS variable", () => {
 		const { container } = render(() => <StepsExample />);
 
