@@ -14,14 +14,7 @@
 
 import { composeEventHandlers } from "@kobalte/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import {
-	createMemo,
-	createSignal,
-	merge,
-	omit,
-	type Ref,
-	untrack,
-} from "solid-js";
+import { createMemo, createSignal, omit, type Ref, untrack } from "solid-js";
 
 import {
 	type ElementOf,
@@ -29,6 +22,7 @@ import {
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
 import { createTagName } from "../primitives/create-tag-name/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import { isButton } from "./is-button.ts";
 
 export interface ButtonRootOptions {}
@@ -72,7 +66,7 @@ export function ButtonRoot<T extends ValidComponent = "button">(
 		ownedWrite: true,
 	});
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{ type: "button" },
 		props as ButtonRootProps &
 			Partial<ButtonRootElementProps> & {

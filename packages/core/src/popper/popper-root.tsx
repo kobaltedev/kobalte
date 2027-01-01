@@ -22,13 +22,13 @@ import {
 	type Accessor,
 	createSignal,
 	createTrackedEffect,
-	merge,
 	type ParentProps,
 	untrack,
 } from "solid-js";
 
 import { useLocale } from "../i18n/i18n-provider.tsx";
 import { createInsertionSignal } from "../primitives/create-insertion-signal/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	type PopperBoundary,
 	resolvePopperBoundary,
@@ -142,7 +142,7 @@ export interface PopperRootProps extends ParentProps<PopperRootOptions> {
  * Display a floating content relative to an anchor element with an optional arrow.
  */
 export function PopperRoot(props: PopperRootProps) {
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			getAnchorRect: (anchor?: HTMLElement) => anchor?.getBoundingClientRect(),
 			placement: "bottom",

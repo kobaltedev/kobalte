@@ -13,13 +13,13 @@ import {
 	type Component,
 	createMemo,
 	createUniqueId,
-	merge,
 	omit,
 	untrack,
 } from "solid-js";
 import { createColorPickerBinding } from "../color-picker/create-color-picker-binding.ts";
 import { formatColorChannelValue } from "../colors/format-channel-value.ts";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	SliderRoot,
 	type SliderRootRenderProps,
@@ -108,7 +108,7 @@ export function ColorSliderRoot<T extends ValidComponent = "div">(
 ) {
 	const defaultId = `colorslider-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			translations: COLOR_INTL_TRANSLATIONS,

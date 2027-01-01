@@ -6,8 +6,8 @@
  * https://github.com/chakra-ui/chakra-ui/blob/132a98958be64e46619b1e280ca6405d0a833cb0/packages/components/color-mode/src/color-mode-script.tsx
  */
 
-import { createMemo, merge } from "solid-js";
-
+import { createMemo } from "solid-js";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import { COLOR_MODE_STORAGE_KEY } from "./storage-manager.ts";
 import type { ColorModeScriptProps, ConfigColorMode } from "./types.ts";
 import { FALLBACK_COLOR_MODE_VALUE } from "./utils.ts";
@@ -26,7 +26,7 @@ function normalize(initialColorMode: ConfigColorMode) {
 }
 
 export function ColorModeScript(props: ColorModeScriptProps) {
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			initialColorMode: FALLBACK_COLOR_MODE_VALUE,
 			storageType: "localStorage",

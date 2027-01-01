@@ -21,7 +21,6 @@ import {
 	createMemo,
 	createSignal,
 	createUniqueId,
-	merge,
 	omit,
 	onCleanup,
 	type ParentProps,
@@ -32,6 +31,7 @@ import { getSafeAreaPolygon } from "../popper/safe-area-polygon.ts";
 import type { Placement } from "../popper/utils.ts";
 import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
 import { createRegisterId } from "../primitives/create-register-id/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	TooltipContext,
 	type TooltipContextValue,
@@ -108,7 +108,7 @@ export function TooltipRoot(props: TooltipRootProps) {
 	// This is not the DOM id.
 	const tooltipId = `${++tooltipsCounter}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			openDelay: 700,

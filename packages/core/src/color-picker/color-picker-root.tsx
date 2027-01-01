@@ -34,6 +34,7 @@ import {
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
 import { Popover, type PopoverRootOptions } from "../popover/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	COLOR_PICKER_INTL_TRANSLATIONS,
 	type ColorPickerIntlTranslations,
@@ -180,7 +181,7 @@ export function ColorPickerRoot<T extends ValidComponent = "div">(
 ) {
 	const defaultId = `colorpicker-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			modal: false,

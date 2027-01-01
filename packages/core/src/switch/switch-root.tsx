@@ -18,7 +18,6 @@ import {
 	createSignal,
 	createUniqueId,
 	flush,
-	merge,
 	omit,
 	type Ref,
 	untrack,
@@ -34,6 +33,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	SwitchContext,
 	type SwitchContextValue,
@@ -119,7 +119,7 @@ export function SwitchRoot<T extends ValidComponent = "div">(
 
 	const defaultId = `switch-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			value: "on",
 			id: defaultId,

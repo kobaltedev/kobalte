@@ -7,7 +7,6 @@ import {
 	createMemo,
 	createSignal,
 	createUniqueId,
-	merge,
 	omit,
 	type Ref,
 	untrack,
@@ -15,6 +14,7 @@ import {
 } from "solid-js";
 import { ColorPickerContext } from "../color-picker/color-picker-context.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	TextFieldRoot,
 	type TextFieldRootOptions,
@@ -47,7 +47,10 @@ export function ColorFieldRoot<T extends ValidComponent = "div">(
 ) {
 	const defaultId = `colorfield-${createUniqueId()}`;
 
-	const mergedProps = merge({ id: defaultId }, props as ColorFieldRootProps);
+	const mergedProps = mergeDefaults(
+		{ id: defaultId },
+		props as ColorFieldRootProps,
+	);
 
 	const others = omit(mergedProps, "ref", "value", "defaultValue", "onChange");
 

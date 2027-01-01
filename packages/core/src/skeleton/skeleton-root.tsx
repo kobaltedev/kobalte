@@ -7,12 +7,13 @@
  */
 import { combineStyle } from "@solid-primitives/props";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createUniqueId, merge, omit } from "solid-js";
+import { createUniqueId, omit } from "solid-js";
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 
 export interface SkeletonRootOptions {
 	/** Whether the skeleton is visible. Sets data attribute. */
@@ -54,7 +55,7 @@ export function Skeleton<T extends ValidComponent = "div">(
 ) {
 	const defaultId = `skeleton-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			visible: true,
 			animate: true,

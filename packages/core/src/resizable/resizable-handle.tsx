@@ -13,13 +13,13 @@ import {
 	createEffect,
 	createMemo,
 	createSignal,
-	merge,
 	omit,
 	type Ref,
 	Show,
 	untrack,
 } from "solid-js";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import { useResizableInternalContext } from "./resizable-context.tsx";
 import {
 	type DragTarget,
@@ -108,7 +108,7 @@ type ResolvedHandleProps = ResizableHandleOptions &
 export function ResizableHandle<T extends ValidComponent = "button">(
 	props: PolymorphicProps<T, ResizableHandleProps<T>>,
 ) {
-	const p = merge(
+	const p = mergeDefaults(
 		{
 			startIntersection: true,
 			endIntersection: true,

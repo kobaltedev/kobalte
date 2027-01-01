@@ -11,7 +11,6 @@ import type { ValidComponent } from "@solidjs/web";
 import {
 	createSignal,
 	createUniqueId,
-	merge,
 	omit,
 	type Ref,
 	untrack,
@@ -29,6 +28,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	COLOR_AREA_INTL_TRANSLATIONS,
 	type ColorAreaIntlTranslations,
@@ -126,7 +126,7 @@ export function ColorAreaRoot<T extends ValidComponent = "div">(
 
 	const defaultId = `colorarea-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			translations: COLOR_AREA_INTL_TRANSLATIONS,

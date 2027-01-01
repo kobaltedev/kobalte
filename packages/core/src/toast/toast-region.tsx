@@ -18,7 +18,6 @@ import {
 	createMemo,
 	createSignal,
 	createUniqueId,
-	merge,
 	omit,
 	onSettled,
 } from "solid-js";
@@ -28,6 +27,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	TOAST_HOTKEY_PLACEHOLDER,
 	TOAST_REGION_INTL_TRANSLATIONS,
@@ -115,7 +115,7 @@ export type ToastRegionProps<
 export function ToastRegion<T extends ValidComponent = "div">(
 	props: PolymorphicProps<T, ToastRegionProps<T>>,
 ) {
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: `toast-region-${createUniqueId()}`,
 			hotkey: ["altKey", "KeyT"],

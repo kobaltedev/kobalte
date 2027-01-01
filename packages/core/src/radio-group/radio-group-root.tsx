@@ -16,7 +16,6 @@ import {
 	createSignal,
 	createUniqueId,
 	flush,
-	merge,
 	omit,
 	type Ref,
 	untrack,
@@ -32,6 +31,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	RadioGroupContext,
 	type RadioGroupContextValue,
@@ -117,7 +117,7 @@ export function RadioGroupRoot<T extends ValidComponent = "div">(
 
 	const defaultId = `radiogroup-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			orientation: "vertical",

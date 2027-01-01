@@ -3,7 +3,6 @@ import {
 	createEffect,
 	createSignal,
 	createUniqueId,
-	merge,
 	omit,
 	onFlush,
 	type ParentProps,
@@ -12,6 +11,7 @@ import {
 
 import { useOptionalMenubarContext } from "../menubar/menubar-context.tsx";
 import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import { Menu, type MenuOptions } from "./menu.tsx";
 import { useOptionalMenuContext } from "./menu-context.tsx";
 import {
@@ -69,7 +69,7 @@ export function MenuRoot(props: MenuRootProps) {
 
 	const defaultId = `menu-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			modal: true,

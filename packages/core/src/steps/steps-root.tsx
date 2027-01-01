@@ -5,12 +5,12 @@ import type { JSX, ValidComponent } from "@solidjs/web";
 import {
 	type Component,
 	createUniqueId,
-	merge,
 	omit,
 	type Ref,
 	untrack,
 } from "solid-js";
 import type { ElementOf, PolymorphicProps } from "../polymorphic";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import { Tabs, type TabsRootRenderProps } from "../tabs";
 import {
 	type StepState,
@@ -92,7 +92,7 @@ export function StepsRoot<T extends ValidComponent = "div">(
 ) {
 	const defaultId = `steps-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			orientation: "horizontal",
@@ -144,14 +144,8 @@ export function StepsRoot<T extends ValidComponent = "div">(
 		}
 	};
 
-	// `merge()` treats an explicitly passed `undefined` (e.g.
-	// `isStepValid={someCondition ? fn : undefined}`) as an override, not a
-	// fall-through to the default — so don't rely on the default here, guard
-	// directly against a missing function instead.
-	const isStepValid = (index: number) =>
-		mergedProps.isStepValid?.(index) ?? true;
-	const isStepSkippable = (index: number) =>
-		mergedProps.isStepSkippable?.(index) ?? false;
+	const isStepValid = (index: number) => mergedProps.isStepValid(index);
+	const isStepSkippable = (index: number) => mergedProps.isStepSkippable(index);
 
 	const canChangeStep = (index: number) => {
 		const current = value() ?? 0;

@@ -6,17 +6,12 @@
  * https://github.com/radix-ui/primitives/blob/81b25f4b40c54f72aeb106ca0e64e1e09655153e/packages/react/context-menu/src/ContextMenu.tsx
  */
 
-import {
-	createSignal,
-	createUniqueId,
-	merge,
-	omit,
-	type ParentProps,
-} from "solid-js";
+import { createSignal, createUniqueId, omit, type ParentProps } from "solid-js";
 
 import { useLocale } from "../i18n/i18n-provider.tsx";
 import { MenuRoot, type MenuRootOptions } from "../menu/index.ts";
 import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	ContextMenuContext,
 	type ContextMenuContextValue,
@@ -36,7 +31,7 @@ export function ContextMenuRoot(props: ContextMenuRootProps) {
 
 	const { direction } = useLocale();
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			get placement() {

@@ -8,7 +8,7 @@
 
 import type { Orientation } from "@kobalte/utils";
 import type { ValidComponent } from "@solidjs/web";
-import { createSignal, merge, omit, type Ref, untrack } from "solid-js";
+import { createSignal, omit, type Ref, untrack } from "solid-js";
 
 import {
 	type ElementOf,
@@ -16,6 +16,7 @@ import {
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
 import { createTagName } from "../primitives/create-tag-name/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 
 export interface SeparatorRootOptions {
 	/** The orientation of the separator. */
@@ -46,7 +47,7 @@ export function SeparatorRoot<T extends ValidComponent = "hr">(
 		ownedWrite: true,
 	});
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			orientation: "horizontal",
 		} as const,

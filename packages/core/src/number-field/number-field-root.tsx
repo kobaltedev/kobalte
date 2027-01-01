@@ -13,7 +13,6 @@ import {
 	createMemo,
 	createSignal,
 	createUniqueId,
-	merge,
 	omit,
 	type Ref,
 	untrack,
@@ -30,6 +29,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import type { SpinButtonRootOptions } from "../spin-button/index.tsx";
 import {
 	NumberFieldContext,
@@ -144,7 +144,7 @@ export function NumberFieldRoot<T extends ValidComponent = "div">(
 
 	const defaultId = `NumberField-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			format: true,

@@ -49,6 +49,7 @@ import { useLocale } from "../i18n/i18n-provider.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { Polymorphic } from "../polymorphic/index.tsx";
 import { Popover, type PopoverRootOptions } from "../popover/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	DATE_PICKER_INTL_MESSAGES,
 	type DatePickerIntlTranslations,
@@ -259,7 +260,7 @@ export function DatePickerRoot<T extends ValidComponent = "div">(
 
 	const defaultId = `date-picker-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			visibleDuration: DEFAULT_VISIBLE_DURATION,

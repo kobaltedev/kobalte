@@ -18,7 +18,6 @@ import {
 	createMemo,
 	createSignal,
 	createUniqueId,
-	merge,
 	omit,
 	type Setter,
 	untrack,
@@ -40,6 +39,7 @@ import { Popper, type PopperRootOptions } from "../popper/index.tsx";
 import type { CollectionNode } from "../primitives/create-collection/index.ts";
 import { createDisclosureState } from "../primitives/create-disclosure-state/index.ts";
 import { createRegisterId } from "../primitives/create-register-id/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	type FocusStrategy,
 	type KeyboardDelegate,
@@ -226,7 +226,7 @@ export function SelectBase<
 >(props: PolymorphicProps<T, SelectBaseProps<Option, OptGroup, T>>) {
 	const defaultId = `select-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			selectionMode: "single",

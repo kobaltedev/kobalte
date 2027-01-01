@@ -14,7 +14,6 @@ import {
 	createMemo,
 	createSignal,
 	createUniqueId,
-	merge,
 	omit,
 	untrack,
 } from "solid-js";
@@ -31,6 +30,7 @@ import {
 } from "../polymorphic/index.tsx";
 import type { CollectionItemWithRef } from "../primitives/create-collection/index.ts";
 import { createDomCollection } from "../primitives/create-dom-collection/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import { TabsContext, type TabsContextValue } from "./tabs-context.tsx";
 import type { TabsActivationMode } from "./types.ts";
 
@@ -78,7 +78,7 @@ export function TabsRoot<T extends ValidComponent = "div">(
 ) {
 	const defaultId = `tabs-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			orientation: "horizontal",

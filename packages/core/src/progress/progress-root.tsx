@@ -14,7 +14,6 @@ import {
 	createMemo,
 	createSignal,
 	createUniqueId,
-	merge,
 	omit,
 	untrack,
 } from "solid-js";
@@ -28,6 +27,7 @@ import {
 } from "../meter/index.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { createRegisterId } from "../primitives/create-register-id/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	ProgressContext,
 	type ProgressContextValue,
@@ -61,18 +61,19 @@ export function ProgressRoot<T extends ValidComponent = "div">(
 ) {
 	const defaultId = `progress-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
+			minValue: 0,
+			maxValue: 100,
+			indeterminate: false,
 		},
 		props as ProgressRootProps,
 	);
 
-	// `merge` treats an explicit `undefined` as an override, so guard each
-	// numeric prop with `??` instead of relying on merge defaults.
-	const minValue = () => mergedProps.minValue ?? 0;
-	const maxValue = () => mergedProps.maxValue ?? 100;
-	const indeterminate = () => mergedProps.indeterminate ?? false;
+	const minValue = () => mergedProps.minValue;
+	const maxValue = () => mergedProps.maxValue;
+	const indeterminate = () => mergedProps.indeterminate;
 
 	const others = omit(
 		mergedProps,

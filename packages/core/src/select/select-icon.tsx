@@ -1,11 +1,11 @@
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { merge } from "solid-js";
 
 import {
 	type ElementOf,
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import { type SelectDataSet, useSelectContext } from "./select-context.tsx";
 
 export interface SelectIconOptions {}
@@ -33,7 +33,10 @@ export function SelectIcon<T extends ValidComponent = "span">(
 ) {
 	const context = useSelectContext();
 
-	const mergedProps = merge({ children: "▼" }, props as SelectIconProps);
+	const mergedProps = mergeDefaults(
+		{ children: "▼" },
+		props as SelectIconProps,
+	);
 
 	return (
 		<Polymorphic<SelectIconRenderProps>

@@ -21,7 +21,6 @@ import {
 	createMemo,
 	createSignal,
 	createUniqueId,
-	merge,
 	omit,
 	onCleanup,
 	onSettled,
@@ -35,6 +34,7 @@ import {
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
 import { createRegisterId } from "../primitives/create-register-id/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	TOAST_INTL_TRANSLATIONS,
 	type ToastIntlTranslations,
@@ -132,7 +132,7 @@ export function ToastRoot<T extends ValidComponent = "div">(
 ) {
 	const rootContext = useToastRegionContext();
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: `toast-${createUniqueId()}`,
 			priority: "high",

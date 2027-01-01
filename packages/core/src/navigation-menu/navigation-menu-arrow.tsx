@@ -3,7 +3,6 @@ import {
 	type Component,
 	createEffect,
 	createSignal,
-	merge,
 	omit,
 	untrack,
 } from "solid-js";
@@ -16,6 +15,7 @@ import type {
 	PopperArrowRenderProps,
 } from "../popper/index.tsx";
 import { PopperArrow } from "../popper/popper-arrow.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 
 export interface NavigationMenuArrowOptions extends PopperArrowOptions {}
 
@@ -45,7 +45,7 @@ export function NavigationMenuArrow<T extends ValidComponent = "div">(
 
 	const menubarContext = useMenubarContext();
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			size: 15,
 		},

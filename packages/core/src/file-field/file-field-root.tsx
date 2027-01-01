@@ -4,7 +4,6 @@ import {
 	createSignal,
 	createStore,
 	createUniqueId,
-	merge,
 	omit,
 	onCleanup,
 	snapshot,
@@ -21,6 +20,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	FILE_FIELD_INTL_TRANSLATIONS,
 	type FileFieldIntlTranslations,
@@ -133,7 +133,7 @@ export function FileField<T extends ValidComponent = "div">(
 		FileRejection[]
 	>([]);
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			allowDragAndDrop: true,
@@ -239,8 +239,7 @@ export function FileField<T extends ValidComponent = "div">(
 		}
 	});
 
-	// `merge` treats an explicit `undefined` as a value, so fall back to the default when reading.
-	const id = () => mergedProps.id ?? defaultId;
+	const id = () => mergedProps.id;
 
 	const others = omit(
 		mergedProps,

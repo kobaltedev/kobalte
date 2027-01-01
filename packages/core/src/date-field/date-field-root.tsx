@@ -36,6 +36,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import { createDateFieldContextValue } from "./create-date-field-context.ts";
 import { createDateFieldState } from "./create-date-field-state.ts";
 import {
@@ -156,7 +157,7 @@ export function DateFieldRoot<T extends ValidComponent = "div">(
 
 	const defaultId = `date-field-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			maxGranularity: "year",

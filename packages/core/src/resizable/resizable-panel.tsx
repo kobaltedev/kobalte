@@ -13,12 +13,12 @@ import {
 	createMemo,
 	createSignal,
 	createUniqueId,
-	merge,
 	omit,
 	type Ref,
 	untrack,
 } from "solid-js";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import { useResizableInternalContext } from "./resizable-context.tsx";
 import {
 	type ResizablePanelInstance,
@@ -141,7 +141,7 @@ type ResolvedPanelProps = ResizablePanelOptions &
 export function ResizablePanel<T extends ValidComponent = "div">(
 	props: PolymorphicProps<T, ResizablePanelProps<T>>,
 ) {
-	const p = merge(
+	const p = mergeDefaults(
 		{
 			initialSize: undefined as ResizableSize | undefined,
 			minSize: 0 as ResizableSize,

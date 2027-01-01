@@ -16,7 +16,6 @@ import {
 	createUniqueId,
 	For,
 	Match,
-	merge,
 	omit,
 	type Ref,
 	Show,
@@ -38,6 +37,7 @@ import type {
 	Collection,
 	CollectionNode,
 } from "../primitives/create-collection/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import type {
 	FocusStrategy,
 	KeyboardDelegate,
@@ -185,7 +185,7 @@ export function ListboxRoot<
 
 	const defaultId = `listbox-${createUniqueId()}`;
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			selectionMode: "single",

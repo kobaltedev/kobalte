@@ -7,7 +7,6 @@ import {
 	createEffect,
 	createMemo,
 	createSignal,
-	merge,
 	omit,
 	onCleanup,
 	type Ref,
@@ -23,6 +22,7 @@ import { MenubarRoot } from "../menubar/menubar-root.tsx";
 import type { ElementOf, PolymorphicProps } from "../polymorphic/index.tsx";
 import { Popper, type PopperRootOptions } from "../popper/index.tsx";
 import type { Placement } from "../popper/utils.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import {
 	NavigationMenuContext,
 	type NavigationMenuContextValue,
@@ -76,7 +76,7 @@ export type NavigationMenuRootProps<
 export function NavigationMenuRoot<T extends ValidComponent = "ul">(
 	props: PolymorphicProps<T, NavigationMenuRootProps<T>>,
 ) {
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			delayDuration: 200,
 			skipDelayDuration: 300,

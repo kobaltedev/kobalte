@@ -31,6 +31,7 @@ import {
 	Polymorphic,
 	type PolymorphicProps,
 } from "../polymorphic/index.tsx";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import { useOTPFieldContext } from "./otp-field-context.tsx";
 import {
 	createOTPFieldStyleElement,
@@ -93,7 +94,7 @@ export function OTPFieldInput<T extends ValidComponent = "input">(
 
 	const defaultId = context.generateId("input");
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			id: defaultId,
 			pattern: "^\\d*$",
@@ -102,9 +103,8 @@ export function OTPFieldInput<T extends ValidComponent = "input">(
 		props as OTPFieldInputProps,
 	);
 
-	// `merge` treats an explicit `undefined` as a value, so fall back to the default when reading.
 	const formControlFieldProps = merge(omit(mergedProps, "onInput"), {
-		id: () => mergedProps.id ?? defaultId,
+		id: () => mergedProps.id,
 	});
 
 	const others = omit(

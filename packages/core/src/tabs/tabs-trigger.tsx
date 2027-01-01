@@ -13,7 +13,6 @@ import {
 	createEffect,
 	createMemo,
 	createSignal,
-	merge,
 	omit,
 	type Ref,
 	untrack,
@@ -26,6 +25,7 @@ import {
 } from "../polymorphic/index.tsx";
 import type { CollectionItemWithRef } from "../primitives/create-collection/index.ts";
 import { createDomCollectionItem } from "../primitives/create-dom-collection/index.ts";
+import { mergeDefaults } from "../primitives/merge-defaults/index.ts";
 import { createSelectableItem } from "../selection/index.ts";
 import { useTabsContext } from "./tabs-context.tsx";
 
@@ -79,7 +79,7 @@ export function TabsTrigger<T extends ValidComponent = "button">(
 
 	const context = useTabsContext();
 
-	const mergedProps = merge(
+	const mergedProps = mergeDefaults(
 		{
 			type: "button",
 		} as const,
