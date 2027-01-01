@@ -716,6 +716,82 @@ describe("Toast", () => {
 			expect(defaultRegionToasts.length).toBe(3);
 			expect(customRegionToasts.length).toBe(2);
 		});
+
+		it("should keep an updated toast in its region", async () => {
+			const { getByTestId } = render(() => (
+				<>
+					<Toast.Region>
+						<Toast.List data-testid="default-region" />
+					</Toast.Region>
+					<Toast.Region regionId="custom-id">
+						<Toast.List data-testid="custom-region" />
+					</Toast.Region>
+				</>
+			));
+
+			const id = showToast({}, { region: "custom-id" });
+			flush();
+			expect(getByTestId("custom-region")).toHaveTextContent("Title");
+
+			toaster.update(id, (props) => (
+				<Toast.Root toastId={props.toastId}>Updated</Toast.Root>
+			));
+			flush();
+
+			expect(getByTestId("custom-region")).toHaveTextContent(/^Updated$/);
+			expect(getByTestId("default-region")).toBeEmptyDOMElement();
+		});
+
+		it("should keep a promise toast in its region when the promise settles", async () => {
+			const { getByTestId } = render(() => (
+				<Toast.Region regionId="custom-id">
+					<Toast.List data-testid="custom-region" />
+				</Toast.Region>
+			));
+			const region = getByTestId("custom-region");
+			let resolve!: (value: string) => void;
+
+			toaster.promise(
+				new Promise<string>((r) => {
+					resolve = r;
+				}),
+				(props) => (
+					<Toast.Root toastId={props.toastId}>
+						{props.state} {props.data}
+					</Toast.Root>
+				),
+				{ region: "custom-id" },
+			);
+			flush();
+			expect(region).toHaveTextContent("pending");
+
+			resolve("data");
+			await vi.advanceTimersByTimeAsync(0);
+			flush();
+
+			expect(region).toHaveTextContent("fulfilled data");
+		});
+
+		it("should not show a dismissed toast again when it is updated", async () => {
+			const { queryByRole } = render(() => (
+				<Toast.Region>
+					<Toast.List />
+				</Toast.Region>
+			));
+
+			const id = showToast();
+			flush();
+			expect(queryByRole("status")).toBeInTheDocument();
+
+			toaster.dismiss(id);
+			flush();
+			toaster.update(id, (props) => (
+				<Toast.Root toastId={props.toastId}>Updated</Toast.Root>
+			));
+			flush();
+
+			expect(queryByRole("status")).not.toBeInTheDocument();
+		});
 	});
 
 	describe("Toast.List", () => {

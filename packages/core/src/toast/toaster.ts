@@ -22,7 +22,18 @@ function show(toastComponent: ToastComponent, options?: ShowToastOptions) {
 
 /** Update the toast of the given id with a new rendered component. */
 function update(id: number, toastComponent: ToastComponent) {
-	toastStore.update(id, { id, toastComponent, dismiss: false, update: true });
+	const toast = toastStore.get(id);
+
+	// A dismissed toast stays closed, for example when its promise settles later.
+	if (!toast || toast.dismiss) return;
+
+	toastStore.update(id, {
+		id,
+		toastComponent,
+		dismiss: false,
+		update: true,
+		region: toast.region,
+	});
 }
 
 /** Adds a new promise-based toast to the visible toasts or queue depending on current state and limit, and return the id of the created toast. */

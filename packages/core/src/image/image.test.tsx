@@ -7,7 +7,7 @@
  */
 
 import { render } from "@solidjs/testing-library";
-import { flush } from "solid-js";
+import { createSignal, flush, Show } from "solid-js";
 import { vi } from "vitest";
 
 import * as Image from ".";
@@ -112,6 +112,64 @@ describe.skipIf(process.env.GITHUB_ACTIONS)("Image", () => {
 			fallback = await findByText(FALLBACK_TEXT);
 			expect(fallback).toBeInTheDocument();
 		});
+	});
+});
+
+describe("Image unmount", () => {
+	const originalGlobalImage = window.Image;
+
+	beforeAll(() => {
+		(window.Image as any) = class MockImage {
+			onload: () => void = () => {};
+
+			set src(_value: string) {
+				queueMicrotask(() => this.onload());
+			}
+		};
+	});
+
+	afterAll(() => {
+		window.Image = originalGlobalImage;
+	});
+
+	it("should render the fallback when the loaded image is removed", async () => {
+		const [src, setSrc] = createSignal<string | undefined>("/test.jpg");
+		const onLoadingStatusChange = vi.fn();
+
+		const { queryByRole, queryByText } = render(() => (
+			<Image.Root onLoadingStatusChange={onLoadingStatusChange}>
+				<Show when={src()}>
+					<Image.Img src={src()} alt={IMAGE_ALT_TEXT} />
+				</Show>
+				<Image.Fallback>{FALLBACK_TEXT}</Image.Fallback>
+			</Image.Root>
+		));
+
+		const load = async () => {
+			flush();
+			await Promise.resolve();
+			flush();
+		};
+
+		await load();
+		expect(queryByRole("img")).toBeInTheDocument();
+		expect(queryByText(FALLBACK_TEXT)).not.toBeInTheDocument();
+
+		setSrc(undefined);
+		flush();
+		expect(queryByRole("img")).not.toBeInTheDocument();
+		expect(queryByText(FALLBACK_TEXT)).toBeInTheDocument();
+
+		setSrc("/other.jpg");
+		await load();
+		expect(queryByRole("img")).toHaveAttribute("src", "/other.jpg");
+		expect(queryByText(FALLBACK_TEXT)).not.toBeInTheDocument();
+		expect(onLoadingStatusChange.mock.calls.flat()).toEqual([
+			"loading",
+			"loaded",
+			"loading",
+			"loaded",
+		]);
 	});
 });
 

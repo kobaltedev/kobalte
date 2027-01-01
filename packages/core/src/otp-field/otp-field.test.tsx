@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@solidjs/testing-library";
+import userEvent from "@testing-library/user-event";
 
 import { flush } from "solid-js";
 import { vi } from "vitest";
@@ -136,6 +137,48 @@ describe("OTPField", () => {
 			addSpy.mockRestore();
 			removeSpy.mockRestore();
 		}
+	});
+
+	it.each([
+		{ pattern: undefined, pasted: "123-456", expected: "123456" },
+		{ pattern: undefined, pasted: "123*456", expected: "123456" },
+		{ pattern: "^[a-zA-Z0-9]*$", pasted: "AB1-2cd", expected: "AB12cd" },
+		{ pattern: "^[A-Z]*$", pasted: " ABC def DEF", expected: "ABCDEF" },
+		{ pattern: "^[A-Z]\\d*$", pasted: "A12-345", expected: "A12345" },
+		{ pattern: "^[A-Z]*$", pasted: "123", expected: "" },
+	])(
+		'pastes "$pasted" as "$expected" with pattern $pattern',
+		async ({ pattern, pasted, expected }) => {
+			const user = userEvent.setup();
+
+			render(() => (
+				<OTPField.Root maxLength={6}>
+					<OTPField.Input {...(pattern ? { pattern } : {})} />
+				</OTPField.Root>
+			));
+
+			const input = screen.getByRole<HTMLInputElement>("textbox");
+			await user.click(input);
+			await user.paste(pasted);
+
+			expect(input.value).toBe(expected);
+		},
+	);
+
+	it("refuses a typed character that the pattern does not allow", async () => {
+		const user = userEvent.setup();
+
+		render(() => (
+			<OTPField.Root maxLength={6}>
+				<OTPField.Input pattern="^[A-Z]*$" />
+			</OTPField.Root>
+		));
+
+		const input = screen.getByRole<HTMLInputElement>("textbox");
+		await user.click(input);
+		await user.keyboard("A1B-C");
+
+		expect(input.value).toBe("ABC");
 	});
 
 	it("does not inject the noscript fallback stylesheet on client mount", () => {

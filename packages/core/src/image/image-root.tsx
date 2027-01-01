@@ -62,6 +62,7 @@ export function ImageRoot<T extends ValidComponent = "span">(
 			setImageLoadingStatus(status);
 			untrack(() => props.onLoadingStatusChange)?.(status);
 		},
+		onImageUnmount: () => setImageLoadingStatus("idle"),
 	};
 
 	return (
