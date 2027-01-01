@@ -1,5 +1,6 @@
 import { clamp, type Orientation } from "@kobalte/utils";
 import { createControllableSignal } from "@solid-primitives/controlled-signal";
+import { combineStyle } from "@solid-primitives/props";
 import { access } from "@solid-primitives/utils";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -245,17 +246,6 @@ export function StepsRoot<T extends ValidComponent = "div">(
 		return "incomplete";
 	};
 
-	const resolvedStyle = (): JSX.CSSProperties => {
-		const percentVar = { "--percent": `${percent()}%` } as JSX.CSSProperties;
-		const userStyle = mergedProps.style;
-
-		if (!userStyle || typeof userStyle === "string") {
-			return percentVar;
-		}
-
-		return { ...percentVar, ...userStyle };
-	};
-
 	const context: StepsContextValue = {
 		value: () => value() ?? 0,
 		count,
@@ -311,7 +301,10 @@ export function StepsRoot<T extends ValidComponent = "div">(
 				onChange={(key) => changeStep(Number(key))}
 				orientation={mergedProps.orientation}
 				activationMode="manual"
-				style={resolvedStyle()}
+				style={combineStyle(
+					{ "--percent": `${percent()}%` } as JSX.CSSProperties,
+					mergedProps.style,
+				)}
 				{...others}
 			/>
 		</StepsContext>
