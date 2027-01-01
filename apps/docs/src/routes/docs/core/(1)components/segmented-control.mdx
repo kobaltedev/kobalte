@@ -277,6 +277,10 @@ The segmented control `orientation` prop can be used to change the segmented con
 
 :::
 
+### Manual activation
+
+By default, arrow keys move focus and select the focused item's radio button. Set `activationMode="manual"` on `SegmentedControl` to move focus with the arrow keys and select with <kbd>Space</kbd> or a click.
+
 ## API Reference
 
 ### SegmentedControl
@@ -289,6 +293,7 @@ The segmented control `orientation` prop can be used to change the segmented con
 | defaultValue    | `string` <br/> The value of the item's radio button that should be checked when initially rendered. Useful when you do not need to control the state of the radio buttons. |
 | onChange        | `(value: string) => void` <br/> Event handler called when the value changes.                                                                                               |
 | orientation     | `'horizontal' \| 'vertical'` <br/> The axis the segmented control items should align with.                                                                                 |
+| activationMode  | `'automatic' \| 'manual'` <br/> Whether arrow keys select the focused radio or only move focus. Defaults to `'automatic'`.                                                 |
 | name            | `string` <br/> The name of the segmented control. Submitted with its owning form as part of a name/value pair.                                                             |
 | validationState | `'valid' \| 'invalid'` <br/> Whether the segmented control should display its "valid" or "invalid" visual styling.                                                         |
 | required        | `boolean` <br/> Whether the user must check a segmented control item before the owning form can be submitted.                                                              |
@@ -357,7 +362,9 @@ The segmented control `orientation` prop can be used to change the segmented con
 | :-------------------- | :--------------------------------------------------------------------------------------------------- |
 | <kbd>Tab</kbd>        | Moves focus to either the checked item's radio button or the first item's radio button in the group. |
 | <kbd>Space</kbd>      | When focus is on an unchecked item's radio button, checks it.                                        |
-| <kbd>ArrowDown</kbd>  | Moves focus and checks the next item's radio button in the group.                                    |
-| <kbd>ArrowRight</kbd> | Moves focus and checks the next item's radio button in the group.                                    |
-| <kbd>ArrowUp</kbd>    | Moves focus and checks the previous item's radio button in the group.                                |
-| <kbd>ArrowLeft</kbd>  | Moves focus and checks the previous item's radio button in the group.                                |
+| <kbd>ArrowDown</kbd>  | Moves focus to the next enabled item. Selects it in automatic mode.                                  |
+| <kbd>ArrowRight</kbd> | Moves focus to the next enabled item. Selects it in automatic mode.                                  |
+| <kbd>ArrowUp</kbd>    | Moves focus to the previous enabled item. Selects it in automatic mode.                              |
+| <kbd>ArrowLeft</kbd>  | Moves focus to the previous enabled item. Selects it in automatic mode.                              |
+
+Arrow keys wrap between the first and last enabled options. In manual mode, <kbd>ArrowLeft</kbd> and <kbd>ArrowRight</kbd> swap directions in right-to-left layouts.

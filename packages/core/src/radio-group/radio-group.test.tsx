@@ -12,10 +12,255 @@ import {
 	installPointerEvent,
 } from "@kobalte/tests";
 import { fireEvent, render } from "@solidjs/testing-library";
+import userEvent from "@testing-library/user-event";
 import { createSignal, flush } from "solid-js";
 import { vi } from "vitest";
 
+import { I18nProvider } from "../i18n/i18n-provider.tsx";
 import * as RadioGroup from ".";
+
+describe("RadioGroup keyboard activation", () => {
+	const user = userEvent.setup({ delay: null });
+
+	function Radios(
+		props: RadioGroup.RadioGroupRootProps & {
+			onKeyDown?: (event: KeyboardEvent) => void;
+		},
+	) {
+		return (
+			<RadioGroup.Root defaultValue="dogs" {...props}>
+				<RadioGroup.Item value="dogs">
+					<RadioGroup.ItemInput />
+				</RadioGroup.Item>
+				<RadioGroup.Item value="cats">
+					<RadioGroup.ItemInput />
+				</RadioGroup.Item>
+				<RadioGroup.Item value="dragons">
+					<RadioGroup.ItemInput />
+				</RadioGroup.Item>
+			</RadioGroup.Root>
+		);
+	}
+
+	it.each(["horizontal", "vertical"] as const)(
+		"moves focus and wraps with all four arrows in %s orientation",
+		async (orientation) => {
+			const onChange = vi.fn();
+			const { getAllByRole } = render(() => (
+				<Radios
+					activationMode="manual"
+					orientation={orientation}
+					onChange={onChange}
+				/>
+			));
+			const [dogs, cats, dragons] = getAllByRole("radio");
+			const keyDown = vi.fn<(event: KeyboardEvent) => void>();
+			dogs.addEventListener("keydown", keyDown);
+			dogs.focus();
+
+			await user.keyboard("{ArrowLeft}");
+			expect(dragons).toHaveFocus();
+			expect(keyDown.mock.calls[0][0].defaultPrevented).toBe(true);
+			await user.keyboard("{ArrowRight}");
+			expect(dogs).toHaveFocus();
+			await user.keyboard("{ArrowDown}");
+			expect(cats).toHaveFocus();
+			await user.keyboard("{ArrowUp}");
+			expect(dogs).toHaveFocus();
+			await user.keyboard("{Shift>}{ArrowDown}{ArrowUp}{/Shift}");
+			expect(dogs).toHaveFocus();
+			expect(keyDown.mock.lastCall![0].defaultPrevented).toBe(true);
+			expect(dogs).toBeChecked();
+			expect(cats).not.toBeChecked();
+			expect(dragons).not.toBeChecked();
+			expect(onChange).not.toHaveBeenCalled();
+
+			await user.keyboard("{ArrowRight} ");
+			flush();
+			expect(cats).toBeChecked();
+			expect(onChange).toHaveBeenCalledExactlyOnceWith("cats");
+			await user.click(dragons);
+			flush();
+			expect(dragons).toBeChecked();
+			expect(onChange).toHaveBeenLastCalledWith("dragons");
+		},
+	);
+
+	it.each([
+		["the locale", "ar", undefined],
+		["the layout direction", "en", "rtl"],
+	] as const)(
+		"reverses horizontal arrows when %s is RTL and keeps vertical arrows",
+		async (_, locale, dir) => {
+			const { getAllByRole } = render(() => (
+				<I18nProvider locale={locale}>
+					<div dir={dir}>
+						<Radios activationMode="manual" />
+					</div>
+				</I18nProvider>
+			));
+			const [dogs, cats, dragons] = getAllByRole("radio");
+			dogs.focus();
+
+			await user.keyboard("{ArrowRight}");
+			expect(dragons).toHaveFocus();
+			await user.keyboard("{ArrowLeft}");
+			expect(dogs).toHaveFocus();
+			await user.keyboard("{ArrowDown}");
+			expect(cats).toHaveFocus();
+			await user.keyboard("{ArrowUp}");
+			expect(dogs).toHaveFocus();
+		},
+	);
+
+	it("skips disabled and nested radios while keeping read-only selection", async () => {
+		const onChange = vi.fn();
+		const { getAllByRole } = render(() => (
+			<RadioGroup.Root
+				activationMode="manual"
+				readOnly
+				defaultValue="dogs"
+				onChange={onChange}
+			>
+				<RadioGroup.Item value="dogs">
+					<RadioGroup.ItemInput />
+				</RadioGroup.Item>
+				<RadioGroup.Item value="cats" disabled>
+					<RadioGroup.ItemInput />
+				</RadioGroup.Item>
+				<Radios />
+				<RadioGroup.Item value="dragons">
+					<RadioGroup.ItemInput />
+				</RadioGroup.Item>
+			</RadioGroup.Root>
+		));
+		const [dogs, , nestedDogs, , , dragons] = getAllByRole("radio");
+		dogs.focus();
+
+		await user.keyboard("{ArrowDown}");
+		expect(dragons).toHaveFocus();
+		await user.keyboard(" ");
+		flush();
+		expect(dogs).toBeChecked();
+		expect(dragons).not.toBeChecked();
+		expect(onChange).not.toHaveBeenCalled();
+
+		nestedDogs.focus();
+		expect(fireEvent.keyDown(nestedDogs, { key: "ArrowRight" })).toBe(true);
+		expect(nestedDogs).toHaveFocus();
+	});
+
+	it("skips hidden radios and leaves other native radios alone", () => {
+		const { getByTestId } = render(() => (
+			<RadioGroup.Root
+				activationMode="manual"
+				name="animal"
+				defaultValue="dogs"
+			>
+				<RadioGroup.Item value="dogs">
+					<RadioGroup.ItemInput data-testid="dogs" />
+				</RadioGroup.Item>
+				<RadioGroup.Item value="cats">
+					<RadioGroup.ItemInput
+						ref={(el: HTMLInputElement) => {
+							// jsdom has no layout, so it would focus a hidden input.
+							el.focus = () => {};
+						}}
+					/>
+				</RadioGroup.Item>
+				<input type="radio" name="size" data-testid="size" />
+				<input type="radio" name="animal" data-testid="same-name" />
+				<RadioGroup.Item value="dragons">
+					<RadioGroup.ItemInput data-testid="dragons" />
+				</RadioGroup.Item>
+			</RadioGroup.Root>
+		));
+		const dogs = getByTestId("dogs");
+		dogs.focus();
+
+		fireEvent.keyDown(dogs, { key: "ArrowDown" });
+		expect(getByTestId("dragons")).toHaveFocus();
+		fireEvent.keyDown(getByTestId("dragons"), { key: "ArrowUp" });
+		expect(dogs).toHaveFocus();
+
+		for (const id of ["size", "same-name"]) {
+			const radio = getByTestId(id);
+			radio.focus();
+			expect(fireEvent.keyDown(radio, { key: "ArrowDown" })).toBe(true);
+			expect(radio).toHaveFocus();
+		}
+	});
+
+	it.each(["Control", "Alt", "Meta"])(
+		"leaves arrows with %s to the browser",
+		async (modifier) => {
+			const { getAllByRole } = render(() => <Radios activationMode="manual" />);
+			const [dogs] = getAllByRole("radio");
+			const keyDown = vi.fn<(event: KeyboardEvent) => void>();
+			dogs.addEventListener("keydown", keyDown);
+			dogs.focus();
+
+			await user.keyboard(`{${modifier}>}{ArrowRight}{/${modifier}}`);
+			expect(keyDown.mock.calls[1][0].defaultPrevented).toBe(false);
+		},
+	);
+
+	it("respects an onKeyDown on the input that prevents the default", async () => {
+		const onKeyDown = vi.fn((event: KeyboardEvent) => event.preventDefault());
+		const { getAllByRole } = render(() => (
+			<RadioGroup.Root activationMode="manual" defaultValue="dogs">
+				<RadioGroup.Item value="dogs">
+					<RadioGroup.ItemInput onKeyDown={onKeyDown} />
+				</RadioGroup.Item>
+				<RadioGroup.Item value="cats">
+					<RadioGroup.ItemInput />
+				</RadioGroup.Item>
+			</RadioGroup.Root>
+		));
+		const [dogs] = getAllByRole("radio");
+		dogs.focus();
+
+		await user.keyboard("{ArrowRight}");
+		expect(onKeyDown).toHaveBeenCalledOnce();
+		expect(dogs).toHaveFocus();
+	});
+
+	it("switches between the modes", async () => {
+		const [mode, setMode] = createSignal<"automatic" | "manual">("automatic");
+		const { getAllByRole } = render(() => <Radios activationMode={mode()} />);
+		const [dogs, cats, dragons] = getAllByRole("radio");
+		dogs.focus();
+
+		await user.keyboard("{ArrowRight}");
+		flush();
+		expect(cats).toBeChecked();
+
+		setMode("manual");
+		flush();
+		await user.keyboard("{ArrowRight}");
+		flush();
+		expect(dragons).toHaveFocus();
+		expect(cats).toBeChecked();
+	});
+
+	it.each([undefined, "automatic"] as const)(
+		"leaves arrows to the browser with activationMode=%s",
+		async (activationMode) => {
+			const keyDown = vi.fn<(event: KeyboardEvent) => void>();
+			const { getAllByRole } = render(() => (
+				<Radios activationMode={activationMode} onKeyDown={keyDown} />
+			));
+			const [dogs, cats] = getAllByRole("radio");
+			dogs.focus();
+
+			await user.keyboard("{ArrowRight}");
+			flush();
+			expect(keyDown.mock.calls[0][0].defaultPrevented).toBe(false);
+			expect(cats).toHaveFocus();
+			expect(cats).toBeChecked();
+		},
+	);
+});
 
 describe("RadioGroup", () => {
 	installPointerEvent();

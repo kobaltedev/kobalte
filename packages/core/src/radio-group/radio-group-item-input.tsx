@@ -76,7 +76,9 @@ export function RadioGroupItemInput<T extends ValidComponent = "input">(
 		{
 			id: radioContext.generateId("input"),
 		},
-		props as RadioGroupItemInputProps,
+		props as RadioGroupItemInputProps & {
+			onKeyDown?: JSX.EventHandlerUnion<HTMLInputElement, KeyboardEvent>;
+		},
 	);
 
 	const others = omit(
@@ -88,6 +90,7 @@ export function RadioGroupItemInput<T extends ValidComponent = "input">(
 		"onChange",
 		"onFocus",
 		"onBlur",
+		"onKeyDown",
 	);
 
 	const ariaLabelledBy = () => {
@@ -151,6 +154,11 @@ export function RadioGroupItemInput<T extends ValidComponent = "input">(
 		radioContext.setIsFocused(false);
 	};
 
+	const onKeyDown: JSX.EventHandler<HTMLInputElement, KeyboardEvent> = (e) => {
+		if (callHandler(e, mergedProps.onKeyDown)) return;
+		radioGroupContext.onInputKeyDown(e);
+	};
+
 	createEffect(
 		() => [radioContext.isSelected(), radioContext.value()] as const,
 		([isSelected]) => {
@@ -179,13 +187,21 @@ export function RadioGroupItemInput<T extends ValidComponent = "input">(
 		},
 	);
 
+	createEffect(radioContext.inputRef, (el) => {
+		if (el) return radioGroupContext.registerInput(el);
+	});
+
 	createEffect(
 		() => others.id,
 		(id) => radioContext.registerInput(id!),
 	);
 
 	return (
-		<Polymorphic<RadioGroupItemInputRenderProps>
+		<Polymorphic<
+			RadioGroupItemInputRenderProps & {
+				onKeyDown?: JSX.EventHandlerUnion<HTMLInputElement, KeyboardEvent>;
+			}
+		>
 			as="input"
 			ref={[radioContext.setInputRef, untrack(() => mergedProps.ref)]}
 			type="radio"
@@ -201,6 +217,9 @@ export function RadioGroupItemInput<T extends ValidComponent = "input">(
 			onChange={onChange}
 			onFocus={onFocus}
 			onBlur={onBlur}
+			onKeyDown={
+				radioGroupContext.isManual() ? onKeyDown : mergedProps.onKeyDown
+			}
 			{...radioContext.dataset()}
 			{...others}
 		/>

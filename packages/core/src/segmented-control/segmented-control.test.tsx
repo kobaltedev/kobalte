@@ -1,4 +1,6 @@
 import { render } from "@solidjs/testing-library";
+import type { JSX } from "@solidjs/web";
+import userEvent from "@testing-library/user-event";
 import { flush } from "solid-js";
 import { vi } from "vitest";
 
@@ -33,6 +35,36 @@ describe("SegmentedControl", () => {
 		} else {
 			delete (globalThis as { ResizeObserver?: unknown }).ResizeObserver;
 		}
+	});
+
+	it("supports manual keyboard activation", async () => {
+		const user = userEvent.setup({ delay: null });
+		// The handler is typed for the `div` that is rendered by default.
+		const onKeyDown = vi.fn<JSX.EventHandler<HTMLDivElement, KeyboardEvent>>();
+		const { getAllByRole } = render(() => (
+			<SegmentedControl.Root
+				activationMode="manual"
+				defaultValue="a"
+				onKeyDown={onKeyDown}
+			>
+				<SegmentedControl.Item value="a">
+					<SegmentedControl.ItemInput />
+				</SegmentedControl.Item>
+				<SegmentedControl.Item value="b">
+					<SegmentedControl.ItemInput />
+				</SegmentedControl.Item>
+			</SegmentedControl.Root>
+		));
+		const [first, second] = getAllByRole("radio");
+		first.focus();
+
+		await user.keyboard("{ArrowRight}");
+		expect(onKeyDown).toHaveBeenCalledOnce();
+		expect(second).toHaveFocus();
+		expect(first).toBeChecked();
+		await user.keyboard(" ");
+		flush();
+		expect(second).toBeChecked();
 	});
 
 	it("does not log STRICT_READ_UNTRACKED for function-spread props", () => {

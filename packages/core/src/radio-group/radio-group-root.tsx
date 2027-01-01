@@ -27,6 +27,8 @@ import {
 	FormControlContext,
 	type FormControlDataSet,
 } from "../form-control/index.ts";
+import { getElementDirection } from "../i18n/get-element-direction.ts";
+import { useLocale } from "../i18n/i18n-provider.tsx";
 import {
 	type ElementOf,
 	Polymorphic,
@@ -52,6 +54,9 @@ export interface RadioGroupRootOptions {
 
 	/** The axis the radio group items should align with. */
 	orientation?: Orientation;
+
+	/** Whether arrow keys select a radio or only move focus. Defaults to "automatic". */
+	activationMode?: "automatic" | "manual";
 
 	/**
 	 * A unique identifier for the component.
@@ -121,6 +126,7 @@ export function RadioGroupRoot<T extends ValidComponent = "div">(
 		{
 			id: defaultId,
 			orientation: "vertical",
+			activationMode: "automatic",
 		} as const,
 		props as RadioGroupRootProps,
 	);
@@ -132,6 +138,7 @@ export function RadioGroupRoot<T extends ValidComponent = "div">(
 		"defaultValue",
 		"onChange",
 		"orientation",
+		"activationMode",
 		"aria-labelledby",
 		"aria-describedby",
 	) as unknown as typeof mergedProps;
@@ -142,6 +149,7 @@ export function RadioGroupRoot<T extends ValidComponent = "div">(
 		"defaultValue",
 		"onChange",
 		"orientation",
+		"activationMode",
 		"aria-labelledby",
 		"aria-describedby",
 		...FORM_CONTROL_PROP_NAMES,
@@ -154,6 +162,51 @@ export function RadioGroupRoot<T extends ValidComponent = "div">(
 	});
 
 	const { formControlContext } = createFormControl(formControlProps);
+
+	const { direction } = useLocale();
+
+	const isManual = () => mergedProps.activationMode === "manual";
+
+	// The inputs of this group only, without other radios inside it.
+	const inputs = new Set<Element>();
+	const registerInput = (input: HTMLInputElement) => {
+		inputs.add(input);
+		return () => void inputs.delete(input);
+	};
+
+	const onInputKeyDown = (
+		e: KeyboardEvent & { currentTarget: HTMLElement },
+	) => {
+		const rootEl = untrack(ref);
+		if (
+			!rootEl ||
+			e.ctrlKey ||
+			e.altKey ||
+			e.metaKey ||
+			!["ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft"].includes(e.key)
+		) {
+			return;
+		}
+
+		// Prevent the browser from selecting the next radio.
+		e.preventDefault();
+		const rtl = getElementDirection(rootEl, direction()) === "rtl";
+		const next =
+			e.key === "ArrowDown" || e.key === (rtl ? "ArrowLeft" : "ArrowRight");
+		const offset = next ? 1 : -1;
+
+		const radios = [
+			...rootEl.querySelectorAll<HTMLInputElement>("[type='radio']"),
+		].filter((radio) => inputs.has(radio));
+		let index = radios.indexOf(e.currentTarget as HTMLInputElement);
+
+		// Go on past radios that can't take the focus: disabled or hidden ones.
+		for (let i = 0; i < radios.length; i++) {
+			index = (index + offset + radios.length) % radios.length;
+			radios[index].focus();
+			if (radios[index].matches(":focus")) break;
+		}
+	};
 
 	createFormResetListener(ref, () => {
 		setSelected(mergedProps.defaultValue ?? "");
@@ -206,6 +259,9 @@ export function RadioGroupRoot<T extends ValidComponent = "div">(
 		isDefaultValue,
 		isSelectedValue,
 		setSelectedValue,
+		isManual,
+		registerInput,
+		onInputKeyDown,
 	};
 
 	return (
