@@ -856,6 +856,12 @@ describe("Form", () => {
 
 			expect(Object.hasOwn(form, "requestSubmit")).toBe(false);
 			expect(form.requestSubmit).toBe(HTMLFormElement.prototype.requestSubmit);
+			expect(Object.hasOwn(form, "checkValidity")).toBe(false);
+			expect(form.checkValidity).toBe(HTMLFormElement.prototype.checkValidity);
+			expect(Object.hasOwn(form, "reportValidity")).toBe(false);
+			expect(form.reportValidity).toBe(
+				HTMLFormElement.prototype.reportValidity,
+			);
 			expect(external.validationMessage).toBe("");
 			expect(active.size).toBe(0);
 			expect(onInvalid).not.toHaveBeenCalled();
@@ -1085,6 +1091,286 @@ describe("Form", () => {
 			submit(formB);
 			await settle();
 			expect(onSubmitB).toHaveBeenCalledTimes(1);
+		});
+	});
+
+	describe("edge cases", () => {
+		it("handles fields named after Object.prototype properties such as constructor", async () => {
+			vi.useFakeTimers();
+
+			let formContext!: FormContextValue;
+			function Capture() {
+				formContext = useFormContext();
+				return null;
+			}
+
+			const onSubmit = vi.fn((e: SubmitEvent) => e.preventDefault());
+			const onInvalid = vi.fn();
+			const onClearErrors = vi.fn();
+
+			const [serverErrors, setServerErrors] =
+				createSignal<FormValidationErrors>({ constructor: "Reserved name" });
+
+			const { getByTestId } = render(() => (
+				<Form
+					data-testid="form"
+					validationErrors={serverErrors()}
+					onSubmit={onSubmit}
+					onInvalid={onInvalid}
+					onClearErrors={onClearErrors}
+				>
+					<Capture />
+					<TextField.Root name="constructor" required>
+						<TextField.Label>Constructor</TextField.Label>
+						<TextField.Input data-testid="ctor" />
+						<TextField.ErrorMessage data-testid="ctor-error" />
+					</TextField.Root>
+					<TextField.Root name="toString">
+						<TextField.Label>ToString</TextField.Label>
+						<TextField.Input data-testid="tostr" />
+					</TextField.Root>
+					<button type="submit">Submit</button>
+				</Form>
+			));
+			flush();
+
+			const form = getByTestId("form") as HTMLFormElement;
+			const ctor = getByTestId("ctor") as HTMLInputElement;
+			const tostr = getByTestId("tostr") as HTMLInputElement;
+
+			// Server error on `constructor` does not crash `mergeErrors`, and `toString` is not read from Object.prototype.
+			expect(formContext.getErrors("constructor")).toEqual(["Reserved name"]);
+			expect(formContext.getErrors("toString")).toEqual([]);
+			expect(ctor).toHaveAttribute("aria-invalid", "true");
+			expect(getByTestId("ctor-error")).toHaveTextContent("Reserved name");
+			expect(tostr).not.toHaveAttribute("aria-invalid");
+
+			// Clearing a prototype property that has no own error is a no-op.
+			formContext.clearErrors(["toString"]);
+			expect(onClearErrors).not.toHaveBeenCalled();
+
+			// Native submit is blocked and reports both server and client errors for `constructor`.
+			submit(form);
+			await settle();
+			expect(onSubmit).not.toHaveBeenCalled();
+			expect(onInvalid).toHaveBeenCalledTimes(1);
+			expect(onInvalid.mock.calls[0][0].errors.constructor).toContain(
+				"Reserved name",
+			);
+
+			// Clearing server errors leaves client required validation working for `constructor`.
+			setServerErrors({});
+			flush();
+			submit(form);
+			await settle();
+			expect(onSubmit).not.toHaveBeenCalled();
+			expect(onInvalid).toHaveBeenCalledTimes(2);
+			expect(onInvalid.mock.calls[1][0].errors.constructor?.length).toBe(1);
+			expect(formContext.getErrors("constructor").length).toBe(1);
+
+			// Typing a value clears the client error and allows submission.
+			fireEvent.input(ctor, { target: { value: "Widget" } });
+			vi.runAllTimers();
+			flush();
+			expect(formContext.getErrors("constructor")).toEqual([]);
+
+			submit(form);
+			await settle();
+			expect(onSubmit).toHaveBeenCalledTimes(1);
+		});
+
+		it("applies native server validation to dynamically mounted Kobalte and native fields", async () => {
+			vi.useFakeTimers();
+
+			const onSubmit = vi.fn((e: SubmitEvent) => e.preventDefault());
+			const onInvalid = vi.fn();
+			const onClearErrors = vi.fn();
+			const [show, setShow] = createSignal(false);
+
+			const { getByTestId } = render(() => (
+				<Form
+					data-testid="form"
+					validationErrors={{ email: "Taken", code: "Invalid code" }}
+					onSubmit={onSubmit}
+					onInvalid={onInvalid}
+					onClearErrors={onClearErrors}
+				>
+					<Show when={show()}>
+						<Email />
+						<input name="code" data-testid="code" />
+					</Show>
+					<button type="submit" data-testid="submit">
+						Submit
+					</button>
+				</Form>
+			));
+			flush();
+
+			const form = getByTestId("form") as HTMLFormElement;
+
+			// Mount the fields after `validationErrors` is already active.
+			setShow(true);
+			flush();
+
+			const email = getByTestId("email") as HTMLInputElement;
+			const code = getByTestId("code") as HTMLInputElement;
+
+			// Kobalte control gets both aria-invalid and native custom validity synchronously.
+			expect(email).toHaveAttribute("aria-invalid", "true");
+			expect(getByTestId("email-error")).toHaveTextContent("Taken");
+			expect(email.validationMessage).toBe("Taken");
+
+			// Native checkValidity also picks up the dynamically mounted plain input.
+			expect(form.checkValidity()).toBe(false);
+			expect(code.validationMessage).toBe("Invalid code");
+
+			// Clicking submit (without editing either field) must block submission and not falsely clear errors.
+			fireEvent.click(getByTestId("submit"));
+			vi.runAllTimers();
+			await settle();
+
+			expect(onSubmit).not.toHaveBeenCalled();
+			expect(onClearErrors).not.toHaveBeenCalled();
+			expect(onInvalid).toHaveBeenCalledTimes(1);
+			expect(onInvalid.mock.calls[0][0].target).toBe(email);
+			expect(document.activeElement).toBe(email);
+
+			// Editing only `email` clears `email`, while `code` still blocks submission.
+			fireEvent.input(email, { target: { value: "alice@example.com" } });
+			vi.runAllTimers();
+			flush();
+
+			expect(onClearErrors).toHaveBeenCalledWith(["email"]);
+			expect(email.validationMessage).toBe("");
+			expect(code.validationMessage).toBe("Invalid code");
+
+			submit(form);
+			await settle();
+			expect(onSubmit).not.toHaveBeenCalled();
+			expect(onInvalid).toHaveBeenCalledTimes(2);
+			expect(onInvalid.mock.calls[1][0].target).toBe(code);
+
+			// Editing `code` clears the last error and lets submission succeed.
+			fireEvent.input(code, { target: { value: "1234" } });
+			vi.runAllTimers();
+			flush();
+
+			expect(code.validationMessage).toBe("");
+			submit(form);
+			await settle();
+			expect(onSubmit).toHaveBeenCalledTimes(1);
+		});
+
+		it.each(["native", "aria"] as const)(
+			"triggers onInvalid for external form-associated controls in %s mode",
+			async (behavior) => {
+				const onSubmit = vi.fn((e: SubmitEvent) => e.preventDefault());
+				const onInvalid = vi.fn<(details: FormInvalidDetails) => void>();
+				const otherOnInvalid = vi.fn();
+
+				const { getByTestId } = render(() => (
+					<>
+						<Form
+							id="ext-target-form"
+							data-testid="form"
+							validationBehavior={behavior}
+							onSubmit={onSubmit}
+							onInvalid={onInvalid}
+						>
+							<button type="submit" data-testid="submit">
+								Submit
+							</button>
+						</Form>
+						<input
+							form="ext-target-form"
+							name="external"
+							required
+							data-testid="external"
+						/>
+						<Form
+							id="other-form"
+							validationBehavior={behavior}
+							onInvalid={otherOnInvalid}
+						>
+							<input name="other" required />
+						</Form>
+					</>
+				));
+				flush();
+
+				const form = getByTestId("form") as HTMLFormElement;
+				const external = getByTestId("external") as HTMLInputElement;
+
+				submit(form);
+				await settle();
+
+				expect(onInvalid).toHaveBeenCalledTimes(1);
+				expect(otherOnInvalid).not.toHaveBeenCalled();
+				expect(onInvalid.mock.calls[0][0].errors.external?.length).toBe(1);
+				expect(onInvalid.mock.calls[0][0].target).toBe(external);
+				expect(document.activeElement).toBe(external);
+
+				if (behavior === "native") {
+					expect(onSubmit).not.toHaveBeenCalled();
+				} else {
+					expect(onSubmit).toHaveBeenCalledTimes(1);
+				}
+			},
+		);
+
+		it("does not apply server errors to unrelated controls whose id matches the error name", async () => {
+			const onSubmit = vi.fn((e: SubmitEvent) => e.preventDefault());
+
+			const { getByTestId } = render(() => (
+				<Form
+					data-testid="form"
+					validationErrors={{ email: "Invalid email" }}
+					onSubmit={onSubmit}
+				>
+					<input id="email" name="username" data-testid="username" />
+					<input id="only-id" data-testid="only-id" />
+					<input name="email" data-testid="real-email" />
+					<button type="submit">Submit</button>
+				</Form>
+			));
+			flush();
+
+			const username = getByTestId("username") as HTMLInputElement;
+			const onlyId = getByTestId("only-id") as HTMLInputElement;
+			const realEmail = getByTestId("real-email") as HTMLInputElement;
+
+			expect(username.validationMessage).toBe("");
+			expect(username.validity.valid).toBe(true);
+			expect(onlyId.validationMessage).toBe("");
+			expect(onlyId.validity.valid).toBe(true);
+			expect(realEmail.validationMessage).toBe("Invalid email");
+			expect(realEmail.validity.valid).toBe(false);
+		});
+
+		it("does not block submission when only an unrelated control's id matches a server error", async () => {
+			const onSubmit = vi.fn((e: SubmitEvent) => e.preventDefault());
+
+			const { getByTestId } = render(() => (
+				<Form
+					data-testid="form"
+					validationErrors={{ email: "Invalid email" }}
+					onSubmit={onSubmit}
+				>
+					<input id="email" name="username" data-testid="username" />
+					<button type="submit">Submit</button>
+				</Form>
+			));
+			flush();
+
+			const form = getByTestId("form") as HTMLFormElement;
+			const username = getByTestId("username") as HTMLInputElement;
+
+			expect(username.validationMessage).toBe("");
+			expect(form.checkValidity()).toBe(true);
+
+			submit(form);
+			await settle();
+			expect(onSubmit).toHaveBeenCalledTimes(1);
 		});
 	});
 

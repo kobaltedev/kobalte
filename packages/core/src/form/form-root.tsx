@@ -101,6 +101,20 @@ type ErrorRecord = Record<string, string[]>;
 
 const NO_ERRORS: string[] = [];
 
+function getRecord(record: ErrorRecord, name: string): string[] | undefined {
+	return Object.hasOwn(record, name) ? record[name] : undefined;
+}
+
+function setRecord(record: ErrorRecord, name: string, value: string[]) {
+	Object.defineProperty(record, name, {
+		value,
+		enumerable: true,
+		writable: true,
+		configurable: true,
+	});
+	return record;
+}
+
 /** Turns strings into `[string]` and drops empty values. */
 function normalizeErrors(errors: FormValidationErrors | undefined) {
 	const result: ErrorRecord = {};
@@ -112,7 +126,7 @@ function normalizeErrors(errors: FormValidationErrors | undefined) {
 			(message): message is string => typeof message === "string" && !!message,
 		);
 
-		if (messages.length > 0) result[name] = messages;
+		if (messages.length > 0) setRecord(result, name, messages);
 	}
 
 	return result;
@@ -126,9 +140,12 @@ function mergeErrors(server: ErrorRecord, client: ErrorRecord) {
 		...Object.keys(server),
 		...Object.keys(client),
 	])) {
-		result[name] = [
-			...new Set([...(server[name] ?? []), ...(client[name] ?? [])]),
-		];
+		setRecord(result, name, [
+			...new Set([
+				...(getRecord(server, name) ?? []),
+				...(getRecord(client, name) ?? []),
+			]),
+		]);
 	}
 
 	return result;
@@ -136,19 +153,23 @@ function mergeErrors(server: ErrorRecord, client: ErrorRecord) {
 
 function withoutNames(record: ErrorRecord, names: Iterable<string>) {
 	const result = { ...record };
-	for (const name of names) delete result[name];
+	for (const name of names) {
+		if (Object.hasOwn(result, name)) delete result[name];
+	}
 	return result;
 }
 
 function sameRecords(a: ErrorRecord, b: ErrorRecord) {
 	const keys = Object.keys(a);
 	if (keys.length !== Object.keys(b).length) return false;
-	return keys.every(
-		(key) =>
-			b[key] !== undefined &&
-			a[key].length === b[key].length &&
-			a[key].every((message, i) => message === b[key][i]),
-	);
+	return keys.every((key) => {
+		const other = getRecord(b, key);
+		return (
+			other !== undefined &&
+			a[key].length === other.length &&
+			a[key].every((message, i) => message === other[i])
+		);
+	});
 }
 
 function serializeEntry(value: FormDataEntryValue) {
@@ -164,17 +185,24 @@ function sameValues(a: FormDataEntryValue[], b: FormDataEntryValue[] = []) {
 	);
 }
 
-/** Every validatable element of `form` named `name`. */
+/** Every validatable element of `form` whose `name` is `name`. */
 function elementsNamed(form: HTMLFormElement, name: string) {
-	const item = form.elements.namedItem(name);
+	const result: ValidatableElement[] = [];
 
-	if (!item) return [];
+	for (const el of Array.from(form.elements)) {
+		if (isValidatableElement(el) && el.name === name) {
+			result.push(el);
+		}
+	}
 
-	const items = isValidatableElement(item)
-		? [item]
-		: Array.from(item as RadioNodeList);
+	return result;
+}
 
-	return items.filter(isValidatableElement);
+/** Whether `el` is associated with `form` (descendant or `form="..."`). */
+function belongsToForm(el: ValidatableElement, form: HTMLFormElement) {
+	const owner = (el as { form?: HTMLFormElement | null }).form;
+	if (owner !== undefined) return owner === form;
+	return Array.from(form.elements).includes(el);
 }
 
 /** The first message of every invalid validatable element, by name. */
@@ -186,7 +214,9 @@ function readClientErrors(form: HTMLFormElement) {
 
 		const { message } = readNativeValidity(el);
 
-		if (message && !result[el.name]) result[el.name] = [message];
+		if (message && !Object.hasOwn(result, el.name)) {
+			setRecord(result, el.name, [message]);
+		}
 	}
 
 	return result;
@@ -272,22 +302,80 @@ export function FormRoot<T extends ValidComponent = "form">(
 
 	const hasServerErrors = () => Object.keys(serverErrors()).length > 0;
 
-	const getErrors = (name: string) => errors()[name] ?? NO_ERRORS;
+	const getErrors = (name: string) => getRecord(errors(), name) ?? NO_ERRORS;
 
 	const entries = new Set<FormControlRegistration>();
 
 	// The values of the names with a server error, when the error was applied.
 	const snapshot = new Map<string, FormDataEntryValue[]>();
 
-	// The elements whose custom validity carries a server error.
-	let appliedElements: ValidatableElement[] = [];
+	// The elements whose custom validity carries a server error (element -> error name).
+	const appliedElements = new Map<ValidatableElement, string>();
 
 	const clearAppliedElements = (names?: Set<string>) => {
-		appliedElements = appliedElements.filter((el) => {
-			if (names && !names.has(el.name ?? "")) return true;
+		for (const [el, name] of appliedElements) {
+			if (names && !names.has(name)) continue;
 			setCustomValiditySource(el, "server", "");
-			return false;
-		});
+			appliedElements.delete(el);
+		}
+	};
+
+	/**
+	 * Applies server error snapshots and native custom validity to every
+	 * matching element currently associated with the form, including fields
+	 * mounted dynamically after `validationErrors` was set.
+	 */
+	const syncServerErrors = (
+		form = untrack(formRef),
+		server = untrack(serverErrors),
+		behavior = untrack(validationBehavior),
+	) => {
+		if (!form) return;
+
+		const names = Object.keys(server);
+		if (names.length === 0) {
+			clearAppliedElements();
+			return;
+		}
+
+		let data: FormData | undefined;
+		const matched = new Set<ValidatableElement>();
+
+		for (const name of names) {
+			const messages = getRecord(server, name);
+			if (!messages?.length) continue;
+
+			const elements = elementsNamed(form, name);
+
+			if (elements.length === 0) {
+				snapshot.delete(name);
+				continue;
+			}
+
+			// Snapshot only once an element for `name` exists, so mounting a
+			// dynamic field later does not look like a value change ([] -> [""]).
+			if (!snapshot.has(name)) {
+				data ??= new FormData(form);
+				snapshot.set(name, data.getAll(name));
+			}
+
+			if (behavior !== "native") continue;
+
+			for (const el of elements) {
+				matched.add(el);
+				if (appliedElements.get(el) !== name) {
+					setCustomValiditySource(el, "server", messages[0]);
+					appliedElements.set(el, name);
+				}
+			}
+		}
+
+		for (const [el] of appliedElements) {
+			if (!matched.has(el)) {
+				setCustomValiditySource(el, "server", "");
+				appliedElements.delete(el);
+			}
+		}
 	};
 
 	/**
@@ -304,7 +392,7 @@ export function FormRoot<T extends ValidComponent = "form">(
 
 		const remove = (record: ErrorRecord) => {
 			const targets = names ?? Object.keys(record);
-			const present = targets.filter((name) => name in record);
+			const present = targets.filter((name) => Object.hasOwn(record, name));
 			for (const name of present) cleared.add(name);
 			return present.length > 0 ? withoutNames(record, present) : record;
 		};
@@ -331,23 +419,32 @@ export function FormRoot<T extends ValidComponent = "form">(
 		([form, server, behavior]) => {
 			if (!form) return;
 
-			const data = new FormData(form);
-
-			for (const [name, messages] of Object.entries(server)) {
-				snapshot.set(name, data.getAll(name));
-
-				if (behavior !== "native") continue;
-
-				for (const el of elementsNamed(form, name)) {
-					setCustomValiditySource(el, "server", messages[0]);
-					appliedElements.push(el);
-				}
-			}
+			syncServerErrors(form, server, behavior);
 
 			return () => {
 				clearAppliedElements();
 				snapshot.clear();
 			};
+		},
+	);
+
+	// Keep dynamically mounted controls (including plain native inputs and
+	// external `form="..."` controls) in sync while server errors are active.
+	createEffect(
+		() => [formRef(), hasServerErrors()] as const,
+		([form, active]) => {
+			if (!form || !active || typeof MutationObserver === "undefined") return;
+
+			const root = form.getRootNode();
+			const observer = new MutationObserver(() => syncServerErrors());
+			observer.observe(root, {
+				childList: true,
+				subtree: true,
+				attributes: true,
+				attributeFilter: ["name", "form"],
+			});
+
+			return () => observer.disconnect();
 		},
 	);
 
@@ -480,6 +577,7 @@ export function FormRoot<T extends ValidComponent = "form">(
 	};
 
 	const beginAttempt = () => {
+		syncServerErrors();
 		endAttempt();
 		attempt = "pending";
 		attemptTimer = setTimeout(endAttempt, 0);
@@ -521,8 +619,9 @@ export function FormRoot<T extends ValidComponent = "form">(
 	let collectingSync = false;
 
 	const onInvalidCapture = (event: Event) => {
+		const form = formRef();
 		const el = event.target;
-		if (!isValidatableElement(el)) return;
+		if (!form || !isValidatableElement(el) || !belongsToForm(el, form)) return;
 
 		// In aria mode the browser never validates on submit: only `onSubmit` does.
 		const native = !collectingSync && validationBehavior() === "native";
@@ -538,7 +637,9 @@ export function FormRoot<T extends ValidComponent = "form">(
 			if (el.name && message) {
 				const name = el.name;
 				setClientErrors((prev) =>
-					prev[name] ? prev : { ...prev, [name]: [message] },
+					Object.hasOwn(prev, name)
+						? prev
+						: setRecord({ ...prev }, name, [message]),
 				);
 			}
 			return;
@@ -551,8 +652,8 @@ export function FormRoot<T extends ValidComponent = "form">(
 
 		invalidBatch.elements.push(el);
 
-		if (el.name && message && !invalidBatch.errors[el.name]) {
-			invalidBatch.errors[el.name] = [message];
+		if (el.name && message && !Object.hasOwn(invalidBatch.errors, el.name)) {
+			setRecord(invalidBatch.errors, el.name, [message]);
 		}
 	};
 
@@ -579,25 +680,44 @@ export function FormRoot<T extends ValidComponent = "form">(
 
 		const ownRequestSubmit = Object.hasOwn(form, "requestSubmit");
 		const requestSubmit = form.requestSubmit;
+		const ownCheckValidity = Object.hasOwn(form, "checkValidity");
+		const checkValidity = form.checkValidity;
+		const ownReportValidity = Object.hasOwn(form, "reportValidity");
+		const reportValidity = form.reportValidity;
 
 		form.requestSubmit = function (submitter) {
 			beginAttempt();
 			return requestSubmit.call(this, submitter);
 		};
+		form.checkValidity = function () {
+			syncServerErrors();
+			return checkValidity.call(this);
+		};
+		form.reportValidity = function () {
+			syncServerErrors();
+			return reportValidity.call(this);
+		};
 
-		// `invalid` doesn't bubble.
-		form.addEventListener("invalid", onInvalidCapture, true);
+		// `invalid` doesn't bubble, and external controls (`form="..."`) sit
+		// outside `<form>`, so capture from the document (or shadow root).
+		const invalidRoot =
+			form.getRootNode() instanceof ShadowRoot ? form.getRootNode() : document;
+		invalidRoot.addEventListener("invalid", onInvalidCapture, true);
 		// Submitters can live outside the form (`form` attribute).
 		document.addEventListener("click", onClickCapture, true);
 		document.addEventListener("keydown", onKeyDownCapture, true);
 
 		return () => {
-			form.removeEventListener("invalid", onInvalidCapture, true);
+			invalidRoot.removeEventListener("invalid", onInvalidCapture, true);
 			document.removeEventListener("click", onClickCapture, true);
 			document.removeEventListener("keydown", onKeyDownCapture, true);
 
 			if (ownRequestSubmit) form.requestSubmit = requestSubmit;
 			else delete (form as Partial<HTMLFormElement>).requestSubmit;
+			if (ownCheckValidity) form.checkValidity = checkValidity;
+			else delete (form as Partial<HTMLFormElement>).checkValidity;
+			if (ownReportValidity) form.reportValidity = reportValidity;
+			else delete (form as Partial<HTMLFormElement>).reportValidity;
 
 			invalidBatch = undefined;
 			endAttempt();
@@ -651,7 +771,11 @@ export function FormRoot<T extends ValidComponent = "form">(
 		clearErrors: (names) => clearErrors(names),
 		registerControl: (entry) => {
 			entries.add(entry);
-			return () => entries.delete(entry);
+			syncServerErrors();
+			return () => {
+				entries.delete(entry);
+				syncServerErrors();
+			};
 		},
 	};
 
