@@ -40,7 +40,7 @@ export function ColorWheelValueLabel<T extends ValidComponent = "div">(
 			{...formControlContext.dataset()}
 			{...(props as ColorWheelValueLabelProps)}
 		>
-			{context.getValueLabel(context.state.value())}
+			{context.displayLabel()}
 		</Polymorphic>
 	);
 }

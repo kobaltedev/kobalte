@@ -220,6 +220,7 @@ When `indeterminate` is set, `Progress.CircleRange` draws a quarter arc and ever
 | maxValue      | `number` <br/> The maximum progress value.                                                                                                                                                                                                                     |
 | indeterminate | `boolean` <br/> Whether the progress is in an indeterminate state.                                                                                                                                                                                             |
 | getValueLabel | `(params: { value: number; min: number; max: number }) => string` <br/> A function to get the accessible label text representing the current value in a human-readable format. If not provided, the value label will be read as a percentage of the max value. |
+| getDisplayLabel | `(params: { value: number; min: number; max: number }) => JSX.Element` <br/> A function to get the content displayed by `ValueLabel`, which can be JSX. The accessible text still comes from `getValueLabel`. If not provided, `ValueLabel` displays the text from `getValueLabel`. |
 
 | Data attribute           | Description                                                       |
 | :----------------------- | :---------------------------------------------------------------- |

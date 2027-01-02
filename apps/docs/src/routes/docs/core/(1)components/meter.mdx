@@ -146,6 +146,7 @@ We expose a CSS custom property `--kb-meter-fill-width` which corresponds to the
 | minValue      | `number` <br/> The minimum meter value.                                                                                                                                                                                                                        |
 | maxValue      | `number` <br/> The maximum meter value.                                                                                                                                                                                                                        |
 | getValueLabel | `(params: { value: number; min: number; max: number }) => string` <br/> A function to get the accessible label text representing the current value in a human-readable format. If not provided, the value label will be read as a percentage of the max value. |
+| getDisplayLabel | `(params: { value: number; min: number; max: number }) => JSX.Element` <br/> A function to get the content displayed by `ValueLabel`, which can be JSX. The accessible text still comes from `getValueLabel`. If not provided, `ValueLabel` displays the text from `getValueLabel`. |
 
 | Data attribute | Description |
 | :------------- | :---------- |

@@ -9,7 +9,7 @@
 import { clamp, type ValidationState } from "@kobalte/utils";
 import { createFormResetListener } from "@solid-primitives/form";
 import { access } from "@solid-primitives/utils";
-import type { ValidComponent } from "@solidjs/web";
+import type { JSX, ValidComponent } from "@solidjs/web";
 import {
 	type Accessor,
 	createMemo,
@@ -102,6 +102,13 @@ export interface SliderRootOptions {
 	getValueLabel?: (params: GetValueLabelParams) => string;
 
 	/**
+	 * A function to get the content displayed by `ValueLabel`, which can be JSX.
+	 * It doesn't change the accessible text of the thumb.
+	 * If not provided, `ValueLabel` displays the text from `getValueLabel`.
+	 */
+	getDisplayLabel?: (params: GetValueLabelParams) => JSX.Element;
+
+	/**
 	 * The orientation of the slider.
 	 * @default horizontal
 	 */
@@ -185,6 +192,7 @@ export function SliderRoot<T extends ValidComponent = "div">(
 		"step",
 		"minStepsBetweenThumbs",
 		"getValueLabel",
+		"getDisplayLabel",
 		"orientation",
 		...FORM_CONTROL_PROP_NAMES,
 	);
@@ -404,6 +412,9 @@ export function SliderRoot<T extends ValidComponent = "div">(
 		return isSlidingFromLeft() ? "right" : "left";
 	});
 
+	const getValueLabel = (params: GetValueLabelParams) =>
+		mergedProps.getValueLabel?.(params) ?? "";
+
 	const context: SliderContextValue = {
 		dataset,
 		state,
@@ -423,8 +434,15 @@ export function SliderRoot<T extends ValidComponent = "div">(
 		registerTrack: (ref: HTMLElement) => setTrackRef(ref),
 		generateId: (suffix: string) =>
 			`${untrack(() => access(mergedProps.id))}-${suffix}`,
-		getValueLabel: (params: GetValueLabelParams) =>
-			mergedProps.getValueLabel?.(params) ?? "",
+		getValueLabel,
+		displayLabel: () => {
+			const formatter = mergedProps.getDisplayLabel ?? getValueLabel;
+			return formatter({
+				values: state.values(),
+				max: mergedProps.maxValue!,
+				min: mergedProps.minValue!,
+			});
+		},
 	};
 
 	return (

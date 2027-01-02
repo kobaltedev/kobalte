@@ -97,6 +97,30 @@ describe("ColorWheel (characterization)", () => {
 		expect(getByTestId("value-label")).toHaveTextContent("0°");
 	});
 
+	it("renders a reactive JSX display label using the current color", () => {
+		const [value, setValue] = createSignal(parseColor("hsl(20, 100%, 50%)"));
+		const getDisplayLabel = vi.fn((color: Color) => (
+			<strong>{color.getChannelValue("hue")} degrees</strong>
+		));
+		const { getByTestId } = render(() => (
+			<Wheel value={value()} getDisplayLabel={getDisplayLabel} />
+		));
+		flush();
+
+		const label = getByTestId("value-label");
+		const thumb = getByTestId("thumb");
+		expect(label.querySelector("strong")).toHaveTextContent("20 degrees");
+		expect(thumb.getAttribute("aria-valuetext")).toMatch(/^20°, /);
+		expect(getByTestId("root")).not.toHaveAttribute("getDisplayLabel");
+		expect(getDisplayLabel).toHaveBeenCalledTimes(1);
+
+		setValue(parseColor("hsl(40, 100%, 50%)"));
+		flush();
+		expect(label.querySelector("strong")).toHaveTextContent("40 degrees");
+		expect(thumb.getAttribute("aria-valuetext")).toMatch(/^40°, /);
+		expect(getDisplayLabel).toHaveBeenCalledTimes(2);
+	});
+
 	it("uses defaultValue (uncontrolled)", () => {
 		const onChange = vi.fn();
 		const { getByTestId } = render(() => (

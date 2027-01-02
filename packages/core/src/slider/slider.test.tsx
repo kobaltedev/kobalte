@@ -568,6 +568,43 @@ describe("Slider locale", () => {
 	});
 });
 
+it("renders a reactive JSX display label separately from aria-valuetext", () => {
+	const [value, setValue] = createSignal([20]);
+	const getDisplayLabel = vi.fn((params: { values: number[] }) => (
+		<strong>${params.values[0]}</strong>
+	));
+	const { getByRole, getByTestId } = render(() => (
+		<Slider.Root
+			value={value()}
+			maxValue={80}
+			getDisplayLabel={getDisplayLabel}
+		>
+			<Slider.ValueLabel data-testid="value-label" />
+			<Slider.Track>
+				<Slider.Thumb>
+					<Slider.Input />
+				</Slider.Thumb>
+			</Slider.Track>
+		</Slider.Root>
+	));
+	flush();
+
+	const label = getByTestId("value-label");
+	const thumb = getByRole("slider");
+	expect(label.querySelector("strong")).toHaveTextContent("$20");
+	expect(thumb).toHaveAttribute("aria-valuetext", "20");
+	expect(getByRole("group")).not.toHaveAttribute("getDisplayLabel");
+	expect(getDisplayLabel.mock.calls).toEqual([
+		[{ values: [20], min: 0, max: 80 }],
+	]);
+
+	setValue([40]);
+	flush();
+	expect(label.querySelector("strong")).toHaveTextContent("$40");
+	expect(thumb).toHaveAttribute("aria-valuetext", "40");
+	expect(getDisplayLabel).toHaveBeenCalledTimes(2);
+});
+
 describe("Slider reactivity diagnostics", () => {
 	it("reports no reactivity diagnostics on mount", () => {
 		const diagnostics = captureReactivityDiagnostics();

@@ -9,7 +9,7 @@
 */
 
 import { render } from "@solidjs/testing-library";
-import { flush } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { vi } from "vitest";
 
 import * as Meter from ".";
@@ -63,6 +63,40 @@ describe("Meter", () => {
 
 		const valueLabel = getByTestId("value-label");
 		expect(valueLabel).toHaveTextContent("3 of 10 completed");
+	});
+
+	it("renders a reactive JSX display label separately from aria-valuetext", () => {
+		const [value, setValue] = createSignal(3);
+		const getDisplayLabel = vi.fn((params: { value: number }) => (
+			<strong>{params.value}</strong>
+		));
+		const { getByRole, getByTestId } = render(() => (
+			<Meter.Root
+				value={value()}
+				minValue={1}
+				maxValue={10}
+				getValueLabel={({ value, max }) => `${value} of ${max} completed`}
+				getDisplayLabel={getDisplayLabel}
+			>
+				<Meter.ValueLabel data-testid="value-label" />
+			</Meter.Root>
+		));
+		flush();
+
+		const root = getByRole("meter");
+		const label = getByTestId("value-label");
+		expect(label.querySelector("strong")).toHaveTextContent("3");
+		expect(root).toHaveAttribute("aria-valuetext", "3 of 10 completed");
+		expect(root).not.toHaveAttribute("getDisplayLabel");
+		expect(getDisplayLabel.mock.calls).toEqual([
+			[{ value: 3, min: 1, max: 10 }],
+		]);
+
+		setValue(7);
+		flush();
+		expect(label.querySelector("strong")).toHaveTextContent("7");
+		expect(root).toHaveAttribute("aria-valuetext", "7 of 10 completed");
+		expect(getDisplayLabel).toHaveBeenCalledTimes(2);
 	});
 
 	it("should update all fields by value", () => {

@@ -1,3 +1,4 @@
+import type { JSX } from "@solidjs/web";
 import { type Accessor, createContext, useContext } from "solid-js";
 
 export interface MeterDataSet {}
@@ -7,6 +8,7 @@ export interface MeterContextValue {
 	value: Accessor<number>;
 	valuePercent: Accessor<number>;
 	valueLabel: Accessor<string | undefined>;
+	displayLabel: Accessor<JSX.Element>;
 	meterFillWidth: Accessor<string | undefined>;
 	labelId: Accessor<string | undefined>;
 	generateId: (part: string) => string;
