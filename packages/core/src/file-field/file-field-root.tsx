@@ -1,4 +1,5 @@
 import type { ValidationState } from "@kobalte/utils";
+import { createFormResetListener } from "@solid-primitives/form";
 import type { ValidComponent } from "@solidjs/web";
 import {
 	createSignal,
@@ -232,6 +233,19 @@ export function FileField<T extends ValidComponent = "div">(
 			rejectedFiles: [],
 		});
 	};
+
+	// The browser empties the input itself.
+	createFormResetListener(fileInputRef, () => {
+		const listedFiles = snapshot(acceptedFilesState);
+		for (const file of listedFiles) {
+			URL.revokeObjectURL(file.source);
+		}
+		setAcceptedFilesState(() => []);
+		setRejectedFilesState(() => []);
+		if (listedFiles.length > 0) {
+			mergedProps.onFileChange?.({ acceptedFiles: [], rejectedFiles: [] });
+		}
+	});
 
 	onCleanup(() => {
 		for (const file of untrack(() => snapshot(acceptedFilesState))) {
