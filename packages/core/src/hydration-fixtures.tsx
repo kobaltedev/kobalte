@@ -16,6 +16,7 @@ import { ColorPicker } from "./color-picker/index.tsx";
 import { ColorSlider } from "./color-slider/index.tsx";
 import { ColorSwatch } from "./color-swatch/index.tsx";
 import { ColorSwatchPicker } from "./color-swatch-picker/index.tsx";
+import { ColorWheel } from "./color-wheel/index.tsx";
 import * as Combobox from "./combobox/index.tsx";
 import * as ContextMenu from "./context-menu/index.tsx";
 import * as DateField from "./date-field/index.tsx";
@@ -546,6 +547,46 @@ export const HYDRATION_FIXTURES: Record<string, () => JSX.Element> = {
 					</Menubar.Portal>
 				</Menubar.Menu>
 			</Menubar.Root>
+		</WithTrailingSibling>
+	),
+
+	valueDisplayLabels: () => (
+		<WithTrailingSibling>
+			<Slider.Root
+				defaultValue={[20]}
+				getDisplayLabel={({ values }) => <strong>{values[0]}</strong>}
+			>
+				<Slider.ValueLabel />
+			</Slider.Root>
+			<Meter.Root
+				value={30}
+				getDisplayLabel={({ value }) => <strong>{value}</strong>}
+			>
+				<Meter.ValueLabel />
+			</Meter.Root>
+			<Progress.Root
+				value={40}
+				getDisplayLabel={({ value }) => <strong>{value}</strong>}
+			>
+				<Progress.ValueLabel />
+			</Progress.Root>
+			<ColorSlider
+				channel="hue"
+				defaultValue={parseColor("hsl(50, 100%, 50%)")}
+				getDisplayLabel={(color) => (
+					<strong>{color.getChannelValue("hue")}</strong>
+				)}
+			>
+				<ColorSlider.ValueLabel />
+			</ColorSlider>
+			<ColorWheel
+				defaultValue={parseColor("hsl(60, 100%, 50%)")}
+				getDisplayLabel={(color) => (
+					<strong>{color.getChannelValue("hue")}</strong>
+				)}
+			>
+				<ColorWheel.ValueLabel />
+			</ColorWheel>
 		</WithTrailingSibling>
 	),
 

@@ -25,7 +25,7 @@ export type SliderValueLabelProps<
 	Partial<SliderValueLabelCommonProps<ElementOf<T>>>;
 
 /**
- * The accessible label text representing the current value in a human-readable format.
+ * The display label representing the current value.
  */
 export function SliderValueLabel<T extends ValidComponent = "div">(
 	props: PolymorphicProps<T, SliderValueLabelProps<T>>,
@@ -38,11 +38,7 @@ export function SliderValueLabel<T extends ValidComponent = "div">(
 			{...context.dataset()}
 			{...(props as SliderValueLabelProps)}
 		>
-			{context.getValueLabel?.({
-				values: context.state.values(),
-				max: context.maxValue(),
-				min: context.minValue(),
-			})}
+			{context.displayLabel()}
 		</Polymorphic>
 	);
 }

@@ -30,7 +30,7 @@ export type ProgressValueLabelProps<
 	Partial<ProgressValueLabelCommonProps<ElementOf<T>>>;
 
 /**
- * The accessible label text representing the current value in a human-readable format.
+ * The display label representing the current value.
  */
 export function ProgressValueLabel<T extends ValidComponent = "div">(
 	props: PolymorphicProps<T, ProgressValueLabelProps<T>>,

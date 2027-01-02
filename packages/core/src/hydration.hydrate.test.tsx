@@ -154,6 +154,23 @@ describe("Solid 2.0 end-to-end SSR -> hydrate()", () => {
 		});
 	}
 
+	it("renders JSX display labels on the server and after hydration", () => {
+		const res = hydrateFixture("valueDisplayLabels");
+		try {
+			const server = document.createElement("div");
+			server.innerHTML = res.ssr.html;
+			for (const container of [server, res.container]) {
+				const labels = Array.from(
+					container.querySelectorAll("strong"),
+					(label) => label.textContent,
+				);
+				expect(labels).toEqual(["20", "30", "40", "50", "60"]);
+			}
+		} finally {
+			res.cleanup();
+		}
+	});
+
 	it("hydrates ColorModeProvider cleanly when localStorage disagrees with server fallback", () => {
 		localStorage.setItem("kb-color-mode", "dark");
 		const res = hydrateFixture("colorMode");

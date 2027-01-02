@@ -24,7 +24,7 @@ export type MeterValueLabelProps<
 > = MeterValueLabelOptions & Partial<MeterValueLabelCommonProps<ElementOf<T>>>;
 
 /**
- * The accessible label text representing the current value in a human-readable format.
+ * The display label representing the current value.
  */
 export function MeterValueLabel<T extends ValidComponent = "div">(
 	props: PolymorphicProps<T, MeterValueLabelProps<T>>,
@@ -37,7 +37,7 @@ export function MeterValueLabel<T extends ValidComponent = "div">(
 			{...context.dataset()}
 			{...(props as MeterValueLabelProps)}
 		>
-			{context.valueLabel()}
+			{context.displayLabel()}
 		</Polymorphic>
 	);
 }

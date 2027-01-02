@@ -8,7 +8,7 @@ import {
 	type ColorSpace,
 	parseColor,
 } from "@solid-primitives/utils/colors";
-import type { ValidComponent } from "@solidjs/web";
+import type { JSX, ValidComponent } from "@solidjs/web";
 import {
 	type Component,
 	createMemo,
@@ -59,6 +59,13 @@ export interface ColorSliderRootOptions {
 	 * A function to get the accessible label text representing the current value in a human-readable format.
 	 */
 	getValueLabel?: (value: Color) => string;
+
+	/**
+	 * A function to get the content displayed by `ValueLabel`, which can be JSX.
+	 * It doesn't change the accessible text of the thumb.
+	 * If not provided, `ValueLabel` displays the text from `getValueLabel`.
+	 */
+	getDisplayLabel?: (value: Color) => JSX.Element;
 
 	/**
 	 * A unique identifier for the component.
@@ -126,6 +133,7 @@ export function ColorSliderRoot<T extends ValidComponent = "div">(
 		"channel",
 		"colorSpace",
 		"getValueLabel",
+		"getDisplayLabel",
 		"translations",
 	);
 
@@ -176,6 +184,11 @@ export function ColorSliderRoot<T extends ValidComponent = "div">(
 		return formatColorChannelValue(color()!, mergedProps.channel);
 	};
 
+	const getDisplayLabel = () => {
+		const formatter = mergedProps.getDisplayLabel;
+		return formatter ? formatter(color()!) : getValueLabel();
+	};
+
 	const getDisplayColor = createMemo(() => {
 		switch (mergedProps.channel) {
 			case "hue":
@@ -211,6 +224,7 @@ export function ColorSliderRoot<T extends ValidComponent = "div">(
 				onChange={onChange}
 				onChangeEnd={onChangeEnd}
 				getValueLabel={getValueLabel}
+				getDisplayLabel={getDisplayLabel}
 				// Pass the range as plain props. Spreading
 				// `color().getChannelRange(...)` made the whole slider depend on the
 				// color, so every change recreated it and a drag lost its thumb.

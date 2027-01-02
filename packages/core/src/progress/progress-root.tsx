@@ -81,6 +81,7 @@ export function ProgressRoot<T extends ValidComponent = "div">(
 		"maxValue",
 		"indeterminate",
 		"getValueLabel",
+		"getDisplayLabel",
 	);
 
 	const [labelId, setLabelId] = createSignal<string | undefined>(undefined, {
@@ -169,6 +170,7 @@ export function ProgressRoot<T extends ValidComponent = "div">(
 				maxValue={maxValue()}
 				indeterminate={indeterminate()}
 				getValueLabel={mergedProps.getValueLabel}
+				getDisplayLabel={mergedProps.getDisplayLabel}
 			/>
 		</ProgressContext>
 	);

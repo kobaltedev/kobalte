@@ -1,3 +1,4 @@
+import type { JSX } from "@solidjs/web";
 import { type Accessor, createContext, useContext } from "solid-js";
 
 import type { FormControlDataSet } from "../form-control/index.ts";
@@ -32,6 +33,7 @@ export interface SliderContextValue {
 	registerTrack: (ref: HTMLElement) => void;
 	generateId: (part: string) => string;
 	getValueLabel: ((params: GetValueLabelParams) => string) | undefined;
+	displayLabel: Accessor<JSX.Element>;
 }
 
 export const SliderContext = createContext<SliderContextValue>();

@@ -8,7 +8,7 @@ import {
 	type Color,
 	type ColorIntlTranslations,
 } from "@solid-primitives/utils/colors";
-import type { ValidComponent } from "@solidjs/web";
+import type { JSX, ValidComponent } from "@solidjs/web";
 import {
 	createMemo,
 	createSignal,
@@ -61,6 +61,13 @@ export interface ColorWheelRootOptions {
 	 * A function to get the accessible label text representing the current value in a human-readable format.
 	 */
 	getValueLabel?: (param: Color) => string;
+
+	/**
+	 * A function to get the content displayed by `ValueLabel`, which can be JSX.
+	 * It doesn't change the accessible text of the thumb.
+	 * If not provided, `ValueLabel` displays the text from `getValueLabel`.
+	 */
+	getDisplayLabel?: (param: Color) => JSX.Element;
 
 	/**
 	 * A unique identifier for the component.
@@ -132,6 +139,7 @@ export function ColorWheelRoot<T extends ValidComponent = "div">(
 		"onChange",
 		"onChangeEnd",
 		"getValueLabel",
+		"getDisplayLabel",
 		"translations",
 	);
 	const others = omit(
@@ -143,6 +151,7 @@ export function ColorWheelRoot<T extends ValidComponent = "div">(
 		"onChange",
 		"onChangeEnd",
 		"getValueLabel",
+		"getDisplayLabel",
 		"translations",
 		...FORM_CONTROL_PROP_NAMES,
 	);
@@ -306,6 +315,8 @@ export function ColorWheelRoot<T extends ValidComponent = "div">(
 		}
 	};
 
+	const getValueLabel = (param: Color) => mergedProps.getValueLabel!(param);
+
 	const context: ColorWheelContextValue = {
 		state,
 		outerRadius,
@@ -314,7 +325,11 @@ export function ColorWheelRoot<T extends ValidComponent = "div">(
 		onDrag,
 		onDragEnd,
 		getThumbValueLabel,
-		getValueLabel: (param: Color) => mergedProps.getValueLabel!(param),
+		getValueLabel,
+		displayLabel: () => {
+			const formatter = mergedProps.getDisplayLabel ?? getValueLabel;
+			return formatter(state.value());
+		},
 		onStepKeyDown,
 		trackRef,
 		setTrackRef,

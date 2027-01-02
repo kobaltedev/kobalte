@@ -1,4 +1,5 @@
 import type { Color } from "@solid-primitives/utils/colors";
+import type { JSX } from "@solidjs/web";
 import { type Accessor, createContext, useContext } from "solid-js";
 import type { ColorWheelState } from "./create-color-wheel-state.ts";
 
@@ -11,6 +12,7 @@ export interface ColorWheelContextValue {
 	onDragEnd: (() => void) | undefined;
 	getThumbValueLabel: () => string;
 	getValueLabel: (param: Color) => string;
+	displayLabel: Accessor<JSX.Element>;
 	onStepKeyDown: (event: KeyboardEvent) => void;
 	thumbRef: Accessor<HTMLElement | undefined>;
 	setThumbRef: (el: HTMLElement) => void;

@@ -10,7 +10,10 @@ export interface ProgressDataSet extends MeterDataSet {
 }
 
 export interface ProgressContextValue
-	extends Omit<MeterContextValue, "dataset" | "meterFillWidth"> {
+	extends Omit<
+		MeterContextValue,
+		"dataset" | "displayLabel" | "meterFillWidth"
+	> {
 	dataset: Accessor<ProgressDataSet>;
 	progressFillWidth: Accessor<string | undefined>;
 	minValue: Accessor<number>;

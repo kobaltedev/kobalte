@@ -7,7 +7,7 @@
  */
 
 import { clamp } from "@kobalte/utils";
-import type { ValidComponent } from "@solidjs/web";
+import type { JSX, ValidComponent } from "@solidjs/web";
 import {
 	type Accessor,
 	createSignal,
@@ -61,6 +61,13 @@ export interface MeterRootOptions {
 	 * If not provided, the value label will be read as a percentage of the max value.
 	 */
 	getValueLabel?: (params: GetValueLabelParams) => string;
+
+	/**
+	 * A function to get the content displayed by `ValueLabel`, which can be JSX.
+	 * The accessible text still comes from `getValueLabel`.
+	 * If not provided, `ValueLabel` displays the text from `getValueLabel`.
+	 */
+	getDisplayLabel?: (params: GetValueLabelParams) => JSX.Element;
 }
 
 export interface MeterRootCommonProps<_T extends HTMLElement = HTMLElement> {
@@ -107,6 +114,7 @@ export function MeterRoot<T extends ValidComponent = "div">(
 		"minValue",
 		"maxValue",
 		"getValueLabel",
+		"getDisplayLabel",
 		"role",
 		"aria-valuetext",
 		"aria-labelledby",
@@ -141,19 +149,30 @@ export function MeterRoot<T extends ValidComponent = "div">(
 		return (value() - minValue) / (maxValue - minValue);
 	};
 
+	const valueLabelParams = (): GetValueLabelParams => ({
+		value: value(),
+		min: mergedProps.minValue!,
+		max: mergedProps.maxValue!,
+	});
+
 	const valueLabel = () => {
 		if (mergedProps.indeterminate) {
 			return undefined;
 		}
 		if (mergedProps.getValueLabel) {
-			return mergedProps.getValueLabel({
-				value: value(),
-				min: mergedProps.minValue!,
-				max: mergedProps.maxValue!,
-			});
+			return mergedProps.getValueLabel(valueLabelParams());
 		}
 
 		return defaultFormatter().format(valuePercent());
+	};
+
+	const displayLabel = () => {
+		if (mergedProps.indeterminate) {
+			return undefined;
+		}
+
+		const formatter = mergedProps.getDisplayLabel;
+		return formatter ? formatter(valueLabelParams()) : valueLabel();
 	};
 
 	const meterFillWidth = () => {
@@ -166,6 +185,7 @@ export function MeterRoot<T extends ValidComponent = "div">(
 		value,
 		valuePercent,
 		valueLabel,
+		displayLabel,
 		labelId,
 		meterFillWidth,
 		generateId: (suffix: string) => `${untrack(() => others.id)}-${suffix}`,
