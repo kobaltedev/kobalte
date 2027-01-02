@@ -17,6 +17,7 @@ export interface UploadFile {
 export interface FileFieldContextValue {
 	translations: Accessor<FileFieldIntlTranslations>;
 	inputId: Accessor<string>;
+	name: Accessor<string | undefined>;
 	fileInputRef: Accessor<HTMLInputElement | undefined>;
 	setFileInputRef: Setter<HTMLInputElement | undefined>;
 	dropzoneRef: Accessor<HTMLElement | undefined>;

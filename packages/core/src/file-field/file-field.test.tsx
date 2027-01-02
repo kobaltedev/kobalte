@@ -26,6 +26,28 @@ describe("FileField", () => {
 		expect(container.querySelectorAll(`[id="${input.id}"]`).length).toBe(1);
 	});
 
+	it("names the hidden input after the 'name' of the root", () => {
+		const { container } = render(() => (
+			<>
+				<FileField.Root name="documents">
+					<FileField.HiddenInput />
+				</FileField.Root>
+				<FileField.Root name="documents">
+					<FileField.HiddenInput name="images" />
+				</FileField.Root>
+				<FileField.Root>
+					<FileField.HiddenInput />
+				</FileField.Root>
+			</>
+		));
+
+		const names = [...container.querySelectorAll("input")].map((input) =>
+			input.getAttribute("name"),
+		);
+
+		expect(names).toEqual(["documents", "images", null]);
+	});
+
 	it("does not render its own options as attributes on the root", () => {
 		const { container } = render(() => (
 			<FileField.Root
